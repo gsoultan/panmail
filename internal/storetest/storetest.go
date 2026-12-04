@@ -327,7 +327,8 @@ func TextID(sqlDB *sql.DB, col string) string {
 	if !isSQLite(sqlDB) {
 		return col + "::text"
 	}
-	return "lower(substr(hex(" + col + "),1,8)||'-'||substr(hex(" + col + "),9,4)||'-'||substr(hex(" + col + "),13,4)||'-'||substr(hex(" + col + "),17,4)||'-'||substr(hex(" + col + "),21))"
+	// NULL stays NULL: the concatenation alone would read it as "----".
+	return "CASE WHEN " + col + " IS NULL THEN NULL ELSE lower(substr(hex(" + col + "),1,8)||'-'||substr(hex(" + col + "),9,4)||'-'||substr(hex(" + col + "),13,4)||'-'||substr(hex(" + col + "),17,4)||'-'||substr(hex(" + col + "),21)) END"
 }
 
 func isSQLite(sqlDB *sql.DB) bool {

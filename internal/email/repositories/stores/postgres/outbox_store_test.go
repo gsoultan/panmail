@@ -209,7 +209,7 @@ func TestUpdateReleasesTheClaim(t *testing.T) {
 	}
 
 	var token sql.NullString
-	if err := sqlDB.QueryRow("SELECT claim_token FROM outbox WHERE id = $1", e.ID).Scan(&token); err != nil {
+	if err := sqlDB.QueryRow("SELECT "+storetest.TextID(sqlDB, "claim_token")+" FROM outbox WHERE id = $1", storetest.Args(sqlDB, e.ID)...).Scan(&token); err != nil {
 		t.Fatalf("failed to read back: %v", err)
 	}
 	if token.Valid && token.String != "" {
@@ -239,7 +239,7 @@ func TestPruneTerminalRemovesOnlyOldFailures(t *testing.T) {
 			t.Fatalf("seed %s: %v", id, err)
 		}
 		// Create stamps its own timestamps, so the age has to be forced.
-		if _, err := sqlDB.Exec(`UPDATE outbox SET status = $1, updated_at = $2 WHERE id = $3`, string(status), updated, id); err != nil {
+		if _, err := sqlDB.Exec(`UPDATE outbox SET status = $1, updated_at = $2 WHERE id = $3`, storetest.Args(sqlDB, string(status), updated, id)...); err != nil {
 			t.Fatalf("age %s: %v", id, err)
 		}
 	}
