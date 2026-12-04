@@ -5,35 +5,24 @@ package postgres
 
 import (
 	"context"
-	"database/sql"
-	_ "embed"
 	"errors"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/gsoultan/panmail/internal/inbound/repositories/stores"
 	"github.com/gsoultan/panmail/pkg/db"
 )
 
-var (
-	//go:embed sql/insert_receipt.sql
-	insertReceiptQuery string
-	//go:embed sql/take_over_receipt.sql
-	takeOverReceiptQuery string
-	//go:embed sql/get_receipt_state.sql
-	getReceiptStateQuery string
-	//go:embed sql/complete_receipt.sql
-	completeReceiptQuery string
-	//go:embed sql/release_receipt.sql
-	releaseReceiptQuery string
-	//go:embed sql/prune_receipts.sql
-	pruneReceiptsQuery string
+// Receipt states. PROCESSING is a claim held by a post still committing the
+// message; DONE is a message committed.
+const (
+	stateProcessing = "PROCESSING"
+	stateDone       = "DONE"
 )
 
-// stateDone is a receipt whose message is committed. The other state,
-// PROCESSING, is only ever written and compared in SQL.
-const stateDone = "DONE"
+var errNotConnected = errors.New("database not connected")
 
+// receiptStore is the receipts on whichever engine the connection holds. The
+// work is in receipt_store_pg.go and its generated SQLite twin.
 type receiptStore struct {
 	conn db.Connection
 	now  func() time.Time
@@ -43,15 +32,35 @@ func NewReceiptStore(conn db.Connection) stores.ReceiptRepository {
 	return &receiptStore{conn: conn, now: time.Now}
 }
 
-func (s *receiptStore) getDB() (*sql.DB, error) {
-	if !s.conn.IsConnected() {
-		return nil, errors.New("database not connected")
+// receiptTables is what the store asks of the database.
+type receiptTables interface {
+	insert(ctx context.Context, tenantID, providerID [16]byte, key string, token [16]byte, now int64) (bool, error)
+	takeOver(ctx context.Context, tenantID, providerID [16]byte, key string, token [16]byte, now, staleBefore int64) (bool, error)
+	state(ctx context.Context, tenantID, providerID [16]byte, key string) (string, bool, error)
+	settle(ctx context.Context, tenantID, providerID, key, token string, done bool) error
+	pruneBefore(ctx context.Context, before int64) (int64, error)
+}
+
+func (s *receiptStore) tables() (receiptTables, error) {
+	if s.conn == nil {
+		return nil, errNotConnected
 	}
-	return s.conn.GetDB(), nil
+	st, err := db.StormOf(s.conn)
+	if err != nil {
+		return nil, errNotConnected
+	}
+	if st.Engine == db.EngineSQLite {
+		return liteReceipts{ex: st.DB}, nil
+	}
+	return pgReceipts{ex: st.DB}, nil
 }
 
 func (s *receiptStore) Claim(ctx context.Context, tenantID, providerID, key string, lease time.Duration) (stores.ClaimResult, string, error) {
-	dbConn, err := s.getDB()
+	t, err := s.tables()
+	if err != nil {
+		return 0, "", err
+	}
+	tid, pid, err := parseReceiptOwner(tenantID, providerID)
 	if err != nil {
 		return 0, "", err
 	}
@@ -62,32 +71,35 @@ func (s *receiptStore) Claim(ctx context.Context, tenantID, providerID, key stri
 	// is told to come back, which costs one provider retry.
 	for range 2 {
 		now := s.now().Unix()
-		token := uuid.NewString()
+		token := newClaimToken()
 
-		res, err := dbConn.ExecContext(ctx, insertReceiptQuery, tenantID, providerID, key, token, now)
+		// The claim itself. The primary key decides between concurrent posts
+		// of one message: exactly one insert lands.
+		won, err := t.insert(ctx, tid, pid, key, token, now)
 		if err != nil {
 			return 0, "", err
 		}
-		if n, err := res.RowsAffected(); err == nil && n == 1 {
-			return stores.ClaimAcquired, token, nil
+		if won {
+			return stores.ClaimAcquired, tokenString(token), nil
 		}
 
-		res, err = dbConn.ExecContext(ctx, takeOverReceiptQuery,
-			tenantID, providerID, key, token, now, now-int64(lease/time.Second))
+		// Takes over a claim held by a post that died before settling it.
+		// The conditions are in the UPDATE rather than read first, so two
+		// posts racing to take over the same stale claim cannot both win.
+		won, err = t.takeOver(ctx, tid, pid, key, token, now, now-int64(lease/time.Second))
 		if err != nil {
 			return 0, "", err
 		}
-		if n, err := res.RowsAffected(); err == nil && n == 1 {
-			return stores.ClaimAcquired, token, nil
+		if won {
+			return stores.ClaimAcquired, tokenString(token), nil
 		}
 
-		var state string
-		err = dbConn.QueryRowContext(ctx, getReceiptStateQuery, tenantID, providerID, key).Scan(&state)
+		state, found, err := t.state(ctx, tid, pid, key)
 		switch {
-		case errors.Is(err, sql.ErrNoRows):
-			continue
 		case err != nil:
 			return 0, "", err
+		case !found:
+			continue
 		case state == stateDone:
 			return stores.ClaimDuplicate, "", nil
 		default:
@@ -97,32 +109,30 @@ func (s *receiptStore) Claim(ctx context.Context, tenantID, providerID, key stri
 	return stores.ClaimInFlight, "", nil
 }
 
+// Complete marks the claim's message committed, if the claim is still this
+// token's.
 func (s *receiptStore) Complete(ctx context.Context, tenantID, providerID, key, token string) error {
-	dbConn, err := s.getDB()
+	t, err := s.tables()
 	if err != nil {
 		return err
 	}
-	_, err = dbConn.ExecContext(ctx, completeReceiptQuery, tenantID, providerID, key, token)
-	return err
+	return t.settle(ctx, tenantID, providerID, key, token, true)
 }
 
+// Release gives the claim up, if it is still this token's, so the provider's
+// retry can take it.
 func (s *receiptStore) Release(ctx context.Context, tenantID, providerID, key, token string) error {
-	dbConn, err := s.getDB()
+	t, err := s.tables()
 	if err != nil {
 		return err
 	}
-	_, err = dbConn.ExecContext(ctx, releaseReceiptQuery, tenantID, providerID, key, token)
-	return err
+	return t.settle(ctx, tenantID, providerID, key, token, false)
 }
 
 func (s *receiptStore) PruneBefore(ctx context.Context, before time.Time) (int64, error) {
-	dbConn, err := s.getDB()
+	t, err := s.tables()
 	if err != nil {
 		return 0, err
 	}
-	res, err := dbConn.ExecContext(ctx, pruneReceiptsQuery, before.Unix())
-	if err != nil {
-		return 0, err
-	}
-	return res.RowsAffected()
+	return t.pruneBefore(ctx, before.Unix())
 }
