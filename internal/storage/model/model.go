@@ -312,6 +312,8 @@ func (m *SentCopyMailbox) Schema(t *storm.Table) {
 	t.Col(&m.Tenant).OnDelete(storm.Cascade)
 	t.Col(&m.Username).Default("''::text")
 	t.Col(&m.Password).Default("''::text")
+	// Set once, when the row is first written: an upsert keeps it.
+	t.Col(&m.CreatedAt).Immutable()
 }
 
 // SentCopySetting is table sent_copy_settings.
@@ -341,6 +343,8 @@ func (m *SentCopySetting) Schema(t *storm.Table) {
 	t.Col(&m.MasterUsername).Default("''::text")
 	t.Col(&m.MasterPassword).Default("''::text")
 	t.Col(&m.MasterSeparator).Default("''::text")
+	// Set once, when the row is first written: an upsert keeps it.
+	t.Col(&m.CreatedAt).Immutable()
 }
 
 // SmtpSubmission is table smtp_submission.

@@ -49,7 +49,7 @@ func TestSettingsRoundTripAndStayInTheirTenant(t *testing.T) {
 	}
 
 	var stored string
-	if err := conn.GetDB().QueryRow("SELECT master_password FROM sent_copy_settings WHERE tenant_id = $1", storetest.TenantA).Scan(&stored); err != nil {
+	if err := conn.GetDB().QueryRow("SELECT master_password FROM sent_copy_settings WHERE tenant_id = $1", storetest.Args(conn.GetDB(), storetest.TenantA)...).Scan(&stored); err != nil {
 		t.Fatal(err)
 	}
 	if stored == "s3cret" || stored == "" {
@@ -168,12 +168,12 @@ func TestDeletingATenantTakesItsSentCopiesWithIt(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := conn.GetDB().ExecContext(ctx, "DELETE FROM tenants WHERE id = $1", storetest.TenantA); err != nil {
+	if _, err := conn.GetDB().ExecContext(ctx, "DELETE FROM tenants WHERE id = $1", storetest.Args(conn.GetDB(), storetest.TenantA)...); err != nil {
 		t.Fatalf("deleting the tenant: %v", err)
 	}
 	for _, table := range []string{"sent_copy_settings", "sent_copy_mailboxes", "sent_copy_jobs"} {
 		var n int
-		if err := conn.GetDB().QueryRowContext(ctx, "SELECT COUNT(*) FROM "+table+" WHERE tenant_id = $1", storetest.TenantA).Scan(&n); err != nil {
+		if err := conn.GetDB().QueryRowContext(ctx, "SELECT COUNT(*) FROM "+table+" WHERE tenant_id = $1", storetest.Args(conn.GetDB(), storetest.TenantA)...).Scan(&n); err != nil {
 			t.Fatal(err)
 		}
 		if n != 0 {

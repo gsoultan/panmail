@@ -1205,17 +1205,15 @@ const deletePrefix = `DELETE FROM "sent_copy_mailboxes"`
 const (
 	dUsername  uint64 = 1 << 0
 	dPassword  uint64 = 1 << 1
-	dCreatedAt uint64 = 1 << 2
-	dUpdatedAt uint64 = 1 << 3
+	dUpdatedAt uint64 = 1 << 2
 )
 
-const nUpdatable = 4
+const nUpdatable = 3
 
 // setFrags is every assignment this table can make, lowered at build time.
 var setFrags = [nUpdatable]runtime.Frag{
 	{A: "\"username\" = $", B: ""},   // username
 	{A: "\"password\" = $", B: ""},   // password
-	{A: "\"created_at\" = $", B: ""}, // created_at
 	{A: "\"updated_at\" = $", B: ""}, // updated_at
 }
 
@@ -1225,7 +1223,6 @@ var setFrags = [nUpdatable]runtime.Frag{
 var exprFrags = [nUpdatable]runtime.Frag{
 	{},                                   // username has no server-side form
 	{},                                   // password has no server-side form
-	{A: "\"created_at\" = now()", B: ""}, // created_at = the database's clock
 	{A: "\"updated_at\" = now()", B: ""}, // updated_at = the database's clock
 }
 
@@ -1350,18 +1347,6 @@ func (m *Mut) SetPassword(v string) {
 	m.expr &^= dPassword
 }
 
-func (m *Mut) SetCreatedAt(v time.Time) {
-	m.row.CreatedAt = v
-	m.dirty |= dCreatedAt
-	m.expr &^= dCreatedAt
-}
-
-// SetCreatedAtNow assigns the database's clock, not this process's.
-func (m *Mut) SetCreatedAtNow() {
-	m.expr |= dCreatedAt
-	m.dirty &^= dCreatedAt
-}
-
 func (m *Mut) SetUpdatedAt(v time.Time) {
 	m.row.UpdatedAt = v
 	m.dirty |= dUpdatedAt
@@ -1479,7 +1464,7 @@ var conflictSpecs = []string{
 
 // assignable is the columns target i may overwrite, given the mask.
 func assignable(i uint8, mask uint64) []string {
-	set := make([]string, 0, 4)
+	set := make([]string, 0, 3)
 	for j, bit := range assignBits[i] {
 		if mask&(1<<bit) != 0 {
 			set = append(set, assignNames[i][j])
@@ -1492,11 +1477,11 @@ func assignable(i uint8, mask uint64) []string {
 // of each column it may overwrite. An empty row is a target whose key
 // covers every updatable column.
 var assignBits = [1][]uint8{
-	{2, 3, 4, 5},
+	{2, 3, 5},
 }
 
 var assignNames = [1][]string{
-	{"username", "password", "created_at", "updated_at"},
+	{"username", "password", "updated_at"},
 }
 
 // OnConflictTenantIDAddress upserts on the unique index over (tenant_id, address).
@@ -1534,7 +1519,6 @@ func joinAssign(set []string) string {
 var assignFor = map[string]string{
 	"username":   "\"username\" = EXCLUDED.\"username\"",
 	"password":   "\"password\" = EXCLUDED.\"password\"",
-	"created_at": "\"created_at\" = EXCLUDED.\"created_at\"",
 	"updated_at": "\"updated_at\" = EXCLUDED.\"updated_at\"",
 }
 
@@ -1954,8 +1938,6 @@ func (m Mut) updateArgs(args []any) []any {
 		case 1:
 			args = append(args, m.row.Password)
 		case 2:
-			args = append(args, m.row.CreatedAt)
-		case 3:
 			args = append(args, m.row.UpdatedAt)
 		}
 	}

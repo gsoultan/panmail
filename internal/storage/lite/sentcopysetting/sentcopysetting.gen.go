@@ -1367,11 +1367,10 @@ const (
 	dMasterUsername  uint64 = 1 << 5
 	dMasterPassword  uint64 = 1 << 6
 	dMasterSeparator uint64 = 1 << 7
-	dCreatedAt       uint64 = 1 << 8
-	dUpdatedAt       uint64 = 1 << 9
+	dUpdatedAt       uint64 = 1 << 8
 )
 
-const nUpdatable = 10
+const nUpdatable = 9
 
 // setFrags is every assignment this table can make, lowered at build time.
 var setFrags = [nUpdatable]runtime.Frag{
@@ -1383,7 +1382,6 @@ var setFrags = [nUpdatable]runtime.Frag{
 	{A: "\"master_username\" = ?", B: ""},  // master_username
 	{A: "\"master_password\" = ?", B: ""},  // master_password
 	{A: "\"master_separator\" = ?", B: ""}, // master_separator
-	{A: "\"created_at\" = ?", B: ""},       // created_at
 	{A: "\"updated_at\" = ?", B: ""},       // updated_at
 }
 
@@ -1399,7 +1397,6 @@ var exprFrags = [nUpdatable]runtime.Frag{
 	{}, // master_username has no server-side form
 	{}, // master_password has no server-side form
 	{}, // master_separator has no server-side form
-	{A: "\"created_at\" = strftime('%Y-%m-%dT%H:%M:%f000000Z', 'now')", B: ""}, // created_at = the database's clock
 	{A: "\"updated_at\" = strftime('%Y-%m-%dT%H:%M:%f000000Z', 'now')", B: ""}, // updated_at = the database's clock
 }
 
@@ -1417,7 +1414,6 @@ var addFrags = [nUpdatable]runtime.Frag{
 	{}, // master_username cannot be added to
 	{}, // master_password cannot be added to
 	{}, // master_separator cannot be added to
-	{}, // created_at cannot be added to
 	{}, // updated_at cannot be added to
 }
 
@@ -1603,18 +1599,6 @@ func (m *Mut) SetMasterSeparator(v string) {
 	m.expr &^= dMasterSeparator
 }
 
-func (m *Mut) SetCreatedAt(v time.Time) {
-	m.row.CreatedAt = v
-	m.dirty |= dCreatedAt
-	m.expr &^= dCreatedAt
-}
-
-// SetCreatedAtNow assigns the database's clock, not this process's.
-func (m *Mut) SetCreatedAtNow() {
-	m.expr |= dCreatedAt
-	m.dirty &^= dCreatedAt
-}
-
 func (m *Mut) SetUpdatedAt(v time.Time) {
 	m.row.UpdatedAt = v
 	m.dirty |= dUpdatedAt
@@ -1785,7 +1769,7 @@ var conflictSpecs = []string{
 
 // assignable is the columns target i may overwrite, given the mask.
 func assignable(i uint8, mask uint64) []string {
-	set := make([]string, 0, 10)
+	set := make([]string, 0, 9)
 	for j, bit := range assignBits[i] {
 		if mask&(1<<bit) != 0 {
 			set = append(set, assignNames[i][j])
@@ -1798,11 +1782,11 @@ func assignable(i uint8, mask uint64) []string {
 // of each column it may overwrite. An empty row is a target whose key
 // covers every updatable column.
 var assignBits = [1][]uint8{
-	{1, 2, 3, 4, 5, 6, 7, 8, 9, 10},
+	{1, 2, 3, 4, 5, 6, 7, 8, 10},
 }
 
 var assignNames = [1][]string{
-	{"mode", "imap_host", "imap_port", "imap_use_ssl", "sent_folder", "master_username", "master_password", "master_separator", "created_at", "updated_at"},
+	{"mode", "imap_host", "imap_port", "imap_use_ssl", "sent_folder", "master_username", "master_password", "master_separator", "updated_at"},
 }
 
 // OnConflictTenantID upserts on the unique index over (tenant_id).
@@ -1862,7 +1846,6 @@ var assignFor = map[string]string{
 	"master_username":  "\"master_username\" = EXCLUDED.\"master_username\"",
 	"master_password":  "\"master_password\" = EXCLUDED.\"master_password\"",
 	"master_separator": "\"master_separator\" = EXCLUDED.\"master_separator\"",
-	"created_at":       "\"created_at\" = EXCLUDED.\"created_at\"",
 	"updated_at":       "\"updated_at\" = EXCLUDED.\"updated_at\"",
 }
 
@@ -2330,8 +2313,6 @@ func (m Mut) updateArgs(args []any) []any {
 		case 7:
 			args = append(args, m.row.MasterSeparator)
 		case 8:
-			args = append(args, m.row.CreatedAt)
-		case 9:
 			args = append(args, m.row.UpdatedAt)
 		}
 	}
