@@ -547,6 +547,13 @@ func (q *Query) leaf(p Pred) {
 	q.push(runtime.MakeLeaf(uint32(p.op), uint32(p.col)))
 }
 
+// Relation existence — the semi-join. HasPosts() matches rows with at
+// least one related row; HasNoPosts() matches the rest. Both compose
+// under Where/Any/Not like any predicate, because both lower to constant
+// fragments: no bound value, one compiled statement per structure.
+func HasMemberships() Pred   { return Pred{col: 10, op: runtime.OpExists} }
+func HasNoMemberships() Pred { return Pred{col: 10, op: runtime.OpNotExists} }
+
 // Chained predicate sugar. Identical to Where(Col.Op(v)).
 func (q Query) IDEq(v [16]byte) Query                   { return q.Where(ID.Eq(v)) }
 func (q Query) IDNotEq(v [16]byte) Query                { return q.Where(ID.NotEq(v)) }
@@ -726,7 +733,7 @@ func orderOf(dir, col uint32) string {
 
 // fragTable is every predicate this table can produce, lowered at build
 // time. Runtime splices; it never formats.
-var fragTable = [10][34]runtime.Frag{
+var fragTable = [11][34]runtime.Frag{
 	{ // id
 		runtime.OpEq:    {A: "\"id\" = $"},
 		runtime.OpNotEq: {A: "\"id\" <> $"},
@@ -841,6 +848,10 @@ var fragTable = [10][34]runtime.Frag{
 		runtime.OpGte:   {A: "\"updated_at\" >= $"},
 		runtime.OpLt:    {A: "\"updated_at\" < $"},
 		runtime.OpLte:   {A: "\"updated_at\" <= $"},
+	},
+	{ // relation Memberships (pseudo-column)
+		runtime.OpExists:    {A: "EXISTS (SELECT 1 FROM \"user_tenants\" AS \"_storm_e\" WHERE \"_storm_e\".\"user_id\" = \"users\".\"id\")"},
+		runtime.OpNotExists: {A: "NOT EXISTS (SELECT 1 FROM \"user_tenants\" AS \"_storm_e\" WHERE \"_storm_e\".\"user_id\" = \"users\".\"id\")"},
 	},
 }
 

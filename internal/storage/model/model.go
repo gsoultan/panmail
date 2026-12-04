@@ -462,6 +462,9 @@ func (m *UserTenant) Schema(t *storm.Table) {
 	// Guest members are memberships whose user is homed in another tenant,
 	// which the tenant store counts as user_tenants NOT HAVING such a user.
 	t.Probes(&m.User)
+	// Assigning an existing membership again changes its role, not when it
+	// began, so the upsert must leave created_at alone.
+	t.Col(&m.CreatedAt).Immutable()
 	t.Col(&m.User).ConstraintName("user_tenants_user_id_fkey")
 	t.Col(&m.Tenant).ConstraintName("user_tenants_tenant_id_fkey")
 	t.Col(&m.Role).Size(50).Default("'USER_ROLE_VIEWER'::character varying")
@@ -480,6 +483,10 @@ type User struct {
 	TwoFactorSecret  *string
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
+
+	// Memberships is a relation, not a column: the user_tenants rows naming
+	// this user, which a tenant's user list joins through.
+	Memberships []UserTenant
 }
 
 func (m *User) Schema(t *storm.Table) {

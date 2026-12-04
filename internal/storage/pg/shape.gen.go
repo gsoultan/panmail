@@ -355,6 +355,7 @@ func _assertUserShape(m m0.User) {
 		m.TwoFactorSecret,
 		m.CreatedAt,
 		m.UpdatedAt,
+		m.Memberships,
 	}
 }
 

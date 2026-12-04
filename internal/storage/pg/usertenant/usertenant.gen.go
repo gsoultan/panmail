@@ -1139,6 +1139,109 @@ func (q Query) Prepare(b *Binder) (string, []any) {
 	return q.readStmt(q.stream(&buf)).SQL, q.bind(b)
 }
 
+// Greatest-n-per-group needs a strict total order: add the primary key as a
+// final term if the natural ordering has ties.
+var errNoTopOrder = errors.New(
+	"storm: a per-parent limit needs an ordering — without one \"the first three\" is an arbitrary three, and a different three next time")
+
+// BatchTopByUserID fetches at most n rows for each id, ordered by order, in one
+// round trip. The lowering was chosen at generate time.
+func BatchTopByUserID(ctx context.Context, ex runtime.Executor, ids [][16]byte, n int64, order ...Sort) ([]Row, error) {
+	return BatchTopByUserIDLateral(ctx, ex, ids, n, order...)
+}
+
+// BatchTopByUserIDWindow runs the window lowering.
+//
+// Both forms are exported so a benchmark can compare them on identical
+// generated code rather than on two hand-written approximations, and so
+// a caller whose data defeats the default has a way out that does not
+// involve writing SQL.
+func BatchTopByUserIDWindow(ctx context.Context, ex runtime.Executor, ids [][16]byte, n int64, order ...Sort) ([]Row, error) {
+	return batchTopByUserIDRun(ctx, ex, batchTopByUserIDWindowSQL(order), ids, n)
+}
+
+// BatchTopByUserIDLateral runs the lateral lowering.
+//
+// Both forms are exported so a benchmark can compare them on identical
+// generated code rather than on two hand-written approximations, and so
+// a caller whose data defeats the default has a way out that does not
+// involve writing SQL.
+func BatchTopByUserIDLateral(ctx context.Context, ex runtime.Executor, ids [][16]byte, n int64, order ...Sort) ([]Row, error) {
+	return batchTopByUserIDRun(ctx, ex, batchTopByUserIDLateralSQL(order), ids, n)
+}
+
+// batchTopByUserIDRun executes one lowered statement.
+func batchTopByUserIDRun(ctx context.Context, ex runtime.Executor, sql string, ids [][16]byte, n int64) ([]Row, error) {
+	if len(ids) == 0 || n <= 0 {
+		return nil, nil
+	}
+	if sql == "" {
+		return nil, errNoTopOrder
+	}
+	rows, err := ex.Query(ctx, sql, []any{ids, n})
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var sl runtime.Slab
+	out := make([]Row, 0, int64(len(ids))*n)
+	for rows.Next() {
+		out = append(out, Row{})
+		if err := scan(rows.RawValues(), &out[len(out)-1], &sl); err != nil {
+			return nil, err
+		}
+	}
+	return out, rows.Err()
+}
+
+var batchTopByUserIDWindowCache = runtime.NewTreeCache()
+
+// batchTopByUserIDWindowSQL compiles one ordering, once. The ordering is the key, exactly
+// as it is for an ordinary read; an empty ordering yields "", which the
+// runner turns into errNoTopOrder.
+func batchTopByUserIDWindowSQL(order []Sort) string {
+	if len(order) == 0 {
+		return ""
+	}
+	toks := make([]runtime.Tok, len(order))
+	for i, s := range order {
+		toks[i] = runtime.Tok(s)
+	}
+	if st := batchTopByUserIDWindowCache.Get(toks); st != nil {
+		return st.SQL
+	}
+	terms := make([]string, len(toks))
+	for i, t := range toks {
+		terms[i] = orderOf(t.Op(), t.Col())
+	}
+	sql := runtime.SpliceOrder("SELECT \"user_id\", \"tenant_id\", \"role\", \"created_at\", \"updated_at\" FROM (SELECT \"user_id\", \"tenant_id\", \"role\", \"created_at\", \"updated_at\", row_number() OVER (PARTITION BY \"user_id\"\x00order\x00) AS \"_storm_rn\" FROM \"user_tenants\" WHERE \"user_id\" = ANY($1)) \"_storm_t\" WHERE \"_storm_rn\" <= $2", terms, " ORDER BY ", ", ")
+	return batchTopByUserIDWindowCache.Put(toks, &runtime.Stmt{SQL: sql, NArg: 2}).SQL
+}
+
+var batchTopByUserIDLateralCache = runtime.NewTreeCache()
+
+// batchTopByUserIDLateralSQL compiles one ordering, once. The ordering is the key, exactly
+// as it is for an ordinary read; an empty ordering yields "", which the
+// runner turns into errNoTopOrder.
+func batchTopByUserIDLateralSQL(order []Sort) string {
+	if len(order) == 0 {
+		return ""
+	}
+	toks := make([]runtime.Tok, len(order))
+	for i, s := range order {
+		toks[i] = runtime.Tok(s)
+	}
+	if st := batchTopByUserIDLateralCache.Get(toks); st != nil {
+		return st.SQL
+	}
+	terms := make([]string, len(toks))
+	for i, t := range toks {
+		terms[i] = orderOf(t.Op(), t.Col())
+	}
+	sql := runtime.SpliceOrder("SELECT \"_storm_c\".\"user_id\", \"_storm_c\".\"tenant_id\", \"_storm_c\".\"role\", \"_storm_c\".\"created_at\", \"_storm_c\".\"updated_at\" FROM unnest($1::uuid[]) AS \"_storm_p\"(\"_storm_k\") CROSS JOIN LATERAL (SELECT \"user_id\", \"tenant_id\", \"role\", \"created_at\", \"updated_at\" FROM \"user_tenants\" WHERE \"user_id\" = \"_storm_p\".\"_storm_k\"\x00order\x00 LIMIT $2) \"_storm_c\"", terms, " ORDER BY ", ", ")
+	return batchTopByUserIDLateralCache.Put(toks, &runtime.Stmt{SQL: sql, NArg: 2}).SQL
+}
+
 // insertSQL does not vary: the column list is fixed by the table, so
 // the placeholders are known at build time and nothing is spliced.
 const insertSQL = `INSERT INTO "user_tenants" ("user_id", "tenant_id", "role", "created_at", "updated_at") VALUES ($1, $2, $3, $4, $5) RETURNING "user_id", "tenant_id", "role", "created_at", "updated_at"`
@@ -1150,16 +1253,14 @@ const deletePrefix = `DELETE FROM "user_tenants"`
 // identity, exactly as a token stream is a SELECT's.
 const (
 	dRole      uint64 = 1 << 0
-	dCreatedAt uint64 = 1 << 1
-	dUpdatedAt uint64 = 1 << 2
+	dUpdatedAt uint64 = 1 << 1
 )
 
-const nUpdatable = 3
+const nUpdatable = 2
 
 // setFrags is every assignment this table can make, lowered at build time.
 var setFrags = [nUpdatable]runtime.Frag{
 	{A: "\"role\" = $", B: ""},       // role
-	{A: "\"created_at\" = $", B: ""}, // created_at
 	{A: "\"updated_at\" = $", B: ""}, // updated_at
 }
 
@@ -1168,7 +1269,6 @@ var setFrags = [nUpdatable]runtime.Frag{
 // these end in a placeholder sigil, so none consumes an argument slot.
 var exprFrags = [nUpdatable]runtime.Frag{
 	{},                                   // role has no server-side form
-	{A: "\"created_at\" = now()", B: ""}, // created_at = the database's clock
 	{A: "\"updated_at\" = now()", B: ""}, // updated_at = the database's clock
 }
 
@@ -1285,18 +1385,6 @@ func (m *Mut) SetRole(v string) {
 	m.expr &^= dRole
 }
 
-func (m *Mut) SetCreatedAt(v time.Time) {
-	m.row.CreatedAt = v
-	m.dirty |= dCreatedAt
-	m.expr &^= dCreatedAt
-}
-
-// SetCreatedAtNow assigns the database's clock, not this process's.
-func (m *Mut) SetCreatedAtNow() {
-	m.expr |= dCreatedAt
-	m.dirty &^= dCreatedAt
-}
-
 func (m *Mut) SetUpdatedAt(v time.Time) {
 	m.row.UpdatedAt = v
 	m.dirty |= dUpdatedAt
@@ -1407,7 +1495,7 @@ var conflictSpecs = []string{
 
 // assignable is the columns target i may overwrite, given the mask.
 func assignable(i uint8, mask uint64) []string {
-	set := make([]string, 0, 3)
+	set := make([]string, 0, 2)
 	for j, bit := range assignBits[i] {
 		if mask&(1<<bit) != 0 {
 			set = append(set, assignNames[i][j])
@@ -1420,11 +1508,11 @@ func assignable(i uint8, mask uint64) []string {
 // of each column it may overwrite. An empty row is a target whose key
 // covers every updatable column.
 var assignBits = [1][]uint8{
-	{2, 3, 4},
+	{2, 4},
 }
 
 var assignNames = [1][]string{
-	{"role", "created_at", "updated_at"},
+	{"role", "updated_at"},
 }
 
 // OnConflictUserIDTenantID upserts on the unique index over (user_id, tenant_id).
@@ -1461,7 +1549,6 @@ func joinAssign(set []string) string {
 
 var assignFor = map[string]string{
 	"role":       "\"role\" = EXCLUDED.\"role\"",
-	"created_at": "\"created_at\" = EXCLUDED.\"created_at\"",
 	"updated_at": "\"updated_at\" = EXCLUDED.\"updated_at\"",
 }
 
@@ -1875,8 +1962,6 @@ func (m Mut) updateArgs(args []any) []any {
 		case 0:
 			args = append(args, m.row.Role)
 		case 1:
-			args = append(args, m.row.CreatedAt)
-		case 2:
 			args = append(args, m.row.UpdatedAt)
 		}
 	}

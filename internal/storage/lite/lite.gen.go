@@ -1228,6 +1228,189 @@ func (p UserTenantWithUserQuery) All(ctx context.Context, ex runtime.Executor) (
 	return out, nil
 }
 
+// UserWithMembershipsRow is users with its Memberships loaded.
+//
+// Memberships is a field HERE and nowhere else: user.Row has no such field, so an
+// unloaded relation is not an empty slice, not a lazy fetch and not a
+// lint warning — it does not compile.
+type UserWithMembershipsRow struct {
+	user.Row
+	Memberships []usertenant.Row
+}
+
+// UserWithMembershipsQuery builds the plan. Every builder method is redeclared rather than
+// embedded: Go has no delegation, and an embedded Query would return
+// itself from Where(), dropping straight out of the plan.
+type UserWithMembershipsQuery struct {
+	q          user.Query
+	childLimit int64
+	childOrder []usertenant.Sort
+	childTop   int64
+}
+
+// UserWithMemberships starts the plan.
+func UserWithMemberships() UserWithMembershipsQuery {
+	return UserWithMembershipsQuery{q: user.New(), childLimit: defaultChildLimit}
+}
+
+func (p UserWithMembershipsQuery) Where(ps ...user.Pred) UserWithMembershipsQuery {
+	p.q = p.q.Where(ps...)
+	return p
+}
+
+func (p UserWithMembershipsQuery) WhereIf(cond bool, pr user.Pred) UserWithMembershipsQuery {
+	p.q = p.q.WhereIf(cond, pr)
+	return p
+}
+
+func (p UserWithMembershipsQuery) Any(ps ...user.Pred) UserWithMembershipsQuery {
+	p.q = p.q.Any(ps...)
+	return p
+}
+
+func (p UserWithMembershipsQuery) Not(pr user.Pred) UserWithMembershipsQuery {
+	p.q = p.q.Not(pr)
+	return p
+}
+
+func (p UserWithMembershipsQuery) NotAny(ps ...user.Pred) UserWithMembershipsQuery {
+	p.q = p.q.NotAny(ps...)
+	return p
+}
+
+func (p UserWithMembershipsQuery) Order(ts ...user.Sort) UserWithMembershipsQuery {
+	p.q = p.q.Order(ts...)
+	return p
+}
+
+func (p UserWithMembershipsQuery) Limit(n int64) UserWithMembershipsQuery {
+	p.q = p.q.Limit(n)
+	return p
+}
+
+func (p UserWithMembershipsQuery) Offset(n int64) UserWithMembershipsQuery {
+	p.q = p.q.Offset(n)
+	return p
+}
+
+// After pages the PARENTS past one already seen — keyset pagination over
+// the plan. It takes the plan's row type, so the cursor is a row you
+// actually received rather than one you had to unwrap.
+func (p UserWithMembershipsQuery) After(r UserWithMembershipsRow) UserWithMembershipsQuery {
+	p.q = p.q.After(r.Row)
+	return p
+}
+
+// Err reports a parent query that outgrew its buffers or was given a
+// mixed ordering to page. Terminals return it too; this is for checking
+// a composed plan before running it.
+func (p UserWithMembershipsQuery) Err() error { return p.q.Err() }
+
+// ChildLimit caps the total children fetched ACROSS ALL PARENTS.
+//
+// It is a guard, not a page size. Fifty parents with ChildLimit(100) is
+// an error, not a hundred children each — the two queries fetch every
+// child of every matched parent in one batch, and the limit only exists
+// so that batch cannot silently come back partial.
+//
+// THERE IS NO PER-PARENT LIMIT. "Each parent with its first twenty
+// children" is greatest-n-per-group, and doing it in two round trips
+// needs LATERAL or row_number(); slicing in Go after the fact would
+// fetch everything and only look like a limit. It is not built yet.
+//
+// To page ONE parent's children — the common case — query the child
+// table directly, where Order, After and Limit all work:
+//
+//	usertenant.New().Where(usertenant.UserID.Eq(id)).Order(...).After(last).Limit(20)
+func (p UserWithMembershipsQuery) ChildLimit(n int64) UserWithMembershipsQuery {
+	p.childLimit = n
+	return p
+}
+
+// ChildTop keeps at most n children PER PARENT — greatest-n-per-group,
+// still two round trips.
+//
+// This is the per-parent limit ChildLimit is not. "Fifty tenants, each
+// with its five newest people" is one query, not fifty, because the
+// limit is expressed in SQL rather than by looping or by slicing
+// afterwards — slicing would fetch every child and only look like a
+// limit.
+//
+// It REQUIRES ChildOrder, and that ordering must be a strict total order.
+// "The first three by date" with ties on that date returns an arbitrary
+// three, and a different arbitrary three next call — a bug that only
+// appears under data the developer did not have. Add the child's primary
+// key as a final term if the natural ordering is not unique.
+func (p UserWithMembershipsQuery) ChildTop(n int64) UserWithMembershipsQuery {
+	p.childTop = n
+	return p
+}
+
+// ChildOrder orders the children within each parent.
+//
+// Without it they arrive in the child table's default order, which is its
+// primary key — defined, but almost never what a caller wanted to show.
+func (p UserWithMembershipsQuery) ChildOrder(ts ...usertenant.Sort) UserWithMembershipsQuery {
+	p.childOrder = ts
+	return p
+}
+
+// All runs the plan in exactly TWO round trips, whatever the parent count.
+//
+// The mechanism is `= ANY($1)`: one placeholder binds the whole id list, so
+// fifty parents and five thousand produce the same SQL and share one
+// compiled statement. No join is involved, which is why M3 was never
+// actually blocked on join support.
+func (p UserWithMembershipsQuery) All(ctx context.Context, ex runtime.Executor) ([]UserWithMembershipsRow, error) {
+	parents, err := p.q.All(ctx, ex, nil)
+	if err != nil {
+		return nil, err
+	}
+	if len(parents) == 0 {
+		// Round two would be `= ANY('{}')`, a guaranteed-empty query. Not
+		// issuing it is the difference between costing 2 round trips when
+		// there is work and 2 when there is none.
+		return nil, nil
+	}
+	out := make([]UserWithMembershipsRow, len(parents))
+	ids := make([][16]byte, len(parents))
+	at := make(map[[16]byte]int, len(parents))
+	for i, r := range parents {
+		out[i] = UserWithMembershipsRow{Row: r}
+		ids[i] = r.ID
+		at[r.ID] = i
+	}
+	var kids []usertenant.Row
+	if p.childTop > 0 {
+		// Per-parent limit: one query with the limit expressed in SQL.
+		kids, err = usertenant.BatchTopByUserID(ctx, ex, ids, p.childTop, p.childOrder...)
+	} else {
+		// Unordered: the rows are bucketed into a map by parent, so a
+		// server-side sort is paid and then destroyed. ChildOrder still
+		// applies when given — order WITHIN a parent survives bucketing.
+		cq := usertenant.New().Unordered().Where(usertenant.UserID.In(ids...)).Limit(p.childLimit)
+		if len(p.childOrder) > 0 {
+			cq = cq.Order(p.childOrder...)
+		}
+		kids, err = cq.All(ctx, ex, nil)
+	}
+	if err != nil {
+		return nil, err
+	}
+	// A partial relation load is worse than a failed one: every count
+	// computed from it is wrong and nothing says so. A per-parent load
+	// is bounded by construction, so the global guard does not apply.
+	if p.childTop == 0 && int64(len(kids)) >= p.childLimit {
+		return nil, runtime.ErrChildLimit
+	}
+	for _, k := range kids {
+		if i, ok := at[k.UserID]; ok {
+			out[i].Memberships = append(out[i].Memberships, k)
+		}
+	}
+	return out, nil
+}
+
 // UserWithTenantRow is users with its Tenant loaded.
 type UserWithTenantRow struct {
 	user.Row
@@ -1707,6 +1890,260 @@ func (h UserTenantUserProbeQuery) UpdateAll(ctx context.Context, ex runtime.Exec
 	defer func() {
 		for _, cb := range cbs {
 			user.PutBinder(cb)
+		}
+	}()
+	return ex.Exec(ctx, st.SQL, append(args, read...))
+}
+
+// UserMembershipsProbeQuery is a parent query with one or more existence probes against
+// user_tenants, combined with AND. Build it with UserHavingMemberships or
+// UserNotHavingMemberships and extend it with AndHaving/AndNotHaving.
+type UserMembershipsProbeQuery struct {
+	q user.Query
+	p []userMembershipsProbeQueryProbe
+}
+
+type userMembershipsProbeQueryProbe struct {
+	c   usertenant.Query
+	neg bool
+}
+
+// UserHavingMemberships narrows q to rows with at least one matching user_tenants row —
+// the filtered semi-join, in one statement. The child predicates are
+// typed by the child's own package; ids and values meet only here.
+func UserHavingMemberships(q user.Query, ps ...usertenant.Pred) UserMembershipsProbeQuery {
+	return UserMembershipsProbeQuery{q: q}.AndHaving(ps...)
+}
+
+// UserNotHavingMemberships narrows q to rows with NO matching user_tenants row — the
+// filtered anti-join.
+//
+// Read the predicates carefully: this is "has no user_tenants row matching
+// these", not "has a user_tenants row that does not match". With no predicates
+// at all it is "has none". The two questions have different answers
+// whenever a parent has several children, and SQL spells them the same
+// way round.
+func UserNotHavingMemberships(q user.Query, ps ...usertenant.Pred) UserMembershipsProbeQuery {
+	return UserMembershipsProbeQuery{q: q}.AndNotHaving(ps...)
+}
+
+// AndHaving adds another EXISTS probe against user_tenants, ANDed with the
+// ones already there.
+func (h UserMembershipsProbeQuery) AndHaving(ps ...usertenant.Pred) UserMembershipsProbeQuery {
+	return h.probe(false, ps...)
+}
+
+// AndNotHaving adds a NOT EXISTS probe against user_tenants. This is how
+// "has one of these but none of those" is one statement:
+//
+//	UserHavingMemberships(q, bought).AndNotHaving(alsoBought)
+func (h UserMembershipsProbeQuery) AndNotHaving(ps ...usertenant.Pred) UserMembershipsProbeQuery {
+	return h.probe(true, ps...)
+}
+
+func (h UserMembershipsProbeQuery) probe(neg bool, ps ...usertenant.Pred) UserMembershipsProbeQuery {
+	// Copied rather than appended in place: a composer is a value, and
+	// two chains branching from one base must not share a backing array.
+	p := make([]userMembershipsProbeQueryProbe, len(h.p), len(h.p)+1)
+	copy(p, h.p)
+	h.p = append(p, userMembershipsProbeQueryProbe{c: usertenant.New().Unordered().Where(ps...), neg: neg})
+	return h
+}
+
+var userMembershipsProbeQueryLowering = func() runtime.Lowering {
+	lw := user.Lowering()
+	parentFrag := lw.Frag
+	lw.Frag = func(op, col uint32) runtime.Frag {
+		if col >= runtime.ChildColBase {
+			return usertenant.FragOf(op, col-runtime.ChildColBase)
+		}
+		return parentFrag(op, col)
+	}
+	// The token's relation id picks the header: 0 positive, 1 negated.
+	// Both probes are the same relation, so only the polarity varies.
+	lw.Exists = func(rel uint32) string {
+		if rel == 1 {
+			return "NOT EXISTS (SELECT 1 FROM \"user_tenants\" AS \"_storm_e\" WHERE \"_storm_e\".\"user_id\" = \"users\".\"id\""
+		}
+		return "EXISTS (SELECT 1 FROM \"user_tenants\" AS \"_storm_e\" WHERE \"_storm_e\".\"user_id\" = \"users\".\"id\""
+	}
+	return lw
+}()
+
+var userMembershipsProbeQueryCache = runtime.NewTreeCache()
+
+func (h UserMembershipsProbeQuery) stmt(count bool) (*runtime.Stmt, []runtime.Tok) {
+	var buf [44]runtime.Tok
+	toks := h.tokens(buf[:0], count)
+	sel, cnt, limitSfx := user.StmtPieces()
+	prefix, suffix := sel, limitSfx
+	if count {
+		prefix, suffix = cnt, ""
+	}
+	if st := userMembershipsProbeQueryCache.Get(toks); st != nil {
+		return st, toks
+	}
+	return userMembershipsProbeQueryCache.Put(toks, runtime.SpliceTree(prefix, toks, userMembershipsProbeQueryLowering, suffix)), toks
+}
+
+// tokens appends the composed stream to dst: the parent's predicates,
+// each probe, and — unless count — the parent's ordering.
+func (h UserMembershipsProbeQuery) tokens(dst []runtime.Tok, count bool) []runtime.Tok {
+	toks := h.q.PredToks(dst)
+	stack := 0
+	if len(toks) > 0 {
+		stack = 1
+	}
+	for _, pr := range h.p {
+		child := pr.c.PredToks(nil)
+		toks = runtime.OffsetCols(toks, child, runtime.ChildColBase)
+		arity := uint32(0)
+		if len(child) > 0 {
+			arity = 1 // the child stream reduces to one stack entry
+		}
+		rel := uint32(0)
+		if pr.neg {
+			rel = 1
+		}
+		toks = append(toks, runtime.MakeExists(rel, arity))
+		stack++
+	}
+	if stack > 1 {
+		toks = append(toks, runtime.MakeGroup(runtime.KAnd, uint32(stack)))
+	}
+	if !count {
+		toks = h.q.OrderToks(toks)
+	}
+	return toks
+}
+
+// bind returns the arguments in STREAM order: parent predicates, then
+// each probe's, then the parent's paging. Each probe takes its own
+// binder — bindPreds resets the arenas it fills, so two probes sharing
+// one binder would have the second silently overwrite the first.
+func (h UserMembershipsProbeQuery) bind(pb *user.Binder, paging bool) ([]any, []*usertenant.Binder) {
+	args := h.q.BindPreds(pb, nil)
+	cbs := make([]*usertenant.Binder, 0, len(h.p))
+	for _, pr := range h.p {
+		cb := usertenant.GetBinder()
+		cbs = append(cbs, cb)
+		args = pr.c.BindPreds(cb, args)
+	}
+	if paging {
+		args = h.q.BindPaging(pb, args)
+	}
+	return args, cbs
+}
+
+func (h UserMembershipsProbeQuery) err() error {
+	if err := h.q.Err(); err != nil {
+		return err
+	}
+	for _, pr := range h.p {
+		if err := pr.c.Err(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// All runs the composed statement.
+func (h UserMembershipsProbeQuery) All(ctx context.Context, ex runtime.Executor) ([]user.Row, error) {
+	if err := h.err(); err != nil {
+		return nil, err
+	}
+	st, _ := h.stmt(false)
+	if st.Err != nil {
+		return nil, st.Err
+	}
+	pb := user.GetBinder()
+	defer user.PutBinder(pb)
+	args, cbs := h.bind(pb, true)
+	defer func() {
+		for _, cb := range cbs {
+			usertenant.PutBinder(cb)
+		}
+	}()
+	rows, err := runtime.AsValueRows(ex.Query(ctx, st.SQL, args))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var sl runtime.Slab
+	var out []user.Row
+	for rows.Next() {
+		out = append(out, user.Row{})
+		if err := user.Scan(rows.Values(), &out[len(out)-1], &sl); err != nil {
+			return nil, err
+		}
+	}
+	return out, rows.Err()
+}
+
+// Count runs the composed count: no ordering, no paging.
+func (h UserMembershipsProbeQuery) Count(ctx context.Context, ex runtime.Executor) (int64, error) {
+	if err := h.err(); err != nil {
+		return 0, err
+	}
+	st, _ := h.stmt(true)
+	if st.Err != nil {
+		return 0, st.Err
+	}
+	pb := user.GetBinder()
+	defer user.PutBinder(pb)
+	args, cbs := h.bind(pb, false)
+	defer func() {
+		for _, cb := range cbs {
+			usertenant.PutBinder(cb)
+		}
+	}()
+	rows, err := runtime.AsValueRows(ex.Query(ctx, st.SQL, args))
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+	if !rows.Next() {
+		return 0, rows.Err()
+	}
+	return valdec.Int8(rows.Values()[0]), rows.Err()
+}
+
+var userMembershipsProbeQueryUpdateAllCache = runtime.NewTreeCache()
+
+// UpdateAll is the user package's UpdateAll over this semi-join: it
+// writes m's assigned columns to every users row the predicates and
+// probes select, in ONE statement, and reports how many. Nothing
+// assigned issues no statement; a Limit, Offset or row lock is
+// runtime.ErrPagedWrite.
+func (h UserMembershipsProbeQuery) UpdateAll(ctx context.Context, ex runtime.Executor, m user.Mut) (int64, error) {
+	if err := h.err(); err != nil {
+		return 0, err
+	}
+	if h.q.Shaped() {
+		return 0, runtime.ErrPagedWrite
+	}
+	head, key, args, ok := m.UpdateHead()
+	if !ok {
+		return 0, nil
+	}
+	var buf [48]runtime.Tok
+	toks := h.tokens(append(buf[:0], key[:]...), true)
+	st := userMembershipsProbeQueryUpdateAllCache.Get(toks)
+	if st == nil {
+		if head.Err != nil {
+			return 0, head.Err
+		}
+		st = userMembershipsProbeQueryUpdateAllCache.Put(toks, runtime.SpliceTreeFrom(head.SQL, toks[len(key):], userMembershipsProbeQueryLowering, "", head.NArg))
+	}
+	if st.Err != nil {
+		return 0, st.Err
+	}
+	pb := user.GetBinder()
+	defer user.PutBinder(pb)
+	read, cbs := h.bind(pb, false)
+	defer func() {
+		for _, cb := range cbs {
+			usertenant.PutBinder(cb)
 		}
 	}()
 	return ex.Exec(ctx, st.SQL, append(args, read...))
