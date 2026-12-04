@@ -2,12 +2,10 @@ package postgres
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
-	"strings"
 	"time"
 
 	panmailv1 "github.com/gsoultan/panmail/api/panmail/v1"
@@ -83,21 +81,6 @@ func (s *Store) WithoutLocalWrites() *Store {
 	return s
 }
 
-func (s *Store) db() (*sql.DB, error) {
-	if s.conn == nil || !s.conn.IsConnected() {
-		return nil, errors.New("database not connected")
-	}
-	return s.conn.GetDB(), nil
-}
-
-func (s *Store) isPostgres() bool {
-	conn, err := s.db()
-	if err != nil {
-		return false
-	}
-	return strings.Contains(strings.ToLower(fmt.Sprintf("%T", conn.Driver())), "stdlib")
-}
-
 // Write queues an event on the batching writer.
 //
 // It returns nil rather than the writer's outcome because there is no outcome
@@ -119,33 +102,20 @@ func (s *Store) Write(ctx context.Context, e *entities.EmailEvent) error {
 	return nil
 }
 
-const messageColumns = `id, tenant_id, provider_id, from_address, to_addresses,
-	cc_addresses, bcc_addresses, subject, body_html, body_text, attachments, created_at`
-
 // WriteMessage stores the message body.
 //
 // Synchronous, unlike events. There is one per message rather than three, it
 // happens once at admission rather than on every state change, and the Content
 // tab is unreadable without it — so the ordering guarantee is worth the write.
 func (s *Store) WriteMessage(ctx context.Context, m *entities.EmailMessage) error {
-	conn, err := s.db()
+	t, err := tablesOf(s.conn)
 	if err != nil {
 		return err
 	}
 	if m == nil {
 		return errors.New("message is required")
 	}
-
-	_, err = conn.ExecContext(ctx,
-		`INSERT INTO email_messages (`+messageColumns+`)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
-		 ON CONFLICT (id) DO UPDATE SET
-		   provider_id = COALESCE(EXCLUDED.provider_id, email_messages.provider_id)`,
-		m.ID, m.TenantID, nullableUUID(m.ProviderID), m.From,
-		encodeList(m.To), encodeList(m.Cc), encodeList(m.Bcc),
-		nullableText(m.Subject), nullableText(m.BodyHTML), nullableText(m.BodyText),
-		encodeAttachments(m.Attachments), m.CreatedAt.UTC())
-	if err != nil {
+	if err := t.writeMessage(ctx, m); err != nil {
 		return err
 	}
 
@@ -160,19 +130,11 @@ func (s *Store) WriteMessage(ctx context.Context, m *entities.EmailMessage) erro
 }
 
 func (s *Store) GetMessage(ctx context.Context, tenantID, messageID string) (*entities.EmailMessage, error) {
-	conn, err := s.db()
+	t, err := tablesOf(s.conn)
 	if err != nil {
 		return nil, err
 	}
-	row := conn.QueryRowContext(ctx,
-		`SELECT `+messageColumns+` FROM email_messages WHERE tenant_id = $1 AND id = $2`,
-		tenantID, messageID)
-
-	m, err := scanMessage(row)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
-	return m, err
+	return t.getMessage(ctx, tenantID, messageID)
 }
 
 // GetLatestMessageForRecipient is the fallback used when an event arrives with
@@ -182,24 +144,11 @@ func (s *Store) GetMessage(ctx context.Context, tenantID, messageID string) (*en
 // because the lists are stored whole and are not queryable, and because an
 // event is the only record that ties an address to a message.
 func (s *Store) GetLatestMessageForRecipient(ctx context.Context, tenantID, recipient string) (*entities.EmailMessage, error) {
-	conn, err := s.db()
+	t, err := tablesOf(s.conn)
 	if err != nil {
 		return nil, err
 	}
-	row := conn.QueryRowContext(ctx,
-		`SELECT `+prefixed("m", messageColumns)+`
-		 FROM email_messages m
-		 WHERE m.tenant_id = $1 AND m.id = (
-		   SELECT e.message_id FROM email_events e
-		   WHERE e.tenant_id = $1 AND e.recipient = $2
-		   ORDER BY e.timestamp DESC LIMIT 1)`,
-		tenantID, recipient)
-
-	m, err := scanMessage(row)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
-	return m, err
+	return t.latestMessageFor(ctx, tenantID, recipient)
 }
 
 // BackfillMessageProvider records the provider on a stored message that does
@@ -207,14 +156,11 @@ func (s *Store) GetLatestMessageForRecipient(ctx context.Context, tenantID, reci
 // with its attachments and writing all of it back. A message that already
 // names a provider is left alone, as is one that is not there.
 func (s *Store) BackfillMessageProvider(ctx context.Context, tenantID, messageID, providerID string) error {
-	conn, err := s.db()
+	t, err := tablesOf(s.conn)
 	if err != nil {
 		return err
 	}
-	if _, err := conn.ExecContext(ctx,
-		`UPDATE email_messages SET provider_id = $1
-		 WHERE tenant_id = $2 AND id = $3 AND provider_id IS NULL`,
-		nullableUUID(providerID), tenantID, messageID); err != nil {
+	if err := t.backfillMessageProvider(ctx, tenantID, messageID, providerID); err != nil {
 		return err
 	}
 
@@ -252,16 +198,11 @@ func (s *Store) TruncateMessagesBefore(ctx context.Context, before time.Time) (i
 // DeleteMessagesBefore deletes stored bodies older than the cutoff from the
 // database alone. See stores.SharedPruner.
 func (s *Store) DeleteMessagesBefore(ctx context.Context, before time.Time) (int64, error) {
-	conn, err := s.db()
+	t, err := tablesOf(s.conn)
 	if err != nil {
 		return 0, err
 	}
-	res, err := conn.ExecContext(ctx,
-		`DELETE FROM email_messages WHERE created_at < $1`, before.UTC())
-	if err != nil {
-		return 0, err
-	}
-	return res.RowsAffected()
+	return t.deleteMessagesBefore(ctx, before)
 }
 
 // --- delegated to the local store ---
@@ -332,23 +273,16 @@ func (s *Store) StopWriter() {
 
 // --- encoding ---
 
-func prefixed(alias, columns string) string {
-	parts := strings.Split(columns, ",")
-	for i, p := range parts {
-		parts[i] = alias + "." + strings.TrimSpace(p)
-	}
-	return strings.Join(parts, ", ")
-}
-
-func encodeList(v []string) any {
+// encodeList stores an address list as JSON text, or reports there is none.
+func encodeList(v []string) (string, bool) {
 	if len(v) == 0 {
-		return nil
+		return "", false
 	}
 	encoded, err := json.Marshal(v)
 	if err != nil {
-		return nil
+		return "", false
 	}
-	return string(encoded)
+	return string(encoded), true
 }
 
 // encodeAttachments stores the attachments as JSON.
@@ -360,49 +294,19 @@ func encodeList(v []string) any {
 // a message written before the move and one written after decode identically,
 // which is what step three depends on. Content is a []byte field and
 // encoding/json base64s it, so it round-trips intact.
-func encodeAttachments(a []*panmailv1.Attachment) any {
+func encodeAttachments(a []*panmailv1.Attachment) (string, bool) {
 	if len(a) == 0 {
-		return nil
+		return "", false
 	}
 	encoded, err := json.Marshal(a)
 	if err != nil {
-		return nil
+		return "", false
 	}
-	return string(encoded)
+	return string(encoded), true
 }
 
-func scanMessage(row rowScanner) (*entities.EmailMessage, error) {
-	var (
-		m           entities.EmailMessage
-		providerID  sql.NullString
-		to, cc, bcc sql.NullString
-		subject     sql.NullString
-		bodyHTML    sql.NullString
-		bodyText    sql.NullString
-		attachments sql.NullString
-	)
-	if err := row.Scan(&m.ID, &m.TenantID, &providerID, &m.From, &to, &cc, &bcc,
-		&subject, &bodyHTML, &bodyText, &attachments, &m.CreatedAt); err != nil {
-		return nil, err
-	}
-
-	m.ProviderID = providerID.String
-	m.Subject = subject.String
-	m.BodyHTML = bodyHTML.String
-	m.BodyText = bodyText.String
-
-	decodeList(to, &m.To)
-	decodeList(cc, &m.Cc)
-	decodeList(bcc, &m.Bcc)
-
-	if attachments.Valid && attachments.String != "" {
-		_ = json.Unmarshal([]byte(attachments.String), &m.Attachments)
-	}
-	return &m, nil
-}
-
-func decodeList(v sql.NullString, into *[]string) {
-	if v.Valid && v.String != "" {
-		_ = json.Unmarshal([]byte(v.String), into)
+func decodeList(v string, into *[]string) {
+	if v != "" {
+		_ = json.Unmarshal([]byte(v), into)
 	}
 }

@@ -23,7 +23,7 @@ const deleteBatch = 5000
 // alone, without archiving them. See stores.SharedPruner: it is for when
 // another store holds the same events and archives them itself.
 func (s *Store) DeleteEventsBefore(ctx context.Context, before time.Time) (int64, error) {
-	conn, err := s.db()
+	t, err := tablesOf(s.conn)
 	if err != nil {
 		return 0, err
 	}
@@ -33,16 +33,7 @@ func (s *Store) DeleteEventsBefore(ctx context.Context, before time.Time) (int64
 		if err := ctx.Err(); err != nil {
 			return total, err
 		}
-		// A subquery with LIMIT rather than DELETE ... LIMIT, which is
-		// PostgreSQL syntax nowhere and SQLite syntax only in some builds.
-		res, err := conn.ExecContext(ctx,
-			`DELETE FROM email_events WHERE id IN (
-			   SELECT id FROM email_events WHERE timestamp < $1 LIMIT $2)`,
-			before.UTC(), deleteBatch)
-		if err != nil {
-			return total, err
-		}
-		n, err := res.RowsAffected()
+		n, err := t.deleteEventsBatch(ctx, before, deleteBatch)
 		if err != nil {
 			return total, err
 		}
@@ -72,18 +63,12 @@ func (s *Store) PruneMinuteSeriesBefore(ctx context.Context, before time.Time) (
 // retention, DeleteHourDaySeriesBefore, forever by default. The bucket is ISO-ordered text in UTC, so formatting the cutoff the
 // same way makes a string comparison a time comparison.
 func (s *Store) DeleteMinuteSeriesBefore(ctx context.Context, before time.Time) (int64, error) {
-	conn, err := s.db()
+	t, err := tablesOf(s.conn)
 	if err != nil {
 		return 0, err
 	}
 	_, layout := timeseriesFamily("minute")
-	res, err := conn.ExecContext(ctx,
-		`DELETE FROM email_event_timeseries WHERE granularity = $1 AND bucket < $2`,
-		"minute", before.UTC().Format(layout))
-	if err != nil {
-		return 0, err
-	}
-	return res.RowsAffected()
+	return t.deleteMinuteSeries(ctx, before.UTC().Format(layout))
 }
 
 // PruneHourDaySeriesBefore deletes hour and day counters for buckets before
@@ -101,21 +86,13 @@ func (s *Store) PruneHourDaySeriesBefore(ctx context.Context, before time.Time) 
 // the cutoff from the database alone. Each family is compared in its own
 // layout, so a day row goes only once the whole day is before the cutoff.
 func (s *Store) DeleteHourDaySeriesBefore(ctx context.Context, before time.Time) (int64, error) {
-	conn, err := s.db()
+	t, err := tablesOf(s.conn)
 	if err != nil {
 		return 0, err
 	}
 	_, hourLayout := timeseriesFamily("hour")
 	_, dayLayout := timeseriesFamily("day")
-	res, err := conn.ExecContext(ctx,
-		`DELETE FROM email_event_timeseries
-		  WHERE (granularity = 'hour' AND bucket < $1)
-		     OR (granularity = 'day' AND bucket < $2)`,
-		before.UTC().Format(hourLayout), before.UTC().Format(dayLayout))
-	if err != nil {
-		return 0, err
-	}
-	return res.RowsAffected()
+	return t.deleteHourDaySeries(ctx, before.UTC().Format(hourLayout), before.UTC().Format(dayLayout))
 }
 
 // PruneResourceHistoryBefore is local: resource samples describe this process

@@ -1355,6 +1355,107 @@ func (q Query) Prepare(b *Binder) (string, []any) {
 	return q.readStmt(q.stream(&buf)).SQL, q.bind(b)
 }
 
+// ByTypeRow is the "ByType" aggregation over email_events.
+//
+// One row per group. The grouping columns come first, in declaration
+// order, and the result is ordered by them: PostgreSQL promises no
+// order for a GROUP BY, and an unordered report shuffles between
+// requests for no reason anyone can see.
+type ByTypeRow struct {
+	Type   string
+	Events int64
+}
+
+const byTypePrefix = `SELECT "type" AS "type", count(*) AS "events" FROM "email_events"`
+const byTypeSuffix = ` GROUP BY "type" ORDER BY "type"`
+
+var (
+	byTypeCache       = runtime.NewTreeCache()
+	byTypeOffsetCache = runtime.NewTreeCache()
+)
+
+func byTypeStmtFor(toks []runtime.Tok, withOffset bool) *runtime.Stmt {
+	c, suffix := byTypeCache, byTypeSuffix+limitSuffix
+	if withOffset {
+		c, suffix = byTypeOffsetCache, byTypeSuffix+limitOffsetSuffix
+	}
+	if st := c.Get(toks); st != nil {
+		return st
+	}
+	return c.Put(toks, runtime.SpliceTree(byTypePrefix, toks, lowering, suffix))
+}
+
+func scanByType(rv []any, r *ByTypeRow, sl *runtime.Slab) error {
+	if err := valdec.WantText(rv[0], true, "type", "text"); err != nil {
+		return err
+	}
+	r.Type = valdec.Str(rv[0])
+	if err := valdec.WantInt(rv[1], 64, true, "events", "int8"); err != nil {
+		return err
+	}
+	r.Events = valdec.Int8(rv[1])
+	return nil
+}
+
+// AllByType runs the "ByType" aggregation. Predicates compose exactly as on All —
+// they filter the rows that go INTO the groups, which is the WHERE clause
+// and not a HAVING. Limit and offset page the groups.
+func (q Query) AllByType(ctx context.Context, ex runtime.Executor) ([]ByTypeRow, error) {
+	var sl runtime.Slab
+	return q.AllByTypeInto(ctx, ex, nil, &sl)
+}
+
+// AllByTypeInto lets the caller own the output slice and the arena.
+func (q Query) AllByTypeInto(ctx context.Context, ex runtime.Executor, dst []ByTypeRow, sl *runtime.Slab) ([]ByTypeRow, error) {
+	if err := q.Err(); err != nil {
+		return dst, err
+	}
+	if q.no > 0 {
+		return dst, errByTypeOrdered
+	}
+	if q.lock != 0 {
+		return dst, errByTypeLocked
+	}
+	var buf [21]runtime.Tok
+	st := byTypeStmtFor(q.preds(&buf), q.offset > 0)
+	if st.Err != nil {
+		return dst, st.Err
+	}
+	rh, bh := st.ReadHint(q.limit)
+	sl.Reserve(bh)
+	dst = runtime.Grow(dst, rh)
+	n0, s0 := len(dst), sl.Size()
+	b := binders.Get()
+	defer putBinder(b)
+	rows, err := runtime.AsValueRows(ex.Query(ctx, st.SQL, q.bind(b)))
+	if err != nil {
+		return dst, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		dst = append(dst, ByTypeRow{})
+		if err := scanByType(rows.Values(), &dst[len(dst)-1], sl); err != nil {
+			return dst, err
+		}
+	}
+	st.ObserveRead(len(dst)-n0, sl.Size()-s0)
+	return dst, rows.Err()
+}
+
+// ByTypePieces is the "ByType" aggregation's statement around its
+// predicates, for the context package to splice a composed read into:
+// the SELECT … FROM, and the GROUP BY, ORDER BY and LIMIT after it.
+func ByTypePieces() (prefix, suffix string) { return byTypePrefix, byTypeSuffix + limitSuffix }
+
+// ScanByType decodes one row of the "ByType" aggregation.
+func ScanByType(rv []any, r *ByTypeRow, sl *runtime.Slab) error { return scanByType(rv, r, sl) }
+
+var errByTypeLocked = errors.New(
+	"storm: a grouped read cannot be row-locked — the server refuses a row lock with a GROUP BY, and locking the rows a group summarises is not what the caller asked for; lock the base read instead")
+
+var errByTypeOrdered = errors.New(
+	"storm: Order() on an aggregation — its rows are groups, not table rows, and email_events.ByType is already ordered by its grouping columns; sort the returned slice if you need another order")
+
 // insertSQL does not vary: the column list is fixed by the table, so
 // the placeholders are known at build time and nothing is spliced.
 const insertSQL = `INSERT INTO "email_events" ("id", "tenant_id", "provider_id", "provider_name", "message_id", "type", "recipient", "subject", "timestamp", "metadata", "error_message") VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11) RETURNING "id", "tenant_id", "provider_id", "provider_name", "message_id", "type", "recipient", "subject", "timestamp", "metadata", "error_message"`

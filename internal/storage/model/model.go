@@ -94,6 +94,14 @@ func (m *EmailEvent) Schema(t *storm.Table) {
 	t.Index(&m.TenantID, storm.Desc(&m.Timestamp)).Named("idx_email_events_tenant_ts")
 }
 
+// Aggregates declares the per-type count the dashboard's windowed figures
+// read: one GROUP BY in the database rather than every event pulled back.
+func (m *EmailEvent) Aggregates(a *storm.Aggregates) {
+	byType := a.Named("ByType")
+	byType.By(&m.Type)
+	byType.Count("Events")
+}
+
 // EmailMessage is table email_messages.
 type EmailMessage struct {
 	ID           [16]byte

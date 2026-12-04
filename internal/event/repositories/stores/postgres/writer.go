@@ -11,11 +11,8 @@ package postgres
 
 import (
 	"context"
-	_ "embed"
 	"encoding/json"
 	"log/slog"
-	"strconv"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -23,9 +20,6 @@ import (
 	"github.com/gsoultan/panmail/internal/event/repositories/entities"
 	"github.com/gsoultan/panmail/pkg/db"
 )
-
-//go:embed sql/insert_events.sql
-var insertEventsQuery string
 
 const (
 	// batchSize matches the Pebble writer's. The measurement says 2,000 is
@@ -46,9 +40,6 @@ const (
 	// blocking the send path to record what it did would be the wrong trade.
 	queueDepth = 8192
 )
-
-// columnsPerRow is the width of one VALUES tuple in insert_events.sql.
-const columnsPerRow = 11
 
 // Writer batches events onto the shared database.
 //
@@ -190,13 +181,14 @@ func (w *Writer) Stats() (written, dropped, failed int64) {
 }
 
 func (w *Writer) flush(ctx context.Context, batch []*entities.EmailEvent) {
-	if !w.conn.IsConnected() {
+	t, err := tablesOf(w.conn)
+	if err != nil {
 		w.failed.Add(int64(len(batch)))
 		return
 	}
 
-	statement, args := renderInsert(batch)
-	if _, err := w.conn.GetDB().ExecContext(ctx, statement, args...); err != nil {
+	skipped, err := t.insertEvents(ctx, batch)
+	if err != nil {
 		w.failed.Add(int64(len(batch)))
 		// Warn, not error: Pebble still has these events and every read still
 		// comes from it, so this is a shadow falling behind rather than data
@@ -205,73 +197,32 @@ func (w *Writer) flush(ctx context.Context, batch []*entities.EmailEvent) {
 			"error", err, "events", len(batch))
 		return
 	}
-	w.written.Add(int64(len(batch)))
-	w.bumpCounters(ctx, batch)
-	w.bumpTimeseries(ctx, batch)
-}
-
-// renderInsert builds the multi-row VALUES list and its arguments.
-func renderInsert(batch []*entities.EmailEvent) (string, []any) {
-	var rows strings.Builder
-	args := make([]any, 0, len(batch)*columnsPerRow)
-
-	for i, e := range batch {
-		if i > 0 {
-			rows.WriteByte(',')
-		}
-		rows.WriteByte('(')
-		for c := range columnsPerRow {
-			if c > 0 {
-				rows.WriteByte(',')
-			}
-			rows.WriteByte('$')
-			rows.WriteString(strconv.Itoa(i*columnsPerRow + c + 1))
-		}
-		rows.WriteByte(')')
-
-		args = append(args,
-			e.ID, e.TenantID,
-			nullableUUID(e.ProviderID), nullableText(e.ProviderName),
-			e.MessageID, e.Type.String(),
-			e.Recipient, e.Subject,
-			e.Timestamp.UTC(), encodeMetadata(e.Metadata),
-			nullableText(e.ErrorMessage))
+	if skipped > 0 {
+		// An id that is not a uuid cannot be stored in a uuid column. Counted
+		// as failed, as the whole batch was when the database refused it.
+		w.failed.Add(int64(skipped))
+		slog.Warn("skipped delivery events whose ids are not uuids",
+			"events", skipped)
 	}
-
-	return strings.Replace(insertEventsQuery, "__ROWS__", rows.String(), 1), args
+	w.written.Add(int64(len(batch) - skipped))
+	w.bumpCounters(ctx, t, batch)
+	w.bumpTimeseries(ctx, t, batch)
 }
 
-// nullableUUID writes SQL NULL for an absent provider rather than the empty
-// string, which a UUID column on PostgreSQL rejects outright. An event
-// recorded before a provider is chosen genuinely has none.
-func nullableUUID(v string) any {
-	if v == "" {
-		return nil
-	}
-	return v
-}
-
-func nullableText(v string) any {
-	if v == "" {
-		return nil
-	}
-	return v
-}
-
-// encodeMetadata stores the map as JSON text, or NULL when there is none.
+// encodeMetadata stores the map as JSON text, or reports there is none.
 //
-// A map that will not marshal becomes NULL rather than failing the batch: the
-// other 499 events in it are not at fault, and metadata is the least valuable
-// field on the row.
-func encodeMetadata(m map[string]any) any {
+// A map that will not marshal is stored as none rather than failing the
+// batch: the other 499 events in it are not at fault, and metadata is the
+// least valuable field on the row.
+func encodeMetadata(m map[string]any) (string, bool) {
 	if len(m) == 0 {
-		return nil
+		return "", false
 	}
 	encoded, err := json.Marshal(m)
 	if err != nil {
-		return nil
+		return "", false
 	}
-	return string(encoded)
+	return string(encoded), true
 }
 
 // bumpCounters keeps the lifetime totals the dashboard's headline figures read.
@@ -283,20 +234,14 @@ func encodeMetadata(m map[string]any) any {
 // A failure here is logged and nothing else. The events themselves are already
 // committed, and a counter that is briefly behind is a worse outcome than
 // failing the flush that would also lose them.
-func (w *Writer) bumpCounters(ctx context.Context, batch []*entities.EmailEvent) {
-	type key struct{ tenant, eventType string }
-	counts := make(map[key]int64, 4)
+func (w *Writer) bumpCounters(ctx context.Context, t eventTables, batch []*entities.EmailEvent) {
+	counts := make(map[counterKey]int64, 4)
 	for _, e := range batch {
-		counts[key{e.TenantID, e.Type.String()}]++
+		counts[counterKey{e.TenantID, e.Type.String()}]++
 	}
 
 	for k, n := range counts {
-		if _, err := w.conn.GetDB().ExecContext(ctx,
-			`INSERT INTO email_event_counters (tenant_id, type, count)
-			 VALUES ($1, $2, $3)
-			 ON CONFLICT (tenant_id, type)
-			 DO UPDATE SET count = email_event_counters.count + EXCLUDED.count`,
-			k.tenant, k.eventType, n); err != nil {
+		if err := t.bumpCounter(ctx, k, n); err != nil {
 			slog.Warn("could not update the event counters",
 				"error", err, "tenant_id", k.tenant, "type", k.eventType)
 			return
@@ -322,24 +267,18 @@ var timeseriesLayouts = map[string]string{
 // A failure is logged and nothing else, for the same reason as bumpCounters:
 // the events are already committed, and a counter briefly behind beats failing
 // a flush that would also lose them.
-func (w *Writer) bumpTimeseries(ctx context.Context, batch []*entities.EmailEvent) {
-	type key struct{ tenant, granularity, bucket, eventType string }
-	counts := make(map[key]int64, len(batch))
+func (w *Writer) bumpTimeseries(ctx context.Context, t eventTables, batch []*entities.EmailEvent) {
+	counts := make(map[seriesKey]int64, len(batch))
 
 	for _, e := range batch {
 		at := e.Timestamp.UTC()
 		for granularity, layout := range timeseriesLayouts {
-			counts[key{e.TenantID, granularity, at.Format(layout), e.Type.String()}]++
+			counts[seriesKey{e.TenantID, granularity, at.Format(layout), e.Type.String()}]++
 		}
 	}
 
 	for k, n := range counts {
-		if _, err := w.conn.GetDB().ExecContext(ctx,
-			`INSERT INTO email_event_timeseries (tenant_id, granularity, bucket, type, count)
-			 VALUES ($1, $2, $3, $4, $5)
-			 ON CONFLICT (tenant_id, granularity, bucket, type)
-			 DO UPDATE SET count = email_event_timeseries.count + EXCLUDED.count`,
-			k.tenant, k.granularity, k.bucket, k.eventType, n); err != nil {
+		if err := t.bumpSeries(ctx, k, n); err != nil {
 			slog.Warn("could not update the event timeseries counters",
 				"error", err, "tenant_id", k.tenant, "granularity", k.granularity)
 			return
