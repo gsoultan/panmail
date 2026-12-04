@@ -3,8 +3,6 @@ package postgres
 
 import (
 	"context"
-	"database/sql"
-	_ "embed"
 	"errors"
 	"fmt"
 
@@ -12,13 +10,6 @@ import (
 	"github.com/gsoultan/panmail/internal/smtp_submission/repositories"
 	"github.com/gsoultan/panmail/pkg/db"
 	"github.com/gsoultan/panmail/pkg/secrets"
-)
-
-var (
-	//go:embed sql/get_config.sql
-	getConfigQuery string
-	//go:embed sql/save_config.sql
-	saveConfigQuery string
 )
 
 // ErrNoEncryptionKey is returned when a private key would have to be written in
@@ -46,52 +37,55 @@ func NewStore(conn db.Connection, keyring *secrets.Keyring) repositories.ConfigR
 	return &store{conn: conn, keyring: keyring}
 }
 
-func (s *store) getDB() (*sql.DB, error) {
-	if !s.conn.IsConnected() {
-		return nil, errors.New("database not connected")
+// configTables is what the store asks of the database: the one row, read and
+// written whole, with the private key as stored.
+type configTables interface {
+	get(ctx context.Context) (*entities.Config, bool, error)
+	save(ctx context.Context, cfg *entities.Config, sealedKey string) error
+	storedKey(ctx context.Context) (string, bool, error)
+	setStoredKey(ctx context.Context, sealed string) error
+}
+
+var errNotConnected = errors.New("database not connected")
+
+// configRowID is the one row's key. The table is a singleton: a CHECK holds
+// its id to 1.
+const configRowID = 1
+
+func (s *store) tables() (configTables, error) {
+	if s.conn == nil {
+		return nil, errNotConnected
 	}
-	return s.conn.GetDB(), nil
+	st, err := db.StormOf(s.conn)
+	if err != nil {
+		return nil, errNotConnected
+	}
+	if st.Engine == db.EngineSQLite {
+		return liteConfig{ex: st.DB}, nil
+	}
+	return pgConfig{ex: st.DB}, nil
 }
 
 func (s *store) Get(ctx context.Context) (*entities.Config, error) {
-	dbConn, err := s.getDB()
+	t, err := s.tables()
 	if err != nil {
 		return nil, err
 	}
-
-	var (
-		out       entities.Config
-		bindScope string
-		certPEM   sql.NullString
-		keyPEM    sql.NullString
-	)
-	err = dbConn.QueryRowContext(ctx, getConfigQuery).Scan(
-		&out.Enabled,
-		&bindScope,
-		&out.Port,
-		&certPEM,
-		&keyPEM,
-		&out.AllowInsecureAuth,
-		&out.UpdatedAt,
-	)
-	if errors.Is(err, sql.ErrNoRows) {
-		// Nothing stored yet. Not an error — the caller applies defaults.
-		return nil, nil
-	}
+	out, found, err := t.get(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read the SMTP submission configuration: %w", err)
 	}
+	if !found {
+		// Nothing stored yet. Not an error — the caller applies defaults.
+		return nil, nil
+	}
 
-	out.BindScope = entities.BindScope(bindScope)
-	out.TLSCertPEM = certPEM.String
-
-	plainKey, err := s.unseal(keyPEM.String)
+	plainKey, err := s.unseal(out.TLSKeyPEM)
 	if err != nil {
 		return nil, err
 	}
 	out.TLSKeyPEM = plainKey
-
-	return &out, nil
+	return out, nil
 }
 
 func (s *store) Save(ctx context.Context, cfg *entities.Config) error {
@@ -107,20 +101,11 @@ func (s *store) Save(ctx context.Context, cfg *entities.Config) error {
 		return err
 	}
 
-	dbConn, err := s.getDB()
+	t, err := s.tables()
 	if err != nil {
 		return err
 	}
-
-	_, err = dbConn.ExecContext(ctx, saveConfigQuery,
-		cfg.Enabled,
-		string(cfg.BindScope),
-		cfg.Port,
-		cfg.TLSCertPEM,
-		sealedKey,
-		cfg.AllowInsecureAuth,
-		cfg.UpdatedAt,
-	)
+	err = t.save(ctx, cfg, sealedKey)
 	if err != nil {
 		return fmt.Errorf("failed to save the SMTP submission configuration: %w", err)
 	}
@@ -170,18 +155,12 @@ func (s *store) unseal(stored string) (string, error) {
 // RotateSecrets rewrites the stored TLS private key under the keyring's
 // primary key. Idempotent: a key already on the primary is left alone.
 func (s *store) RotateSecrets(ctx context.Context) (int, error) {
-	dbConn, err := s.getDB()
+	t, err := s.tables()
 	if err != nil {
 		return 0, err
 	}
-
-	var stored string
-	err = dbConn.QueryRowContext(ctx,
-		`SELECT COALESCE(tls_private_key, '') FROM smtp_submission WHERE id = 1`).Scan(&stored)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, nil
-	}
-	if err != nil {
+	stored, found, err := t.storedKey(ctx)
+	if err != nil || !found {
 		return 0, err
 	}
 	if !s.keyring.NeedsRotation(stored) {
@@ -197,8 +176,7 @@ func (s *store) RotateSecrets(ctx context.Context) (int, error) {
 	if err != nil {
 		return 0, fmt.Errorf("SMTP TLS private key: %w", err)
 	}
-	if _, err := dbConn.ExecContext(ctx,
-		`UPDATE smtp_submission SET tls_private_key = $1 WHERE id = 1`, sealed); err != nil {
+	if err := t.setStoredKey(ctx, sealed); err != nil {
 		return 0, fmt.Errorf("SMTP TLS private key: %w", err)
 	}
 	return 1, nil
