@@ -149,6 +149,16 @@ func Mirror(path string) ([]byte, error) {
 		return nil, err
 	}
 
+	// The twin lands in the same package as its source, so a top-level name
+	// the rename leaves alone would be declared twice.
+	for _, d := range f.Decls {
+		for _, name := range topLevelNames(d) {
+			if rename(name) == name && name != "_" {
+				return nil, fmt.Errorf("%s: top-level %s must be named pgXxx so its SQLite twin gets a name of its own", path, name)
+			}
+		}
+	}
+
 	rootImported := false
 	for _, imp := range f.Imports {
 		p, err := strconv.Unquote(imp.Path.Value)
@@ -195,4 +205,28 @@ func rename(name string) string {
 		return "lite" + name[2:]
 	}
 	return name
+}
+
+// topLevelNames lists what a declaration adds to the package scope. A method
+// adds nothing: it is scoped to its receiver, which is renamed with it.
+func topLevelNames(d ast.Decl) []string {
+	var out []string
+	switch d := d.(type) {
+	case *ast.FuncDecl:
+		if d.Recv == nil {
+			out = append(out, d.Name.Name)
+		}
+	case *ast.GenDecl:
+		for _, sp := range d.Specs {
+			switch sp := sp.(type) {
+			case *ast.TypeSpec:
+				out = append(out, sp.Name.Name)
+			case *ast.ValueSpec:
+				for _, n := range sp.Names {
+					out = append(out, n.Name)
+				}
+			}
+		}
+	}
+	return out
 }
