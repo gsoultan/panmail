@@ -1782,7 +1782,7 @@ func handleRotateSecretsCommand() {
 		fmt.Fprintf(os.Stderr, "cannot connect to the database: %v\n", err)
 		os.Exit(1)
 	}
-	defer sqlDB.Close()
+	defer func() { _ = db.Close(sqlDB) }()
 
 	conn := db.NewConnection(sqlDB)
 
@@ -1875,7 +1875,7 @@ func handleBackupCommand() {
 		fmt.Fprintf(os.Stderr, "backup: cannot connect to the database: %v\n", err)
 		os.Exit(1)
 	}
-	defer sqlDB.Close()
+	defer func() { _ = db.Close(sqlDB) }()
 
 	opts := backup.Options{
 		OutDir:     *outFlag,

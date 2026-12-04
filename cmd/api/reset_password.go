@@ -78,7 +78,7 @@ func handleResetPasswordCommand() {
 		fmt.Fprintf(os.Stderr, "reset-password: cannot connect to the database: %v\n", err)
 		os.Exit(1)
 	}
-	defer sqlDB.Close()
+	defer func() { _ = db.Close(sqlDB) }()
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()

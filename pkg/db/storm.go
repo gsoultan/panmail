@@ -132,3 +132,11 @@ func stormDSN(dsn string) string {
 func isPostgresDriver(sqlDB *sql.DB) bool {
 	return strings.Contains(strings.ToLower(fmt.Sprintf("%T", sqlDB.Driver())), "stdlib")
 }
+
+// Close closes sqlDB and the storm executor opened beside it. A handle from
+// Connect is closed with this rather than its own Close, which would leave
+// storm's PostgreSQL pool and its connections open.
+func Close(sqlDB *sql.DB) error {
+	ReleaseStorm(sqlDB)
+	return sqlDB.Close()
+}

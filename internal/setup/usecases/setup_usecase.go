@@ -272,7 +272,7 @@ func (u *setupUsecase) TestDatabaseConnection(ctx context.Context, dbCfg *panmai
 		// The driver's error can echo the DSN back, credentials included.
 		return fmt.Errorf("could not connect to the %s database with these details", cfg.Type)
 	}
-	defer testDB.Close()
+	defer func() { _ = db.Close(testDB) }()
 
 	return nil
 }
