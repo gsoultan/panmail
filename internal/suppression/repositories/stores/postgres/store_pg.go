@@ -187,4 +187,3 @@ func pgSuppressionFromRow(r suppressiontbl.Row) *entities.Suppression {
 		CreatedAt: r.CreatedAt,
 	}
 }
-
