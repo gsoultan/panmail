@@ -153,7 +153,7 @@ func corrupt(t *testing.T, conn db.Connection, id string) {
 	t.Helper()
 	if _, err := conn.GetDB().ExecContext(t.Context(),
 		`UPDATE filter_rules SET conditions = $1 WHERE id = $2`,
-		`[{"field":"subject","operator":"matches","values":["(unclosed"]}]`, id); err != nil {
+		storetest.Args(conn.GetDB(), `[{"field":"subject","operator":"matches","values":["(unclosed"]}]`, id)...); err != nil {
 		t.Fatalf("corrupting the rule: %v", err)
 	}
 }
