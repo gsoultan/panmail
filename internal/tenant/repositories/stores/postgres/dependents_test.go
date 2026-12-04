@@ -19,7 +19,7 @@ func TestCountDependentsCountsWhatWouldBlockTheDelete(t *testing.T) {
 
 	exec := func(query string, args ...any) {
 		t.Helper()
-		if _, err := sqlDB.ExecContext(ctx, query, args...); err != nil {
+		if _, err := sqlDB.ExecContext(ctx, query, storetest.Args(sqlDB, args...)...); err != nil {
 			t.Fatalf("%s: %v", query, err)
 		}
 	}

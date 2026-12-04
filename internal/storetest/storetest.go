@@ -40,6 +40,7 @@
 package storetest
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"net/url"
@@ -53,6 +54,7 @@ import (
 	"github.com/google/uuid"
 	migrator "github.com/gsoultan/panmail/internal/migrate"
 	"github.com/gsoultan/panmail/pkg/db"
+	"github.com/gsoultan/storm/v2/runtime/sqlitedrv"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 	_ "modernc.org/sqlite"
@@ -160,6 +162,12 @@ func newPostgresDB(t testing.TB, dsn string) *sql.DB {
 	sqlDB.SetMaxIdleConns(2)
 	t.Cleanup(func() { _ = sqlDB.Close() })
 
+	// The stores query through storm's own pool, scoped to the same schema.
+	if err := db.AttachPostgres(context.Background(), sqlDB, scoped, 4); err != nil {
+		t.Fatalf("open storm pool: %v", err)
+	}
+	t.Cleanup(func() { db.ReleaseStorm(sqlDB) })
+
 	if err := migrator.Run(sqlDB, migrator.DialectPostgres); err != nil {
 		t.Fatalf("run migrations: %v", err)
 	}
@@ -185,7 +193,7 @@ func NewDB(t testing.TB) *sql.DB {
 	}
 
 	path := filepath.Join(t.TempDir(), "store_test.db")
-	sqlDB, err := sql.Open("sqlite", path+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)")
+	sqlDB, err := sql.Open("sqlite", path+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_txlock=immediate")
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}
@@ -212,7 +220,7 @@ func seedTenants(t testing.TB, sqlDB *sql.DB) {
 	for _, id := range []string{TenantA, TenantB} {
 		_, err := sqlDB.Exec(
 			`INSERT INTO tenants (id, name, retry_pattern, created_at, updated_at) VALUES ($1, $2, $3, $4, $5)`,
-			id, "tenant-"+id[:8], "[]", now, now,
+			Args(sqlDB, id, "tenant-"+id[:8], "[]", now, now)...,
 		)
 		if err != nil {
 			t.Fatalf("seed tenant %s: %v", id, err)
@@ -267,4 +275,61 @@ func retry(attempts int, backoff time.Duration, fn func() error) error {
 		}
 	}
 	return err
+}
+
+// Exec runs a seeding statement written for PostgreSQL against whichever
+// engine the test is on, converting its arguments to the form storm stores
+// them in there. See Args.
+func Exec(t testing.TB, sqlDB *sql.DB, query string, args ...any) {
+	t.Helper()
+	if _, err := sqlDB.Exec(query, Args(sqlDB, args...)...); err != nil {
+		t.Fatalf("%s: %v", query, err)
+	}
+}
+
+// Args converts statement arguments to the storage form storm reads back.
+//
+// On PostgreSQL that is what the driver already sends. On SQLite storm keeps
+// a uuid as its 16 bytes and a timestamp as fixed-width UTC text, so a fixture
+// that inserted the text form of either would seed rows the stores cannot
+// read. Any string that is a canonical uuid is taken for one.
+func Args(sqlDB *sql.DB, args ...any) []any {
+	if !isSQLite(sqlDB) {
+		return args
+	}
+	out := make([]any, len(args))
+	for i, a := range args {
+		switch v := a.(type) {
+		case string:
+			if u, err := uuid.Parse(v); err == nil && len(v) == 36 {
+				out[i] = u[:]
+				continue
+			}
+			out[i] = v
+		case time.Time:
+			out[i] = v.UTC().Format(sqlitedrv.TimestampFormat)
+		case *time.Time:
+			if v == nil {
+				out[i] = nil
+				continue
+			}
+			out[i] = v.UTC().Format(sqlitedrv.TimestampFormat)
+		default:
+			out[i] = a
+		}
+	}
+	return out
+}
+
+// TextID is the expression that reads uuid column col back as canonical
+// text on either engine, for a fixture's own SELECT.
+func TextID(sqlDB *sql.DB, col string) string {
+	if !isSQLite(sqlDB) {
+		return col + "::text"
+	}
+	return "lower(substr(hex(" + col + "),1,8)||'-'||substr(hex(" + col + "),9,4)||'-'||substr(hex(" + col + "),13,4)||'-'||substr(hex(" + col + "),17,4)||'-'||substr(hex(" + col + "),21))"
+}
+
+func isSQLite(sqlDB *sql.DB) bool {
+	return !strings.Contains(strings.ToLower(fmt.Sprintf("%T", sqlDB.Driver())), "stdlib")
 }

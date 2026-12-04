@@ -59,6 +59,12 @@ const defaultSSLMode = "prefer"
 //	instances × max_open_conns + headroom ≤ server max_connections
 const defaultMaxOpenConns = 25
 
+// sqlSideConns is the part of a PostgreSQL connection budget left to the
+// *sql.DB, which after the move to storm runs only migrations (one connection
+// holding the advisory lock), readiness pings and backups. The rest goes to
+// storm's pool, which the stores use.
+const sqlSideConns = 2
+
 // pingTimeout bounds the ping that proves a new handle works. Long enough for
 // a TLS handshake to a server under load, short enough that a gateway retrying
 // an unreachable database says so in seconds. A variable so a test can shorten
@@ -120,19 +126,24 @@ func Connect(cfg Config) (*sql.DB, error) {
 		return nil, err
 	}
 
+	maxOpen := cfg.MaxOpenConns
+	if maxOpen <= 0 {
+		maxOpen = defaultMaxOpenConns
+	}
 	if cfg.Type == "sqlite" {
 		tuneSQLitePool(db)
 	} else {
-		maxOpen := cfg.MaxOpenConns
-		if maxOpen <= 0 {
-			maxOpen = defaultMaxOpenConns
-		}
-		db.SetMaxOpenConns(maxOpen)
+		// The stores query through storm's pool (AttachPostgres below), so
+		// this handle carries only migrations, readiness and backups. The
+		// budget is split rather than doubled: the two pools together still
+		// open at most maxOpen connections.
+		sqlSide := min(sqlSideConns, maxOpen)
+		db.SetMaxOpenConns(sqlSide)
 		// Idle tracks open: holding fewer idle than the pool will open means
 		// the connections above that mark are closed and reopened on every
 		// burst, which is the load pattern here — a queue tick claims a batch
 		// and goes quiet.
-		db.SetMaxIdleConns(maxOpen)
+		db.SetMaxIdleConns(sqlSide)
 	}
 	db.SetConnMaxLifetime(5 * time.Minute)
 	db.SetConnMaxIdleTime(2 * time.Minute)
@@ -154,6 +165,11 @@ func Connect(cfg Config) (*sql.DB, error) {
 
 	if cfg.Type == "postgres" {
 		warnIfInTheClear(db, cfg)
+		storeSide := max(maxOpen-sqlSideConns, 1)
+		if err := AttachPostgres(ctx, db, dataSourceName, storeSide); err != nil {
+			_ = db.Close()
+			return nil, err
+		}
 	}
 
 	return db, nil
@@ -282,6 +298,7 @@ func (c *connection) GetDB() *sql.DB {
 // per query), so the replaced one has no further users once it is swapped out.
 func (c *connection) SetDB(db *sql.DB) {
 	if old := c.db.Swap(db); old != nil && old != db {
+		ReleaseStorm(old)
 		if err := old.Close(); err != nil {
 			slog.Warn("failed to close the replaced database handle", "error", err)
 		}
@@ -332,7 +349,11 @@ func sqliteDSN(path string) (string, error) {
 		// than producing a malformed DSN with two query strings.
 		return path, nil
 	}
-	return path + "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)", nil
+	// _txlock=immediate makes every transaction take SQLite's write lock at
+	// BEGIN. storm relies on it: SQLite has no row locks, so a claim's
+	// FOR UPDATE becomes "nobody else writes until COMMIT", which a deferred
+	// BEGIN would only promise from the first write onwards.
+	return path + "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_txlock=immediate", nil
 }
 
 // tuneSQLitePool sizes the pool for an engine that serialises writes.

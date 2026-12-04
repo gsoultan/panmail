@@ -1,6 +1,6 @@
 module github.com/gsoultan/panmail
 
-go 1.27.1
+go 1.27.4
 
 require (
 	connectrpc.com/connect v1.20.0
@@ -14,6 +14,7 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/gsoultan/gsmail v0.10.0
 	github.com/gsoultan/panmail-sdk v0.1.0-rc.2
+	github.com/gsoultan/storm/v2 v2.1.4-0.20261204183751-f13143699c16
 	github.com/jackc/pgx/v5 v5.10.0
 	github.com/ledongthuc/pdf v0.0.0-20260907135840-6c8c28e0e8a0
 	github.com/o1egl/paseto/v2 v2.1.1
@@ -73,6 +74,7 @@ require (
 	github.com/go-ole/go-ole v1.2.6 // indirect
 	github.com/gogo/protobuf v1.3.2 // indirect
 	github.com/golang/snappy v0.0.4 // indirect
+	github.com/gsoultan/caduceus v0.2.2 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
 	github.com/jackc/puddle/v2 v2.2.2 // indirect
