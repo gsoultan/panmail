@@ -103,7 +103,7 @@ func keyedRequest(key, subject string) *panmailv1.SendEmailRequest {
 func (h *keyHarness) queued(t *testing.T) int {
 	t.Helper()
 	var n int
-	if err := h.sqlDB.QueryRow(`SELECT COUNT(*) FROM outbox WHERE tenant_id = $1`, storetest.TenantA).Scan(&n); err != nil {
+	if err := h.sqlDB.QueryRow(`SELECT COUNT(*) FROM outbox WHERE tenant_id = $1`, storetest.Args(h.sqlDB, storetest.TenantA)...).Scan(&n); err != nil {
 		t.Fatalf("counting outbox rows: %v", err)
 	}
 	return n
@@ -139,7 +139,7 @@ func TestARepeatedKeyReturnsTheFirstMessageAndQueuesOnce(t *testing.T) {
 		t.Fatalf("other tenant's send: %v", err)
 	}
 	var other int
-	if err := h.sqlDB.QueryRow(`SELECT COUNT(*) FROM outbox WHERE tenant_id = $1`, storetest.TenantB).Scan(&other); err != nil {
+	if err := h.sqlDB.QueryRow(`SELECT COUNT(*) FROM outbox WHERE tenant_id = $1`, storetest.Args(h.sqlDB, storetest.TenantB)...).Scan(&other); err != nil {
 		t.Fatal(err)
 	}
 	if other != 1 {

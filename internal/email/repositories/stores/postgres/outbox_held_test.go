@@ -37,7 +37,7 @@ func TestPruneHeldRemovesOnlyPayloadsNoReviewCanRelease(t *testing.T) {
 			    (id, tenant_id, direction, rule_name, action, status, message_id, payload_ref,
 			     from_address, recipients, matched, created_at)
 			VALUES ($1, $2, 'outbound', 'r', 'hold', $3, $4, $5, 'a@example.com', '[]', '[]', $6)`,
-			storetest.ID(name), storetest.TenantA, status, messageID, messageID, old.UTC()); err != nil {
+			storetest.Args(sqlDB, storetest.ID(name), storetest.TenantA, status, messageID, messageID, old.UTC())...); err != nil {
 			t.Fatalf("seeding review %s: %v", name, err)
 		}
 	}

@@ -29,7 +29,7 @@ func seedTenant(t *testing.T, conn db.Connection, id, name string) string {
 	id = storetest.ID(id)
 	_, err := conn.GetDB().ExecContext(context.Background(),
 		`INSERT INTO tenants (id, name, created_at, updated_at) VALUES ($1, $2, $3, $4)`,
-		id, name, fixedTime, fixedTime)
+		storetest.Args(conn.GetDB(), id, name, fixedTime, fixedTime)...)
 	if err != nil {
 		t.Fatalf("seeding tenant %s: %v", name, err)
 	}

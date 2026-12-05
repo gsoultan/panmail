@@ -1,0 +1,590 @@
+// Package model is panmail's relational schema, declared for storm.
+//
+// storm generates the typed data-access packages under internal/storage/pg
+// (PostgreSQL) and internal/storage/lite (SQLite) from these structs. They
+// describe the schema internal/migrate creates; they do not create it. The
+// SQL migrations stay the schema of record, and TestModelMatchesMigrations
+// fails when the two disagree.
+//
+// It started as the output of `storm import` against a freshly migrated
+// PostgreSQL database. Regenerate with `make storm` after changing it.
+package model
+
+import (
+	"time"
+
+	"github.com/gsoultan/storm/v2"
+)
+
+// APIKey is table api_keys.
+//
+// The table name is not what storm would derive from the type, so it is
+// set explicitly in Schema — otherwise the first diff would rename it.
+type APIKey struct {
+	ID         [16]byte
+	Tenant     Tenant
+	Name       string
+	KeyHash    string
+	Prefix     string
+	LastUsedAt *time.Time
+	ExpiresAt  *time.Time
+	IsEnabled  bool
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+	Scopes     *string
+}
+
+func (m *APIKey) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.ID)
+	t.Name("api_keys")
+	t.Col(&m.Tenant).ConstraintName("api_keys_tenant_id_fkey")
+	t.Col(&m.Prefix).Size(10)
+	t.Col(&m.IsEnabled).Default("true")
+	t.Index(&m.KeyHash).Named("idx_api_keys_key_hash")
+	t.Index(&m.Tenant).Named("idx_api_keys_tenant_id")
+}
+
+// EmailEventCounter is table email_event_counters.
+type EmailEventCounter struct {
+	TenantID [16]byte
+	Type     string
+	Count    int64
+}
+
+func (m *EmailEventCounter) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.TenantID, &m.Type)
+	t.Col(&m.Count).Default("0")
+}
+
+// EmailEventTimeseries is table email_event_timeseries.
+type EmailEventTimeseries struct {
+	TenantID    [16]byte
+	Granularity string
+	Bucket      string
+	Type        string
+	Count       int64
+}
+
+func (m *EmailEventTimeseries) Schema(t *storm.Table) {
+	t.Name("email_event_timeseries")
+	t.PrimaryKey(&m.TenantID, &m.Granularity, &m.Bucket, &m.Type)
+	t.Col(&m.Count).Default("0")
+	t.Index(&m.TenantID, &m.Granularity, &m.Bucket).Named("idx_email_event_timeseries_range")
+}
+
+// EmailEvent is table email_events.
+type EmailEvent struct {
+	ID           [16]byte
+	TenantID     [16]byte
+	ProviderID   *[16]byte
+	ProviderName *string
+	MessageID    [16]byte
+	Type         string
+	Recipient    string
+	Subject      *string
+	Timestamp    time.Time
+	Metadata     *string
+	ErrorMessage *string
+}
+
+func (m *EmailEvent) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.ID)
+	t.Col(&m.Recipient).Size(320)
+	t.Index(&m.MessageID).Named("idx_email_events_message")
+	t.Index(&m.TenantID, storm.Desc(&m.Timestamp)).Named("idx_email_events_tenant_ts")
+}
+
+// Aggregates declares the per-type count the dashboard's windowed figures
+// read: one GROUP BY in the database rather than every event pulled back.
+func (m *EmailEvent) Aggregates(a *storm.Aggregates) {
+	byType := a.Named("ByType")
+	byType.By(&m.Type)
+	byType.Count("Events")
+}
+
+// EmailMessage is table email_messages.
+type EmailMessage struct {
+	ID           [16]byte
+	TenantID     [16]byte
+	ProviderID   *[16]byte
+	FromAddress  string
+	ToAddresses  *string
+	CcAddresses  *string
+	BccAddresses *string
+	Subject      *string
+	BodyHtml     *string
+	BodyText     *string
+	Attachments  *string
+	CreatedAt    time.Time
+}
+
+func (m *EmailMessage) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.ID)
+	t.Col(&m.FromAddress).Size(320)
+	t.Index(&m.TenantID, storm.Desc(&m.CreatedAt)).Named("idx_email_messages_tenant_created")
+}
+
+// EmailProvider is table email_providers.
+type EmailProvider struct {
+	ID                [16]byte
+	Tenant            Tenant
+	Name              string
+	Type              int32
+	Config            string
+	AllowedSenders    *storm.JSON
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	WebhookSecret     *string
+	SendRatePerMinute int32
+	SendBurst         int32
+}
+
+func (m *EmailProvider) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.ID)
+	t.Col(&m.Tenant).ConstraintName("email_providers_tenant_id_fkey")
+	t.Col(&m.SendRatePerMinute).Default("0")
+	t.Col(&m.SendBurst).Default("0")
+	t.UniqueNamed("email_providers_tenant_id_name_key", &m.Tenant, &m.Name)
+	t.Index(&m.Tenant, &m.Name).Unique().Named("idx_email_providers_tenant_name")
+}
+
+// FilterRule is table filter_rules.
+type FilterRule struct {
+	ID         [16]byte
+	TenantID   [16]byte
+	Name       string
+	Direction  string
+	Action     string
+	Priority   int32
+	Enabled    bool
+	Conditions storm.JSON
+	Exceptions *storm.JSON
+	Tag        *string
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+func (m *FilterRule) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.ID)
+	t.Col(&m.Priority).Default("100")
+	t.Col(&m.Enabled).Default("true")
+	t.Index(&m.TenantID, &m.Direction, &m.Enabled, &m.Priority).Named("idx_filter_rules_evaluation")
+}
+
+// FilteredMessage is table filtered_messages.
+type FilteredMessage struct {
+	ID              [16]byte
+	TenantID        [16]byte
+	Direction       string
+	RuleID          *[16]byte
+	RuleName        string
+	Action          string
+	Status          string
+	MessageID       *[16]byte
+	ProviderID      *[16]byte
+	FromAddress     string
+	Recipients      storm.JSON
+	Subject         string
+	SizeBytes       int64
+	AttachmentCount int32
+	AttachmentNames *storm.JSON
+	Matched         storm.JSON
+	PayloadRef      *string
+	ReviewedBy      *string
+	ReviewedAt      *time.Time
+	ReviewNote      *string
+	CreatedAt       time.Time
+	ExpiresAt       *time.Time
+}
+
+func (m *FilteredMessage) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.ID)
+	t.Col(&m.Status).Default("'PENDING'::text")
+	t.Col(&m.Subject).Default("''::text")
+	t.Col(&m.SizeBytes).Default("0")
+	t.Col(&m.AttachmentCount).Default("0")
+	t.Index(&m.ExpiresAt).Named("idx_filtered_messages_expiry")
+	t.Index(&m.MessageID).Named("idx_filtered_messages_message_id")
+	t.Index(&m.TenantID, &m.Status, &m.CreatedAt).Named("idx_filtered_messages_queue")
+}
+
+// InboundReceipt is table inbound_receipts.
+type InboundReceipt struct {
+	TenantID   [16]byte
+	ProviderID [16]byte
+	DedupeKey  string
+	State      string
+	ClaimToken [16]byte
+	ClaimedAt  int64
+	CreatedAt  int64
+}
+
+func (m *InboundReceipt) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.TenantID, &m.ProviderID, &m.DedupeKey)
+	t.Index(&m.CreatedAt).Named("idx_inbound_receipts_created_at")
+}
+
+// Outbox is table outbox.
+//
+// The table name is not what storm would derive from the type, so it is
+// set explicitly in Schema — otherwise the first diff would rename it.
+type Outbox struct {
+	ID           [16]byte
+	Tenant       Tenant
+	Request      storm.JSON
+	Status       string
+	RetryCount   int32
+	NextRetryAt  time.Time
+	LastError    *string
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	ClaimToken   *[16]byte
+	ClaimedUntil *time.Time
+}
+
+func (m *Outbox) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.ID)
+	t.Name("outbox")
+	t.Col(&m.Tenant).ConstraintName("outbox_tenant_id_fkey")
+	t.Col(&m.Status).Size(20).Default("'PENDING'::character varying")
+	t.Col(&m.RetryCount).Default("0")
+	t.Index(&m.ClaimToken).Named("idx_outbox_claim_token")
+	t.Index(&m.CreatedAt).Where("(status)::text = ANY ((ARRAY['PENDING'::character varying, 'DEFERRED'::character varying, 'SENDING'::character varying])::text[])").Named("idx_outbox_claimable")
+	t.Index(&m.Status, &m.NextRetryAt).Named("idx_outbox_status_next_retry")
+	t.Index(&m.Tenant).Named("idx_outbox_tenant_id")
+}
+
+// SendIdempotencyKey is table send_idempotency_keys.
+type SendIdempotencyKey struct {
+	TenantID       [16]byte
+	IdempotencyKey string
+	RequestHash    string
+	MessageID      [16]byte
+	CreatedAt      time.Time
+}
+
+func (m *SendIdempotencyKey) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.TenantID, &m.IdempotencyKey)
+	t.Col(&m.IdempotencyKey).Size(255)
+	t.Col(&m.RequestHash).Size(64)
+	t.Index(&m.CreatedAt).Named("idx_send_idempotency_keys_created_at")
+}
+
+// SentCopyJob is table sent_copy_jobs.
+type SentCopyJob struct {
+	ID            [16]byte
+	Tenant        Tenant
+	MessageID     [16]byte
+	Request       storm.JSON
+	Attempts      int32
+	NextAttemptAt int64
+	ClaimToken    string
+	ClaimedAt     int64
+	LastError     string
+	CreatedAt     int64
+}
+
+func (m *SentCopyJob) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.ID)
+	t.Col(&m.Tenant).ConstraintName("sent_copy_jobs_tenant_id_fkey")
+	t.Col(&m.Tenant).OnDelete(storm.Cascade)
+	t.Col(&m.Tenant).NoIndex()
+	t.Col(&m.Attempts).Default("0")
+	t.Col(&m.ClaimToken).Default("''::text")
+	t.Col(&m.ClaimedAt).Default("0")
+	t.Col(&m.LastError).Default("''::text")
+	t.Index(&m.NextAttemptAt).Named("idx_sent_copy_jobs_next_attempt_at")
+}
+
+// SentCopyMailbox is table sent_copy_mailboxes.
+type SentCopyMailbox struct {
+	Tenant    Tenant
+	Address   string
+	Username  string
+	Password  string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+func (m *SentCopyMailbox) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.Tenant, &m.Address)
+	t.Col(&m.Tenant).ConstraintName("sent_copy_mailboxes_tenant_id_fkey")
+	t.Col(&m.Tenant).OnDelete(storm.Cascade)
+	t.Col(&m.Username).Default("''::text")
+	t.Col(&m.Password).Default("''::text")
+	// Set once, when the row is first written: an upsert keeps it.
+	t.Col(&m.CreatedAt).Immutable()
+}
+
+// SentCopySetting is table sent_copy_settings.
+type SentCopySetting struct {
+	Tenant          Tenant
+	Mode            string
+	ImapHost        string
+	ImapPort        int32
+	ImapUseSsl      bool
+	SentFolder      string
+	MasterUsername  string
+	MasterPassword  string
+	MasterSeparator string
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+}
+
+func (m *SentCopySetting) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.Tenant)
+	t.Col(&m.Tenant).ConstraintName("sent_copy_settings_tenant_id_fkey")
+	t.Col(&m.Tenant).OnDelete(storm.Cascade)
+	t.Col(&m.Mode).Default("'none'::text")
+	t.Col(&m.ImapHost).Default("''::text")
+	t.Col(&m.ImapPort).Default("0")
+	t.Col(&m.ImapUseSsl).Default("true")
+	t.Col(&m.SentFolder).Default("''::text")
+	t.Col(&m.MasterUsername).Default("''::text")
+	t.Col(&m.MasterPassword).Default("''::text")
+	t.Col(&m.MasterSeparator).Default("''::text")
+	// Set once, when the row is first written: an upsert keeps it.
+	t.Col(&m.CreatedAt).Immutable()
+}
+
+// SmtpSubmission is table smtp_submission.
+//
+// The table name is not what storm would derive from the type, so it is
+// set explicitly in Schema — otherwise the first diff would rename it.
+type SmtpSubmission struct {
+	ID                int32
+	Enabled           bool
+	BindScope         string
+	Port              int32
+	TlsCertificate    string
+	TlsPrivateKey     string
+	AllowInsecureAuth bool
+	UpdatedAt         time.Time
+}
+
+func (m *SmtpSubmission) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.ID)
+	t.Name("smtp_submission")
+	t.Col(&m.Enabled).Default("false")
+	t.Col(&m.BindScope).Default("'loopback'::text")
+	t.Col(&m.Port).Default("587")
+	t.Col(&m.TlsCertificate).Default("''::text")
+	t.Col(&m.TlsPrivateKey).Default("''::text")
+	t.Col(&m.AllowInsecureAuth).Default("false")
+	t.CheckNamed("smtp_submission_id_check", "id = 1")
+}
+
+// Suppression is table suppressions.
+type Suppression struct {
+	ID        [16]byte
+	Tenant    Tenant
+	Email     string
+	Reason    *string
+	CreatedAt time.Time
+}
+
+func (m *Suppression) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.ID)
+	t.Col(&m.Tenant).ConstraintName("suppressions_tenant_id_fkey")
+	t.Col(&m.Email).Size(255)
+	t.UniqueNamed("suppressions_tenant_id_email_key", &m.Tenant, &m.Email)
+	t.Index(&m.Tenant).Named("idx_suppressions_tenant_id")
+}
+
+// SystemSetting is table system_settings.
+type SystemSetting struct {
+	ID                      int32
+	BaseURL                 string
+	RetryPattern            *storm.JSON
+	LogRetentionDays        *int32
+	WebhookRetentionDays    *int32
+	MessageRetentionDays    int32
+	OutboxRetentionDays     int32
+	AppLogRetentionDays     int32
+	InboundRetentionDays    int32
+	ArchiveRetentionDays    int32
+	QuarantineRetentionDays int32
+	UpdatedAt               time.Time
+	ContentRedaction        *string
+	AnalyticsRetentionDays  int32
+}
+
+func (m *SystemSetting) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.ID)
+	t.Col(&m.BaseURL).Default("''::text")
+	t.Col(&m.MessageRetentionDays).Default("0")
+	t.Col(&m.OutboxRetentionDays).Default("0")
+	t.Col(&m.AppLogRetentionDays).Default("0")
+	t.Col(&m.InboundRetentionDays).Default("0")
+	t.Col(&m.ArchiveRetentionDays).Default("0")
+	t.Col(&m.QuarantineRetentionDays).Default("0")
+	t.Col(&m.AnalyticsRetentionDays).Default("0")
+	t.CheckNamed("system_settings_id_check", "id = 1")
+}
+
+// Template is table templates.
+type Template struct {
+	ID        [16]byte
+	Tenant    Tenant
+	Name      string
+	Subject   string
+	BodyHtml  string
+	BodyText  string
+	Design    *string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+func (m *Template) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.ID)
+	t.Col(&m.Tenant).ConstraintName("templates_tenant_id_fkey")
+	t.Index(&m.Tenant).Named("idx_templates_tenant_id")
+	t.Index(&m.Tenant, &m.Name).Unique().Named("idx_templates_tenant_name")
+}
+
+// Tenant is table tenants.
+type Tenant struct {
+	ID                [16]byte
+	Name              string
+	RetryPattern      *storm.JSON
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	SendRatePerMinute int32
+	SendBurst         int32
+}
+
+func (m *Tenant) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.ID)
+	t.Col(&m.SendRatePerMinute).Default("0")
+	t.Col(&m.SendBurst).Default("0")
+	t.Index(&m.Name).Named("idx_tenants_name")
+}
+
+// UserTenant is table user_tenants.
+type UserTenant struct {
+	User      User
+	Tenant    Tenant
+	Role      string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+func (m *UserTenant) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.User, &m.Tenant)
+	// Guest members are memberships whose user is homed in another tenant,
+	// which the tenant store counts as user_tenants NOT HAVING such a user.
+	t.Probes(&m.User)
+	// Assigning an existing membership again changes its role, not when it
+	// began, so the upsert must leave created_at alone.
+	t.Col(&m.CreatedAt).Immutable()
+	t.Col(&m.User).ConstraintName("user_tenants_user_id_fkey")
+	t.Col(&m.Tenant).ConstraintName("user_tenants_tenant_id_fkey")
+	t.Col(&m.Role).Size(50).Default("'USER_ROLE_VIEWER'::character varying")
+	t.Index(&m.Tenant).Named("idx_user_tenants_tenant_id")
+}
+
+// User is table users.
+type User struct {
+	ID               [16]byte
+	Tenant           Tenant
+	Email            string
+	Password         string
+	Name             string
+	Role             string
+	TwoFactorEnabled bool
+	TwoFactorSecret  *string
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+
+	// Memberships is a relation, not a column: the user_tenants rows naming
+	// this user, which a tenant's user list joins through.
+	Memberships []UserTenant
+}
+
+func (m *User) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.ID)
+	t.Col(&m.Tenant).ConstraintName("users_tenant_id_fkey")
+	t.Col(&m.Email).Size(255)
+	t.Col(&m.Role).Size(50).Default("'USER_ROLE_VIEWER'::character varying")
+	t.Col(&m.TwoFactorEnabled).Default("false")
+	t.UniqueNamed("users_email_key", &m.Email)
+	t.Index(&m.Tenant).Named("idx_users_tenant_id")
+}
+
+// WebhookDelivery is table webhook_deliveries.
+type WebhookDelivery struct {
+	ID            [16]byte
+	TenantID      [16]byte
+	WebhookID     [16]byte
+	Event         string
+	Payload       string
+	Status        string
+	AttemptCount  int32
+	NextAttemptAt time.Time
+	LastError     *string
+	ClaimToken    *[16]byte
+	ClaimedUntil  *time.Time
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+func (m *WebhookDelivery) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.ID)
+	t.Col(&m.Status).Default("'PENDING'::text")
+	t.Col(&m.AttemptCount).Default("0")
+	t.Index(&m.CreatedAt).Where("status = ANY (ARRAY['PENDING'::text, 'DEFERRED'::text, 'SENDING'::text])").Named("idx_webhook_deliveries_claimable")
+	t.Index(&m.NextAttemptAt, &m.Status).Named("idx_webhook_deliveries_due")
+	t.Index(&m.WebhookID, &m.CreatedAt).Where("status = ANY (ARRAY['PENDING'::text, 'DEFERRED'::text, 'SENDING'::text])").Named("idx_webhook_deliveries_subscription")
+	t.Index(&m.TenantID).Named("idx_webhook_deliveries_tenant")
+}
+
+// Webhook is table webhooks.
+type Webhook struct {
+	ID        [16]byte
+	Tenant    Tenant
+	Name      string
+	URL       string
+	Events    storm.JSON
+	Active    bool
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	Secret    string
+}
+
+func (m *Webhook) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.ID)
+	t.Col(&m.Tenant).ConstraintName("webhooks_tenant_id_fkey")
+	t.Col(&m.Active).Default("true")
+	t.Col(&m.Secret).Default("''::text")
+	t.Index(&m.Tenant).Named("idx_webhooks_tenant_id")
+	t.Index(&m.Tenant, &m.Name).Unique().Named("idx_webhooks_tenant_name")
+}
+
+// All is what you pass to storm.Build.
+func All() []any {
+	return []any{
+		&APIKey{},
+		&EmailEventCounter{},
+		&EmailEventTimeseries{},
+		&EmailEvent{},
+		&EmailMessage{},
+		&EmailProvider{},
+		&FilterRule{},
+		&FilteredMessage{},
+		&InboundReceipt{},
+		&Outbox{},
+		&SendIdempotencyKey{},
+		&SentCopyJob{},
+		&SentCopyMailbox{},
+		&SentCopySetting{},
+		&SmtpSubmission{},
+		&Suppression{},
+		&SystemSetting{},
+		&Template{},
+		&Tenant{},
+		&UserTenant{},
+		&User{},
+		&WebhookDelivery{},
+		&Webhook{},
+	}
+}

@@ -153,7 +153,7 @@ func TestRunUpgradesAPreVersioningDatabase(t *testing.T) {
 	if err := Run(db, DialectSQLite); err != nil {
 		t.Fatalf("initial migration failed: %v", err)
 	}
-	if _, err := db.Exec("INSERT INTO tenants (id, name, created_at, updated_at) VALUES ('t1', 'Existing', '2026-01-01', '2026-01-01')"); err != nil {
+	if _, err := db.Exec("INSERT INTO tenants (id, name, created_at, updated_at) VALUES ('6f1c2a7e-3b4d-4e5f-8a9b-0c1d2e3f4a5b', 'Existing', '2026-01-01', '2026-01-01')"); err != nil {
 		t.Fatalf("failed to seed: %v", err)
 	}
 	if _, err := db.Exec("DROP TABLE schema_migrations"); err != nil {
@@ -165,7 +165,7 @@ func TestRunUpgradesAPreVersioningDatabase(t *testing.T) {
 	}
 
 	var name string
-	if err := db.QueryRow("SELECT name FROM tenants WHERE id = 't1'").Scan(&name); err != nil {
+	if err := db.QueryRow("SELECT name FROM tenants").Scan(&name); err != nil {
 		t.Fatalf("existing data was lost: %v", err)
 	}
 	if name != "Existing" {

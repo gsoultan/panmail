@@ -2,34 +2,25 @@ package postgres
 
 import (
 	"context"
-	"database/sql"
-	_ "embed"
-	"encoding/json"
-	"errors"
-	"strings"
 
 	"github.com/gsoultan/panmail/internal/tenant/entities"
 	"github.com/gsoultan/panmail/internal/tenant/repositories"
 	"github.com/gsoultan/panmail/pkg/db"
 )
 
-var (
-	//go:embed sql/create_tenant.sql
-	createTenantQuery string
-	//go:embed sql/get_tenant_by_id.sql
-	getTenantByIDQuery string
-	//go:embed sql/list_tenants.sql
-	listTenantsQuery string
-	//go:embed sql/update_tenant.sql
-	updateTenantQuery string
-	//go:embed sql/delete_tenant.sql
-	deleteTenantQuery string
-	//go:embed sql/count_tenant_dependents.sql
-	countTenantDependentsQuery string
-)
-
+// store is the tenant repository on whichever engine the connection holds.
+//
+// The work is in store_pg.go, written against storm's PostgreSQL packages,
+// and in its generated SQLite twin, store_lite.gen.go. The engine is read per
+// call because first-run setup installs the database after the stores exist.
 type store struct {
 	conn db.Connection
+}
+
+// tenantStore is what each engine's implementation provides.
+type tenantStore interface {
+	repositories.TenantRepository
+	repositories.DependentCounter
 }
 
 // Compile-time proof that the store answers the deletion precheck; the usecase
@@ -40,109 +31,61 @@ func NewStore(conn db.Connection) repositories.TenantRepository {
 	return &store{conn: conn}
 }
 
-func (s *store) getDB() (*sql.DB, error) {
-	if !s.conn.IsConnected() {
-		return nil, errors.New("database not connected")
+func (s *store) impl() (tenantStore, error) {
+	st, err := db.StormOf(s.conn)
+	if err != nil {
+		return nil, err
 	}
-	return s.conn.GetDB(), nil
+	if st.Engine == db.EngineSQLite {
+		return liteStore{ex: st.DB}, nil
+	}
+	return pgStore{ex: st.DB}, nil
 }
 
 func (s *store) Create(ctx context.Context, t *entities.Tenant) error {
-	dbConn, err := s.getDB()
+	impl, err := s.impl()
 	if err != nil {
 		return err
 	}
-	retryPatternJSON, _ := json.Marshal(t.RetryPattern)
-	_, err = dbConn.ExecContext(ctx, createTenantQuery, t.ID, t.Name, string(retryPatternJSON), t.SendRatePerMinute, t.SendBurst, t.CreatedAt, t.UpdatedAt)
-	return err
+	return impl.Create(ctx, t)
 }
 
 func (s *store) GetByID(ctx context.Context, id string) (*entities.Tenant, error) {
-	dbConn, err := s.getDB()
+	impl, err := s.impl()
 	if err != nil {
 		return nil, err
 	}
-	t := &entities.Tenant{}
-	var retryPatternJSON sql.NullString
-	err = dbConn.QueryRowContext(ctx, getTenantByIDQuery, id).Scan(&t.ID, &t.Name, &retryPatternJSON, &t.SendRatePerMinute, &t.SendBurst, &t.CreatedAt, &t.UpdatedAt)
-	if err != nil {
-		return nil, err
-	}
-	if retryPatternJSON.Valid {
-		_ = json.Unmarshal([]byte(retryPatternJSON.String), &t.RetryPattern)
-	}
-	return t, nil
+	return impl.GetByID(ctx, id)
 }
 
 func (s *store) List(ctx context.Context, pageSize int, pageToken string) ([]*entities.Tenant, string, error) {
-	dbConn, err := s.getDB()
+	impl, err := s.impl()
 	if err != nil {
 		return nil, "", err
 	}
-
-	offset := db.DecodeOffset(pageToken)
-	if pageSize <= 0 {
-		pageSize = 20
-	}
-
-	query := strings.TrimSuffix(strings.TrimSpace(listTenantsQuery), ";")
-	query += " LIMIT $1 OFFSET $2"
-
-	rows, err := dbConn.QueryContext(ctx, query, pageSize, offset)
-	if err != nil {
-		return nil, "", err
-	}
-	defer rows.Close()
-
-	var tenants []*entities.Tenant
-	for rows.Next() {
-		t := &entities.Tenant{}
-		var retryPatternJSON sql.NullString
-		if err := rows.Scan(&t.ID, &t.Name, &retryPatternJSON, &t.SendRatePerMinute, &t.SendBurst, &t.CreatedAt, &t.UpdatedAt); err != nil {
-			return nil, "", err
-		}
-		if retryPatternJSON.Valid {
-			_ = json.Unmarshal([]byte(retryPatternJSON.String), &t.RetryPattern)
-		}
-		tenants = append(tenants, t)
-	}
-
-	nextPageToken := ""
-	if len(tenants) == pageSize {
-		nextPageToken = db.EncodeOffset(offset + pageSize)
-	}
-
-	return tenants, nextPageToken, nil
+	return impl.List(ctx, pageSize, pageToken)
 }
 
 func (s *store) Update(ctx context.Context, t *entities.Tenant) error {
-	dbConn, err := s.getDB()
+	impl, err := s.impl()
 	if err != nil {
 		return err
 	}
-	retryPatternJSON, _ := json.Marshal(t.RetryPattern)
-	_, err = dbConn.ExecContext(ctx, updateTenantQuery, t.ID, t.Name, string(retryPatternJSON), t.SendRatePerMinute, t.SendBurst, t.UpdatedAt)
-	return err
+	return impl.Update(ctx, t)
 }
 
 func (s *store) Delete(ctx context.Context, id string) error {
-	db, err := s.getDB()
+	impl, err := s.impl()
 	if err != nil {
 		return err
 	}
-	_, err = db.ExecContext(ctx, deleteTenantQuery, id)
-	return err
+	return impl.Delete(ctx, id)
 }
 
 func (s *store) CountDependents(ctx context.Context, id string) (repositories.Dependents, error) {
-	var d repositories.Dependents
-	dbConn, err := s.getDB()
+	impl, err := s.impl()
 	if err != nil {
-		return d, err
+		return repositories.Dependents{}, err
 	}
-	err = dbConn.QueryRowContext(ctx, countTenantDependentsQuery, id).Scan(
-		&d.Users, &d.GuestMembers, &d.EmailProviders, &d.ApiKeys,
-		&d.Templates, &d.Suppressions, &d.Webhooks, &d.OutboxMessages,
-	)
-	return d, err
+	return impl.CountDependents(ctx, id)
 }

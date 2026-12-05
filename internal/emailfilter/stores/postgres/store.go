@@ -1,16 +1,12 @@
 // Package postgres stores filter rules and the queue of what they held.
 //
-// The SQL is inline rather than embedded from files. Every statement here is
-// short and each one is read directly above the function that runs it, which
-// for a table this simple is easier to follow than a directory of one-line
-// files.
+// The statements are storm's, in tables_pg.go and its generated SQLite twin;
+// this file and quarantine.go hold the policy around them.
 package postgres
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"sync"
 	"time"
@@ -74,21 +70,7 @@ func (s *ruleStore) invalidate(tenantID string) {
 	s.enabled.Delete(enabledKey(tenantID, emailfilter.DirectionOutbound))
 }
 
-func (s *ruleStore) getDB() (*sql.DB, error) { return open(s.conn) }
-
-func open(conn db.Connection) (*sql.DB, error) {
-	if !conn.IsConnected() {
-		return nil, errors.New("database not connected")
-	}
-	return conn.GetDB(), nil
-}
-
 // ---------------------------------------------------------------- rules
-
-const insertRule = `
-INSERT INTO filter_rules
-    (id, tenant_id, name, direction, action, priority, enabled, conditions, exceptions, tag, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`
 
 func (s *ruleStore) Create(ctx context.Context, r *emailfilter.Rule) error {
 	// Validated here as well as at the service, because a rule that reaches
@@ -97,87 +79,74 @@ func (s *ruleStore) Create(ctx context.Context, r *emailfilter.Rule) error {
 	if err := r.Validate(); err != nil {
 		return err
 	}
-	conn, err := s.getDB()
+	t, err := tablesOf(s.conn)
 	if err != nil {
 		return err
 	}
-	conditions, exceptions, err := marshalConditions(r)
+	enc, err := marshalConditions(r)
 	if err != nil {
 		return err
 	}
-	now := time.Now().UTC()
-	_, err = conn.ExecContext(ctx, insertRule,
-		r.ID, r.TenantID, r.Name, string(r.Direction), string(r.Action),
-		r.Priority, r.Enabled, conditions, exceptions, r.Tag, now, now)
+	err = t.createRule(ctx, r, enc, time.Now().UTC())
 	s.invalidate(r.TenantID)
 	return err
 }
-
-const updateRule = `
-UPDATE filter_rules
-   SET name = $3, direction = $4, action = $5, priority = $6, enabled = $7,
-       conditions = $8, exceptions = $9, tag = $10, updated_at = $11
- WHERE tenant_id = $1 AND id = $2`
 
 func (s *ruleStore) Update(ctx context.Context, r *emailfilter.Rule) error {
 	if err := r.Validate(); err != nil {
 		return err
 	}
-	conn, err := s.getDB()
+	t, err := tablesOf(s.conn)
 	if err != nil {
 		return err
 	}
-	conditions, exceptions, err := marshalConditions(r)
+	enc, err := marshalConditions(r)
 	if err != nil {
 		return err
 	}
-	result, err := conn.ExecContext(ctx, updateRule,
-		r.TenantID, r.ID, r.Name, string(r.Direction), string(r.Action),
-		r.Priority, r.Enabled, conditions, exceptions, r.Tag, time.Now().UTC())
+	affected, err := t.updateRule(ctx, r, enc, time.Now().UTC())
 	s.invalidate(r.TenantID)
 	if err != nil {
 		return err
 	}
-	return mustAffectOne(result)
+	return mustAffectOne(affected)
 }
 
 func (s *ruleStore) Delete(ctx context.Context, tenantID, id string) error {
-	conn, err := s.getDB()
+	t, err := tablesOf(s.conn)
 	if err != nil {
 		return err
 	}
-	result, err := conn.ExecContext(ctx,
-		`DELETE FROM filter_rules WHERE tenant_id = $1 AND id = $2`, tenantID, id)
+	affected, err := t.deleteRule(ctx, tenantID, id)
 	s.invalidate(tenantID)
 	if err != nil {
 		return err
 	}
-	return mustAffectOne(result)
+	return mustAffectOne(affected)
 }
 
-const ruleColumns = `id, tenant_id, name, direction, action, priority, enabled, conditions, exceptions, tag`
-
 func (s *ruleStore) Get(ctx context.Context, tenantID, id string) (*emailfilter.Rule, error) {
-	conn, err := s.getDB()
+	t, err := tablesOf(s.conn)
 	if err != nil {
 		return nil, err
 	}
-	row := conn.QueryRowContext(ctx,
-		`SELECT `+ruleColumns+` FROM filter_rules WHERE tenant_id = $1 AND id = $2`, tenantID, id)
-	rule, err := scanRule(row)
-	if errors.Is(err, sql.ErrNoRows) {
+	rule, err := t.getRule(ctx, tenantID, id)
+	if err != nil {
+		return nil, err
+	}
+	if rule == nil {
 		return nil, emailfilter.ErrNotFound
-	}
-	if err != nil {
-		return nil, err
 	}
 	return rule, nil
 }
 
+// List returns a tenant's rules ordered by direction, priority and name.
 func (s *ruleStore) List(ctx context.Context, tenantID string) ([]emailfilter.Rule, error) {
-	return s.query(ctx,
-		`SELECT `+ruleColumns+` FROM filter_rules WHERE tenant_id = $1 ORDER BY direction, priority, name`,
-		tenantID)
+	t, err := tablesOf(s.conn)
+	if err != nil {
+		return nil, err
+	}
+	return t.listRules(ctx, tenantID)
 }
 
 // Enabled is the read the send path performs on every message, which is why it
@@ -195,11 +164,11 @@ func (s *ruleStore) Enabled(ctx context.Context, tenantID string, direction emai
 	generation := s.generation
 	s.mu.Unlock()
 
-	rules, err := s.query(ctx,
-		`SELECT `+ruleColumns+` FROM filter_rules
-		  WHERE tenant_id = $1 AND direction = $2 AND enabled = TRUE
-		  ORDER BY priority, id`,
-		tenantID, string(direction))
+	t, err := tablesOf(s.conn)
+	if err != nil {
+		return nil, err
+	}
+	rules, err := t.enabledRules(ctx, tenantID, direction)
 	if err != nil {
 		return nil, err
 	}
@@ -223,85 +192,48 @@ func (s *ruleStore) Enabled(ctx context.Context, tenantID string, direction emai
 	return rules, nil
 }
 
-func (s *ruleStore) query(ctx context.Context, statement string, args ...any) ([]emailfilter.Rule, error) {
-	conn, err := s.getDB()
-	if err != nil {
-		return nil, err
-	}
-	rows, err := conn.QueryContext(ctx, statement, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-
-	var rules []emailfilter.Rule
-	for rows.Next() {
-		rule, err := scanRule(rows)
-		if err != nil {
-			return nil, err
-		}
-		rules = append(rules, *rule)
-	}
-	return rules, rows.Err()
-}
-
-type scanner interface{ Scan(dest ...any) error }
-
-func scanRule(row scanner) (*emailfilter.Rule, error) {
-	var (
-		rule                   emailfilter.Rule
-		direction, action      string
-		conditions, exceptions []byte
-		tag                    sql.NullString
-	)
-	if err := row.Scan(&rule.ID, &rule.TenantID, &rule.Name, &direction, &action,
-		&rule.Priority, &rule.Enabled, &conditions, &exceptions, &tag); err != nil {
-		return nil, err
-	}
-	rule.Direction = emailfilter.Direction(direction)
-	rule.Action = emailfilter.Action(action)
-	rule.Tag = tag.String
-
+// decodeRule reads the JSON columns of a stored rule.
+//
+// Not validated here. Get and List feed the management UI, which shows a
+// rule and never evaluates it, so compiling its patterns would be work thrown
+// away -- and a rule stored invalid has to be listable to be fixed. Enabled,
+// the read that is evaluated, validates and compiles.
+func decodeRule(rule *emailfilter.Rule, conditions []byte, exceptions []byte) error {
 	if err := json.Unmarshal(conditions, &rule.Conditions); err != nil {
-		return nil, fmt.Errorf("rule %s has unreadable conditions: %w", rule.ID, err)
+		return fmt.Errorf("rule %s has unreadable conditions: %w", rule.ID, err)
 	}
 	if len(exceptions) > 0 {
 		if err := json.Unmarshal(exceptions, &rule.Exceptions); err != nil {
-			return nil, fmt.Errorf("rule %s has unreadable exceptions: %w", rule.ID, err)
+			return fmt.Errorf("rule %s has unreadable exceptions: %w", rule.ID, err)
 		}
 	}
-	// Not validated here. Get and List feed the management UI, which shows a
-	// rule and never evaluates it, so compiling its patterns would be work
-	// thrown away -- and a rule stored invalid has to be listable to be
-	// fixed. Enabled, the read that is evaluated, validates and compiles.
-	return &rule, nil
+	return nil
 }
 
-// marshalConditions encodes the JSON columns as strings, not []byte.
-//
-// Production connections use pgx's simple protocol, which sends a []byte as a
-// bytea literal; PostgreSQL then refuses it for a JSON column, and every rule
-// save failed there while passing on SQLite.
-func marshalConditions(r *emailfilter.Rule) (conditions string, exceptions sql.NullString, err error) {
+// encodedRule is a rule's JSON columns. Exceptions are optional: none is
+// stored as NULL.
+type encodedRule struct {
+	conditions    string
+	exceptions    string
+	hasExceptions bool
+}
+
+func marshalConditions(r *emailfilter.Rule) (encodedRule, error) {
 	encoded, err := json.Marshal(r.Conditions)
 	if err != nil {
-		return "", sql.NullString{}, fmt.Errorf("encoding conditions: %w", err)
+		return encodedRule{}, fmt.Errorf("encoding conditions: %w", err)
 	}
 	if len(r.Exceptions) == 0 {
-		return string(encoded), sql.NullString{}, nil
+		return encodedRule{conditions: string(encoded)}, nil
 	}
 	encodedExceptions, err := json.Marshal(r.Exceptions)
 	if err != nil {
-		return "", sql.NullString{}, fmt.Errorf("encoding exceptions: %w", err)
+		return encodedRule{}, fmt.Errorf("encoding exceptions: %w", err)
 	}
-	return string(encoded), sql.NullString{String: string(encodedExceptions), Valid: true}, nil
+	return encodedRule{conditions: string(encoded), exceptions: string(encodedExceptions), hasExceptions: true}, nil
 }
 
-func mustAffectOne(result sql.Result) error {
-	affected, err := result.RowsAffected()
-	if err != nil {
-		return err
-	}
+func mustAffectOne(affected int64) error {
 	if affected == 0 {
 		return emailfilter.ErrNotFound
 	}

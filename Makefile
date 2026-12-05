@@ -1,4 +1,4 @@
-.PHONY: all build build-frontend build-backend generate clean test \
+.PHONY: all build build-frontend build-backend generate storm clean test \
 	fmt check check-fmt check-backend check-frontend \
 	dev dev-backend dev-frontend dev-bootstrap dev-generate dev-db dev-status \
 	dev-stop dev-reset dev-check
@@ -17,6 +17,16 @@ endif
 generate:
 	rtk buf generate
 	rtk go generate ./...
+
+# storm generates the typed data-access packages from internal/storage/model,
+# once per engine, and the mirror writes each store's SQLite twin from its
+# PostgreSQL source. Commit what it writes.
+STORM = go run github.com/gsoultan/storm/v2/cmd/storm
+
+storm:
+	$(STORM) generate -dialect postgres internal/storage/pg
+	$(STORM) generate -dialect sqlite internal/storage/lite
+	go run ./internal/storage/mirror
 
 build-frontend:
 	cd web && rtk bun install && VITE_APP_VERSION=$(VERSION) rtk bun run build

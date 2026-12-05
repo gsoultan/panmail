@@ -2,22 +2,28 @@ package postgres
 
 import (
 	"context"
-	"database/sql"
-	"encoding/json"
-	"errors"
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
-	panmailv1 "github.com/gsoultan/panmail/api/panmail/v1"
 	"github.com/gsoultan/panmail/internal/event/repositories/entities"
 	"github.com/gsoultan/panmail/internal/event/repositories/stores"
+	"github.com/gsoultan/panmail/internal/storage/ids"
 )
 
-const eventColumns = `id, tenant_id, provider_id, provider_name, message_id,
-	type, recipient, subject, timestamp, metadata, error_message`
+const (
+	// maxTimelineEvents bounds one message's timeline. A message produces a
+	// few events per recipient; this is a ceiling on a runaway, not a page.
+	maxTimelineEvents = 100_000
+
+	// maxEventTypes bounds the lifetime counters read for one tenant: one row
+	// per event type.
+	maxEventTypes = 1000
+
+	// maxSeriesRows bounds one chart's read of the series. A month of minute
+	// buckets across every event type is well inside it.
+	maxSeriesRows = 5_000_000
+)
 
 // List returns a tenant's events, newest first, with keyset pagination.
 //
@@ -28,7 +34,7 @@ const eventColumns = `id, tenant_id, provider_id, provider_name, message_id,
 // share a microsecond, and a token that dropped the id would lose whichever of
 // them sorted after it.
 func (s *Store) List(ctx context.Context, tenantID string, filter stores.ListFilter) ([]*entities.EmailEvent, string, error) {
-	conn, err := s.db()
+	t, err := tablesOf(s.conn)
 	if err != nil {
 		return nil, "", err
 	}
@@ -38,90 +44,22 @@ func (s *Store) List(ctx context.Context, tenantID string, filter stores.ListFil
 		size = 50
 	}
 
-	where := []string{"tenant_id = $1"}
-	args := []any{tenantID}
-
-	add := func(clause string, value any) {
-		args = append(args, value)
-		where = append(where, fmt.Sprintf(clause, len(args)))
-	}
-
-	if filter.MessageID != "" {
-		add("message_id = $%d", filter.MessageID)
-	}
-	if filter.Recipient != "" {
-		if filter.RecipientExact {
-			add("recipient = $%d", filter.Recipient)
-		} else {
-			add("recipient "+s.likeOperator()+" $%d", "%"+filter.Recipient+"%")
-		}
-	}
-	if filter.EventType != panmailv1.EmailEventType_EMAIL_EVENT_TYPE_UNSPECIFIED {
-		add("type = $%d", filter.EventType.String())
-	}
-	if filter.Subject != "" {
-		add("subject "+s.likeOperator()+" $%d", "%"+filter.Subject+"%")
-	}
-	if !filter.StartTime.IsZero() {
-		add("timestamp >= $%d", filter.StartTime.UTC())
-	}
-	if !filter.EndTime.IsZero() {
-		add("timestamp <= $%d", filter.EndTime.UTC())
-	}
-
+	var after *pageKey
 	if filter.PageToken != "" {
 		ts, id, err := decodePageToken(filter.PageToken)
 		if err != nil {
 			return nil, "", err
 		}
-		args = append(args, ts, id)
-		where = append(where, fmt.Sprintf(
-			"(timestamp, id) < ($%d, $%d)", len(args)-1, len(args)))
-	}
-
-	args = append(args, size+1)
-	limit := `$` + strconv.Itoa(len(args))
-
-	statement := `SELECT ` + eventColumns + ` FROM email_events WHERE ` +
-		strings.Join(where, " AND ") +
-		` ORDER BY timestamp DESC, id DESC LIMIT ` + limit
-
-	if filter.LatestOnly {
-		// One row per (message, recipient), newest first — which is what the
-		// Pebble store's latest_events index holds, keyed by both.
-		//
-		// Both halves of that key matter. Deduplicating by message alone
-		// collapses a message sent to three recipients into one row, and the
-		// delivery list is per recipient: three people either received it or
-		// did not, and the view exists to say which.
-		//
-		// Done in SQL rather than over the page, because filtering after the
-		// LIMIT returns short pages and computes the next token from a row that
-		// was then dropped. A window function is the portable way to say it —
-		// DISTINCT ON is PostgreSQL's alone, and SQLite has had window
-		// functions since 3.25.
-		statement = `SELECT ` + eventColumns + ` FROM (
-			SELECT ` + eventColumns + `, ROW_NUMBER() OVER (
-				PARTITION BY message_id, recipient ORDER BY timestamp DESC, id DESC
-			) AS rank FROM email_events WHERE ` + strings.Join(where, " AND ") + `
-		) ranked WHERE rank = 1 ORDER BY timestamp DESC, id DESC LIMIT ` + limit
-	}
-
-	rows, err := conn.QueryContext(ctx, statement, args...)
-	if err != nil {
-		return nil, "", err
-	}
-	defer func() { _ = rows.Close() }()
-
-	events := make([]*entities.EmailEvent, 0, size)
-	for rows.Next() {
-		e, err := scanEvent(rows)
+		key, err := ids.Lookup(id)
 		if err != nil {
-			return nil, "", err
+			// A token no page of this store issued names no row to follow.
+			return nil, "", fmt.Errorf("malformed page token")
 		}
-		events = append(events, e)
+		after = &pageKey{ts: ts, id: key}
 	}
-	if err := rows.Err(); err != nil {
+
+	events, err := t.listEvents(ctx, tenantID, filter, after, size+1)
+	if err != nil {
 		return nil, "", err
 	}
 
@@ -138,47 +76,22 @@ func (s *Store) List(ctx context.Context, tenantID string, filter stores.ListFil
 }
 
 func (s *Store) GetByID(ctx context.Context, tenantID, id string) (*entities.EmailEvent, error) {
-	conn, err := s.db()
+	t, err := tablesOf(s.conn)
 	if err != nil {
 		return nil, err
 	}
-	row := conn.QueryRowContext(ctx,
-		`SELECT `+eventColumns+` FROM email_events WHERE tenant_id = $1 AND id = $2`,
-		tenantID, id)
-
-	e, err := scanEvent(row)
-	if errors.Is(err, sql.ErrNoRows) {
-		// Absent is not an error: the caller asked whether it exists.
-		return nil, nil
-	}
-	return e, err
+	// Absent is not an error: the caller asked whether it exists.
+	return t.getEvent(ctx, tenantID, id)
 }
 
 // ListByMessageID returns one message's timeline, oldest first, because that is
 // the order a timeline is read in.
 func (s *Store) ListByMessageID(ctx context.Context, tenantID, messageID string) ([]*entities.EmailEvent, error) {
-	conn, err := s.db()
+	t, err := tablesOf(s.conn)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := conn.QueryContext(ctx,
-		`SELECT `+eventColumns+` FROM email_events
-		 WHERE tenant_id = $1 AND message_id = $2 ORDER BY timestamp ASC, id ASC`,
-		tenantID, messageID)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-
-	var events []*entities.EmailEvent
-	for rows.Next() {
-		e, err := scanEvent(rows)
-		if err != nil {
-			return nil, err
-		}
-		events = append(events, e)
-	}
-	return events, rows.Err()
+	return t.listByMessage(ctx, tenantID, messageID)
 }
 
 // GetMetrics counts events by type.
@@ -188,7 +101,7 @@ func (s *Store) ListByMessageID(ctx context.Context, tenantID, messageID string)
 // was sent and then delivered contributes to both, which is what the Pebble
 // counters did too.
 func (s *Store) GetMetrics(ctx context.Context, tenantID string, startTime, endTime time.Time) (map[string]int64, error) {
-	conn, err := s.db()
+	t, err := tablesOf(s.conn)
 	if err != nil {
 		return nil, err
 	}
@@ -202,64 +115,19 @@ func (s *Store) GetMetrics(ctx context.Context, tenantID string, startTime, endT
 	// — while the Pebble store this replaced kept lifetime totals its
 	// retention pass never touched. Matching that is the point.
 	if startTime.IsZero() && endTime.IsZero() {
-		return s.lifetimeMetrics(ctx, conn, tenantID)
+		return t.lifetimeCounts(ctx, tenantID)
 	}
 
 	// A window is answered from the events, through the (tenant_id, timestamp)
 	// index, and costs what the window holds rather than what the table does:
 	// 101 ms for a day of a ten-million-row table.
-	where := []string{"tenant_id = $1"}
-	args := []any{tenantID}
-	if !startTime.IsZero() {
-		args = append(args, startTime.UTC())
-		where = append(where, fmt.Sprintf("timestamp >= $%d", len(args)))
-	}
-	if !endTime.IsZero() {
-		args = append(args, endTime.UTC())
-		where = append(where, fmt.Sprintf("timestamp <= $%d", len(args)))
-	}
-
-	rows, err := conn.QueryContext(ctx,
-		`SELECT type, count(*) FROM email_events WHERE `+strings.Join(where, " AND ")+
-			` GROUP BY type`, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-
-	out := make(map[string]int64)
-	for rows.Next() {
-		var name string
-		var count int64
-		if err := rows.Scan(&name, &count); err != nil {
-			return nil, err
-		}
-		// The keys the dashboard uses are the enum name without its prefix,
-		// which is what the Pebble store wrote.
-		out[strings.TrimPrefix(name, "EMAIL_EVENT_TYPE_")] = count
-	}
-	return out, rows.Err()
+	return t.countByType(ctx, tenantID, startTime, endTime)
 }
 
-// lifetimeMetrics reads the counters maintained by the writer.
-func (s *Store) lifetimeMetrics(ctx context.Context, conn *sql.DB, tenantID string) (map[string]int64, error) {
-	rows, err := conn.QueryContext(ctx,
-		`SELECT type, count FROM email_event_counters WHERE tenant_id = $1`, tenantID)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-
-	out := make(map[string]int64)
-	for rows.Next() {
-		var name string
-		var count int64
-		if err := rows.Scan(&name, &count); err != nil {
-			return nil, err
-		}
-		out[strings.TrimPrefix(name, "EMAIL_EVENT_TYPE_")] = count
-	}
-	return out, rows.Err()
+// metricName is the key the dashboard uses for an event type: the enum name
+// without its prefix, which is what the Pebble store wrote.
+func metricName(eventType string) string {
+	return strings.TrimPrefix(eventType, "EMAIL_EVENT_TYPE_")
 }
 
 // GetTimeSeriesMetrics buckets counts by day or hour.
@@ -278,48 +146,24 @@ func (s *Store) lifetimeMetrics(ctx context.Context, conn *sql.DB, tenantID stri
 // An unrecognised granularity falls back to day, matching the Pebble store —
 // which is the behaviour a caller gets today for anything but the three names.
 func (s *Store) GetTimeSeriesMetrics(ctx context.Context, tenantID string, startTime, endTime time.Time, granularity string) (map[string]map[string]int64, error) {
-	conn, err := s.db()
+	t, err := tablesOf(s.conn)
 	if err != nil {
 		return nil, err
 	}
 
 	family, layout := timeseriesFamily(granularity)
 
-	where := []string{"tenant_id = $1", "granularity = $2"}
-	args := []any{tenantID, family}
 	// The bucket is text, and the layouts are ISO-ordered, so a string
 	// comparison is a time comparison. Formatting the bounds the same way is
 	// what makes that true.
+	var from, to string
 	if !startTime.IsZero() {
-		args = append(args, startTime.UTC().Format(layout))
-		where = append(where, fmt.Sprintf("bucket >= $%d", len(args)))
+		from = startTime.UTC().Format(layout)
 	}
 	if !endTime.IsZero() {
-		args = append(args, endTime.UTC().Format(layout))
-		where = append(where, fmt.Sprintf("bucket <= $%d", len(args)))
+		to = endTime.UTC().Format(layout)
 	}
-
-	rows, err := conn.QueryContext(ctx,
-		`SELECT bucket, type, count FROM email_event_timeseries WHERE `+
-			strings.Join(where, " AND ")+` ORDER BY bucket`, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-
-	out := make(map[string]map[string]int64)
-	for rows.Next() {
-		var bucket, name string
-		var count int64
-		if err := rows.Scan(&bucket, &name, &count); err != nil {
-			return nil, err
-		}
-		if out[bucket] == nil {
-			out[bucket] = make(map[string]int64)
-		}
-		out[bucket][strings.TrimPrefix(name, "EMAIL_EVENT_TYPE_")] = count
-	}
-	return out, rows.Err()
+	return t.series(ctx, tenantID, family, from, to)
 }
 
 // timeseriesFamily maps a requested granularity onto a stored family and the
@@ -375,7 +219,7 @@ type eventArchiver interface {
 // The count returned is the database's, which is the store this one answers
 // for; the local pass logs its own.
 func (s *Store) TruncateBefore(ctx context.Context, before time.Time) (int64, error) {
-	conn, err := s.db()
+	t, err := tablesOf(s.conn)
 	if err != nil {
 		return 0, err
 	}
@@ -387,7 +231,7 @@ func (s *Store) TruncateBefore(ctx context.Context, before time.Time) (int64, er
 			return 0, fmt.Errorf("local store: %w", err)
 		}
 	}
-	return s.archiveAndDeleteEvents(ctx, conn, before)
+	return s.archiveAndDeleteEvents(ctx, t, before)
 }
 
 // localMirror is the local store's prune for events it shares with the
@@ -399,50 +243,16 @@ type localMirror interface {
 
 // heldEvents reports which of the ids are in email_events, for the local
 // store's prune to leave their archiving to this one.
-func (s *Store) heldEvents(ctx context.Context, ids []string) (map[string]bool, error) {
-	conn, err := s.db()
+func (s *Store) heldEvents(ctx context.Context, candidates []string) (map[string]bool, error) {
+	t, err := tablesOf(s.conn)
 	if err != nil {
 		return nil, err
 	}
-
-	// On PostgreSQL the column is a uuid, and one malformed id in an IN list
-	// fails the whole query. An id that is not a uuid cannot be in that table,
-	// so it is answered here rather than sent.
-	candidates := make([]any, 0, len(ids))
-	strict := s.isPostgres()
-	for _, id := range ids {
-		if strict {
-			if _, err := uuid.Parse(id); err != nil {
-				continue
-			}
-		}
-		candidates = append(candidates, id)
-	}
-
-	held := make(map[string]bool, len(candidates))
-	if len(candidates) == 0 {
-		return held, nil
-	}
-	rows, err := conn.QueryContext(ctx,
-		`SELECT id FROM email_events WHERE id IN (`+placeholders(len(candidates), 1)+`)`,
-		candidates...)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		held[id] = true
-	}
-	return held, rows.Err()
+	return t.heldEvents(ctx, candidates)
 }
 
 // archiveAndDeleteEvents is the database half of TruncateBefore.
-func (s *Store) archiveAndDeleteEvents(ctx context.Context, conn *sql.DB, before time.Time) (int64, error) {
-
+func (s *Store) archiveAndDeleteEvents(ctx context.Context, t eventTables, before time.Time) (int64, error) {
 	archiver, canArchive := s.local.(eventArchiver)
 	var total int64
 
@@ -451,30 +261,8 @@ func (s *Store) archiveAndDeleteEvents(ctx context.Context, conn *sql.DB, before
 			return total, err
 		}
 
-		rows, err := conn.QueryContext(ctx,
-			`SELECT `+eventColumns+` FROM email_events
-			 WHERE timestamp < $1 ORDER BY timestamp LIMIT $2`,
-			before.UTC(), archiveBatch)
+		batch, err := t.oldestEvents(ctx, before, archiveBatch)
 		if err != nil {
-			return total, err
-		}
-
-		batch := make([]*entities.EmailEvent, 0, archiveBatch)
-		ids := make([]any, 0, archiveBatch)
-		for rows.Next() {
-			e, err := scanEvent(rows)
-			if err != nil {
-				_ = rows.Close()
-				return total, err
-			}
-			batch = append(batch, e)
-			ids = append(ids, e.ID)
-		}
-		if err := rows.Err(); err != nil {
-			_ = rows.Close()
-			return total, err
-		}
-		if err := rows.Close(); err != nil {
 			return total, err
 		}
 		if len(batch) == 0 {
@@ -490,9 +278,11 @@ func (s *Store) archiveAndDeleteEvents(ctx context.Context, conn *sql.DB, before
 			}
 		}
 
-		if _, err := conn.ExecContext(ctx,
-			`DELETE FROM email_events WHERE id IN (`+placeholders(len(ids), 1)+`)`,
-			ids...); err != nil {
+		eventIDs := make([]string, len(batch))
+		for i, e := range batch {
+			eventIDs[i] = e.ID
+		}
+		if err := t.deleteEvents(ctx, eventIDs); err != nil {
 			return total, err
 		}
 		total += int64(len(batch))
@@ -502,39 +292,6 @@ func (s *Store) archiveAndDeleteEvents(ctx context.Context, conn *sql.DB, before
 			return total, nil
 		}
 	}
-}
-
-// rowScanner is satisfied by both *sql.Row and *sql.Rows.
-type rowScanner interface{ Scan(dest ...any) error }
-
-func scanEvent(row rowScanner) (*entities.EmailEvent, error) {
-	var (
-		e            entities.EmailEvent
-		providerID   sql.NullString
-		providerName sql.NullString
-		subject      sql.NullString
-		metadata     sql.NullString
-		errorMessage sql.NullString
-		typeName     string
-	)
-	if err := row.Scan(&e.ID, &e.TenantID, &providerID, &providerName, &e.MessageID,
-		&typeName, &e.Recipient, &subject, &e.Timestamp, &metadata, &errorMessage); err != nil {
-		return nil, err
-	}
-
-	e.ProviderID = providerID.String
-	e.ProviderName = providerName.String
-	e.Subject = subject.String
-	e.ErrorMessage = errorMessage.String
-
-	// By name, so a type this build does not know reads as UNSPECIFIED rather
-	// than silently matching another type's number.
-	e.Type = panmailv1.EmailEventType(panmailv1.EmailEventType_value[typeName])
-
-	if metadata.Valid && metadata.String != "" {
-		_ = json.Unmarshal([]byte(metadata.String), &e.Metadata)
-	}
-	return &e, nil
 }
 
 // The token carries both halves of the sort key. Two events can share a
@@ -554,64 +311,4 @@ func decodePageToken(token string) (time.Time, string, error) {
 		return time.Time{}, "", fmt.Errorf("malformed page token: %w", err)
 	}
 	return ts, id, nil
-}
-
-// likeOperator is the case-insensitive match each engine spells differently.
-//
-// ILIKE is PostgreSQL's and is a syntax error on SQLite; SQLite's LIKE is
-// already case-insensitive for ASCII, which is what an address or a subject
-// search wants. This is the same divergence that made provider name search a
-// reason to run --db postgres, and the same shape of fix as the outbox's
-// dialect-specific claim.
-func (s *Store) likeOperator() string {
-	if s.isPostgres() {
-		return "ILIKE"
-	}
-	return "LIKE"
-}
-
-// bucketExpr formats a timestamp into a day or hour bucket, in the database.
-//
-// Grouping in SQL rather than pulling every row back to count it in a loop is
-// the point of moving this store; doing it in Go would keep the cost this
-// change exists to remove.
-func (s *Store) bucketExpr(granularity string) string {
-	if s.isPostgres() {
-		if granularity == "hour" {
-			return `to_char(timestamp, 'YYYY-MM-DD HH24')`
-		}
-		return `to_char(timestamp, 'YYYY-MM-DD')`
-	}
-	// substr, not strftime, and this is not a stylistic choice.
-	//
-	// SQLite stores what the driver hands it, and the driver hands it Go's
-	// String() form: "2026-09-06 08:08:21.841566 +0000 UTC". strftime cannot
-	// parse the trailing offset and zone, so it returns NULL for every row —
-	// silently, as an empty chart rather than an error. The same shape as the
-	// outbox trap that parseStoredTime exists for.
-	//
-	// The prefix is already ISO-ordered, so a substring is the bucket: ten
-	// characters is the date, thirteen reaches the hour, and both sort
-	// correctly as text.
-	if granularity == "hour" {
-		return `substr(CAST(timestamp AS TEXT), 1, 13)`
-	}
-	return `substr(CAST(timestamp AS TEXT), 1, 10)`
-}
-
-// placeholders renders $from..$from+n-1 for an IN list.
-//
-// The ids come from a SELECT on this table rather than from a caller, but they
-// are still bound rather than interpolated: an id that is trusted today is an
-// id somebody widens the query for tomorrow.
-func placeholders(n, from int) string {
-	var b strings.Builder
-	for i := range n {
-		if i > 0 {
-			b.WriteByte(',')
-		}
-		b.WriteByte('$')
-		b.WriteString(strconv.Itoa(from + i))
-	}
-	return b.String()
 }

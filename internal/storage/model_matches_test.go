@@ -1,0 +1,278 @@
+package storage_test
+
+// TestModelMatchesMigrations is the check internal/storage/model promises: the
+// migrations are the schema of record, and a model that names a table or a
+// column they do not create fails here rather than on the first query in
+// production. Each generated package reads its table once, which names every
+// column the model declares, on whichever engine the test harness runs.
+
+import (
+	"context"
+	"testing"
+
+	liteapikey "github.com/gsoultan/panmail/internal/storage/lite/apikey"
+	liteemailevent "github.com/gsoultan/panmail/internal/storage/lite/emailevent"
+	liteemaileventcounter "github.com/gsoultan/panmail/internal/storage/lite/emaileventcounter"
+	liteemaileventtimeseries "github.com/gsoultan/panmail/internal/storage/lite/emaileventtimeseries"
+	liteemailmessage "github.com/gsoultan/panmail/internal/storage/lite/emailmessage"
+	liteemailprovider "github.com/gsoultan/panmail/internal/storage/lite/emailprovider"
+	litefilteredmessage "github.com/gsoultan/panmail/internal/storage/lite/filteredmessage"
+	litefilterrule "github.com/gsoultan/panmail/internal/storage/lite/filterrule"
+	liteinboundreceipt "github.com/gsoultan/panmail/internal/storage/lite/inboundreceipt"
+	liteoutbox "github.com/gsoultan/panmail/internal/storage/lite/outbox"
+	litesendidempotencykey "github.com/gsoultan/panmail/internal/storage/lite/sendidempotencykey"
+	litesentcopyjob "github.com/gsoultan/panmail/internal/storage/lite/sentcopyjob"
+	litesentcopymailbox "github.com/gsoultan/panmail/internal/storage/lite/sentcopymailbox"
+	litesentcopysetting "github.com/gsoultan/panmail/internal/storage/lite/sentcopysetting"
+	litesmtpsubmission "github.com/gsoultan/panmail/internal/storage/lite/smtpsubmission"
+	litesuppression "github.com/gsoultan/panmail/internal/storage/lite/suppression"
+	litesystemsetting "github.com/gsoultan/panmail/internal/storage/lite/systemsetting"
+	litetemplate "github.com/gsoultan/panmail/internal/storage/lite/template"
+	litetenant "github.com/gsoultan/panmail/internal/storage/lite/tenant"
+	liteuser "github.com/gsoultan/panmail/internal/storage/lite/user"
+	liteusertenant "github.com/gsoultan/panmail/internal/storage/lite/usertenant"
+	litewebhook "github.com/gsoultan/panmail/internal/storage/lite/webhook"
+	litewebhookdelivery "github.com/gsoultan/panmail/internal/storage/lite/webhookdelivery"
+	pgapikey "github.com/gsoultan/panmail/internal/storage/pg/apikey"
+	pgemailevent "github.com/gsoultan/panmail/internal/storage/pg/emailevent"
+	pgemaileventcounter "github.com/gsoultan/panmail/internal/storage/pg/emaileventcounter"
+	pgemaileventtimeseries "github.com/gsoultan/panmail/internal/storage/pg/emaileventtimeseries"
+	pgemailmessage "github.com/gsoultan/panmail/internal/storage/pg/emailmessage"
+	pgemailprovider "github.com/gsoultan/panmail/internal/storage/pg/emailprovider"
+	pgfilteredmessage "github.com/gsoultan/panmail/internal/storage/pg/filteredmessage"
+	pgfilterrule "github.com/gsoultan/panmail/internal/storage/pg/filterrule"
+	pginboundreceipt "github.com/gsoultan/panmail/internal/storage/pg/inboundreceipt"
+	pgoutbox "github.com/gsoultan/panmail/internal/storage/pg/outbox"
+	pgsendidempotencykey "github.com/gsoultan/panmail/internal/storage/pg/sendidempotencykey"
+	pgsentcopyjob "github.com/gsoultan/panmail/internal/storage/pg/sentcopyjob"
+	pgsentcopymailbox "github.com/gsoultan/panmail/internal/storage/pg/sentcopymailbox"
+	pgsentcopysetting "github.com/gsoultan/panmail/internal/storage/pg/sentcopysetting"
+	pgsmtpsubmission "github.com/gsoultan/panmail/internal/storage/pg/smtpsubmission"
+	pgsuppression "github.com/gsoultan/panmail/internal/storage/pg/suppression"
+	pgsystemsetting "github.com/gsoultan/panmail/internal/storage/pg/systemsetting"
+	pgtemplate "github.com/gsoultan/panmail/internal/storage/pg/template"
+	pgtenant "github.com/gsoultan/panmail/internal/storage/pg/tenant"
+	pguser "github.com/gsoultan/panmail/internal/storage/pg/user"
+	pgusertenant "github.com/gsoultan/panmail/internal/storage/pg/usertenant"
+	pgwebhook "github.com/gsoultan/panmail/internal/storage/pg/webhook"
+	pgwebhookdelivery "github.com/gsoultan/panmail/internal/storage/pg/webhookdelivery"
+
+	"github.com/gsoultan/panmail/internal/storetest"
+	"github.com/gsoultan/panmail/pkg/db"
+	"github.com/gsoultan/storm/v2/runtime"
+)
+
+type tableRead struct {
+	table string
+	read  func(context.Context, runtime.Executor) error
+}
+
+func pgReads() []tableRead {
+	return []tableRead{
+		{pgapikey.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgapikey.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pgemailevent.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgemailevent.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pgemaileventcounter.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgemaileventcounter.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pgemaileventtimeseries.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgemaileventtimeseries.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pgemailmessage.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgemailmessage.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pgemailprovider.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgemailprovider.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pgfilteredmessage.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgfilteredmessage.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pgfilterrule.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgfilterrule.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pginboundreceipt.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pginboundreceipt.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pgoutbox.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgoutbox.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pgsendidempotencykey.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgsendidempotencykey.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pgsentcopyjob.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgsentcopyjob.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pgsentcopymailbox.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgsentcopymailbox.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pgsentcopysetting.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgsentcopysetting.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pgsmtpsubmission.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgsmtpsubmission.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pgsuppression.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgsuppression.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pgsystemsetting.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgsystemsetting.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pgtemplate.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgtemplate.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pgtenant.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgtenant.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pguser.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pguser.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pgusertenant.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgusertenant.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pgwebhook.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgwebhook.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pgwebhookdelivery.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgwebhookdelivery.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+	}
+}
+
+func liteReads() []tableRead {
+	return []tableRead{
+		{liteapikey.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := liteapikey.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{liteemailevent.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := liteemailevent.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{liteemaileventcounter.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := liteemaileventcounter.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{liteemaileventtimeseries.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := liteemaileventtimeseries.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{liteemailmessage.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := liteemailmessage.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{liteemailprovider.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := liteemailprovider.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{litefilteredmessage.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := litefilteredmessage.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{litefilterrule.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := litefilterrule.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{liteinboundreceipt.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := liteinboundreceipt.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{liteoutbox.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := liteoutbox.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{litesendidempotencykey.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := litesendidempotencykey.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{litesentcopyjob.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := litesentcopyjob.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{litesentcopymailbox.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := litesentcopymailbox.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{litesentcopysetting.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := litesentcopysetting.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{litesmtpsubmission.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := litesmtpsubmission.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{litesuppression.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := litesuppression.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{litesystemsetting.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := litesystemsetting.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{litetemplate.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := litetemplate.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{litetenant.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := litetenant.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{liteuser.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := liteuser.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{liteusertenant.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := liteusertenant.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{litewebhook.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := litewebhook.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{litewebhookdelivery.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := litewebhookdelivery.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+	}
+}
+
+func TestModelMatchesMigrations(t *testing.T) {
+	st, err := db.StormOf(storetest.NewConnection(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reads := pgReads()
+	if st.Engine == db.EngineSQLite {
+		reads = liteReads()
+	}
+	for _, r := range reads {
+		if err := r.read(t.Context(), st.DB); err != nil {
+			t.Errorf("%s: the model does not match the migrated table: %v", r.table, err)
+		}
+	}
+}

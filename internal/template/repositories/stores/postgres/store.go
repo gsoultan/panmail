@@ -2,29 +2,14 @@ package postgres
 
 import (
 	"context"
-	"database/sql"
-	_ "embed"
-	"errors"
-	"strings"
 
 	"github.com/gsoultan/panmail/internal/template/repositories/entities"
 	"github.com/gsoultan/panmail/internal/template/repositories/stores"
 	"github.com/gsoultan/panmail/pkg/db"
 )
 
-var (
-	//go:embed sql/create_template.sql
-	createTemplateQuery string
-	//go:embed sql/get_template_by_id.sql
-	getTemplateByIDQuery string
-	//go:embed sql/list_templates.sql
-	listTemplatesQuery string
-	//go:embed sql/update_template.sql
-	updateTemplateQuery string
-	//go:embed sql/delete_template.sql
-	deleteTemplateQuery string
-)
-
+// store is the template repository on whichever engine the connection holds.
+// The work is in store_pg.go and its generated SQLite twin, store_lite.gen.go.
 type store struct {
 	conn db.Connection
 }
@@ -33,94 +18,53 @@ func NewStore(conn db.Connection) stores.TemplateRepository {
 	return &store{conn: conn}
 }
 
-func (s *store) getDB() (*sql.DB, error) {
-	if !s.conn.IsConnected() {
-		return nil, errors.New("database not connected")
+func (s *store) impl() (stores.TemplateRepository, error) {
+	st, err := db.StormOf(s.conn)
+	if err != nil {
+		return nil, err
 	}
-	return s.conn.GetDB(), nil
+	if st.Engine == db.EngineSQLite {
+		return liteStore{ex: st.DB}, nil
+	}
+	return pgStore{ex: st.DB}, nil
 }
 
 func (s *store) Create(ctx context.Context, t *entities.Template) error {
-	db, err := s.getDB()
+	impl, err := s.impl()
 	if err != nil {
 		return err
 	}
-	_, err = db.ExecContext(ctx, createTemplateQuery, t.ID, t.TenantID, t.Name, t.Subject, t.BodyHTML, t.BodyText, t.Design, t.CreatedAt, t.UpdatedAt)
-	return err
+	return impl.Create(ctx, t)
 }
 
 func (s *store) GetByID(ctx context.Context, tenantID, id string) (*entities.Template, error) {
-	db, err := s.getDB()
+	impl, err := s.impl()
 	if err != nil {
 		return nil, err
 	}
-	t := &entities.Template{}
-	var design sql.NullString
-	err = db.QueryRowContext(ctx, getTemplateByIDQuery, tenantID, id).Scan(&t.ID, &t.TenantID, &t.Name, &t.Subject, &t.BodyHTML, &t.BodyText, &design, &t.CreatedAt, &t.UpdatedAt)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, nil
-		}
-		return nil, err
-	}
-	t.Design = design.String
-	return t, nil
+	return impl.GetByID(ctx, tenantID, id)
 }
 
 func (s *store) List(ctx context.Context, tenantID string, pageSize int, pageToken string) ([]*entities.Template, string, error) {
-	dbConn, err := s.getDB()
+	impl, err := s.impl()
 	if err != nil {
 		return nil, "", err
 	}
-
-	offset := db.DecodeOffset(pageToken)
-	if pageSize <= 0 {
-		pageSize = 20
-	}
-
-	query := strings.TrimSuffix(strings.TrimSpace(listTemplatesQuery), ";")
-	query += " LIMIT $2 OFFSET $3"
-
-	rows, err := dbConn.QueryContext(ctx, query, tenantID, pageSize, offset)
-	if err != nil {
-		return nil, "", err
-	}
-	defer rows.Close()
-
-	var res []*entities.Template
-	for rows.Next() {
-		t := &entities.Template{}
-		var design sql.NullString
-		err := rows.Scan(&t.ID, &t.TenantID, &t.Name, &t.Subject, &t.BodyHTML, &t.BodyText, &design, &t.CreatedAt, &t.UpdatedAt)
-		if err != nil {
-			return nil, "", err
-		}
-		t.Design = design.String
-		res = append(res, t)
-	}
-
-	nextPageToken := ""
-	if len(res) == pageSize {
-		nextPageToken = db.EncodeOffset(offset + pageSize)
-	}
-
-	return res, nextPageToken, nil
+	return impl.List(ctx, tenantID, pageSize, pageToken)
 }
 
 func (s *store) Update(ctx context.Context, t *entities.Template) error {
-	db, err := s.getDB()
+	impl, err := s.impl()
 	if err != nil {
 		return err
 	}
-	_, err = db.ExecContext(ctx, updateTemplateQuery, t.TenantID, t.ID, t.Name, t.Subject, t.BodyHTML, t.BodyText, t.Design, t.UpdatedAt)
-	return err
+	return impl.Update(ctx, t)
 }
 
 func (s *store) Delete(ctx context.Context, tenantID, id string) error {
-	db, err := s.getDB()
+	impl, err := s.impl()
 	if err != nil {
 		return err
 	}
-	_, err = db.ExecContext(ctx, deleteTemplateQuery, tenantID, id)
-	return err
+	return impl.Delete(ctx, tenantID, id)
 }

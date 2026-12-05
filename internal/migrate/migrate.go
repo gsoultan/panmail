@@ -29,6 +29,14 @@ type migration struct {
 	version int
 	name    string
 	body    string
+
+	// run, when set, is the step in place of body: Go, in the step's
+	// transaction.
+	run func(ctx context.Context, tx *sql.Tx, dialect string) error
+
+	// before, when set, runs ahead of the step's transaction, for work that
+	// cannot be inside one.
+	before func(ctx context.Context, conn *sql.Conn, dialect string) error
 }
 
 // Run brings the database up to date, applying only the steps it has not seen.
@@ -92,7 +100,12 @@ func run(ctx context.Context, db *sql.DB, dialect string, key int, migrations []
 		}
 
 		slog.Info("applying migration", "version", m.version, "name", m.name)
-		if err := applyAndRecord(ctx, conn, m, replacer); err != nil {
+		if m.before != nil {
+			if err := m.before(ctx, conn, dialect); err != nil {
+				return fmt.Errorf("migration %04d_%s could not be prepared: %w", m.version, m.name, err)
+			}
+		}
+		if err := applyAndRecord(ctx, conn, m, replacer, dialect); err != nil {
 			return err
 		}
 	}
@@ -114,7 +127,7 @@ func run(ctx context.Context, db *sql.DB, dialect string, key int, migrations []
 // comment in 0011 explaining its plain CREATE INDEX by saying migrations run
 // in a transaction was written before they did; it is true from here on, and
 // the file stays as it was released.
-func applyAndRecord(ctx context.Context, conn *sql.Conn, m migration, replacer *strings.Replacer) error {
+func applyAndRecord(ctx context.Context, conn *sql.Conn, m migration, replacer *strings.Replacer, dialect string) error {
 	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("migration %04d_%s could not begin: %w", m.version, m.name, err)
@@ -122,7 +135,11 @@ func applyAndRecord(ctx context.Context, conn *sql.Conn, m migration, replacer *
 	// A no-op once committed.
 	defer func() { _ = tx.Rollback() }()
 
-	if err := apply(ctx, tx, m, replacer); err != nil {
+	step := func() error { return apply(ctx, tx, m, replacer) }
+	if m.run != nil {
+		step = func() error { return m.run(ctx, tx, dialect) }
+	}
+	if err := step(); err != nil {
 		return fmt.Errorf("migration %04d_%s failed: %w", m.version, m.name, err)
 	}
 	if err := recordVersion(ctx, tx, m.version); err != nil {
@@ -331,6 +348,7 @@ func loadMigrations() ([]migration, error) {
 
 		migrations = append(migrations, migration{version: version, name: name, body: string(body)})
 	}
+	migrations = append(migrations, goMigrations...)
 
 	sort.Slice(migrations, func(i, j int) bool {
 		return migrations[i].version < migrations[j].version
