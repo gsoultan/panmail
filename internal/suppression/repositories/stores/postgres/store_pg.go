@@ -144,11 +144,20 @@ func (s pgStore) GetByEmails(ctx context.Context, tenantID string, emails []stri
 		chunk := unique[start:min(start+maxEmailsPerLookup, len(unique))]
 		// An address is unique within a tenant, so a chunk matches at most
 		// one row per address; the limit only lifts storm's default.
-		rows, err := suppressiontbl.New().
-			TenantIDEq(tid).
-			EmailIn(chunk...).
-			Limit(int64(len(chunk))).
-			List(ctx, s.ex)
+		//
+		// Unordered, because the rows land in a map: storm's default ORDER BY
+		// id costs SQLite a temporary B-tree for nothing. And a single
+		// address, the usual send, is an equality rather than a one-element
+		// IN: on SQLite the list is bound as JSON and unpacked through
+		// json_each, which roughly doubled the cost of this lookup against
+		// the plain statement it replaced.
+		q := suppressiontbl.New().TenantIDEq(tid).Unordered()
+		if len(chunk) == 1 {
+			q = q.EmailEq(chunk[0])
+		} else {
+			q = q.EmailIn(chunk...)
+		}
+		rows, err := q.Limit(int64(len(chunk))).List(ctx, s.ex)
 		if err != nil {
 			return nil, err
 		}

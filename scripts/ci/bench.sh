@@ -30,6 +30,7 @@ PACKAGES=(
 	./internal/event/usecases                   # RecordEvent without a body read
 	./internal/emailfilter/stores/postgres      # compiled filter rule cache
 	./internal/event/repositories/stores/pebble # ranged GetMetrics
+	./internal/suppression/repositories/stores/postgres # suppression lookup per send
 )
 
 BENCH="${BENCH:-.}"
