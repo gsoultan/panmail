@@ -134,6 +134,13 @@ spec:
           envFrom:
             - secretRef: { name: panmail }
 
+          # A soft heap limit about 80% of the memory limit below, so the
+          # collector works harder near it rather than the kernel OOMKilling
+          # the pod over garbage not yet collected. Keep the two in step: see
+          # "Set GOMEMLIMIT" in docs/scaling.md.
+          env:
+            - { name: GOMEMLIMIT, value: 400MiB }
+
           # Liveness asks whether the process is working; readiness asks whether
           # it can serve. They must not be the same probe. /healthz deliberately
           # checks nothing external: a database failover fails every replica's

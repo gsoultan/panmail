@@ -1,9 +1,6 @@
 package pebbleopt
 
-import (
-	"fmt"
-	"testing"
-)
+import "testing"
 
 func TestMemTableMB(t *testing.T) {
 	tests := []struct {
@@ -11,8 +8,6 @@ func TestMemTableMB(t *testing.T) {
 		env  string
 		want int
 	}{
-		// Unset is the case every existing deployment is in, and it must keep
-		// the size panmail has always opened with.
 		{name: "unset keeps the default", env: "", want: DefaultMemTableMB},
 		{name: "a plain value is used", env: "16", want: 16},
 		{name: "the recommended value", env: "8", want: 8},
@@ -47,10 +42,13 @@ func TestMemTableSizeIsInBytes(t *testing.T) {
 	}
 }
 
-// The default is what every store opened with before this knob existed.
-func TestTheDefaultIsUnchanged(t *testing.T) {
-	if got := MemTableSize(); got != 64<<20 {
-		t.Errorf("default = %s; want the 64 MiB the stores have always used",
-			fmt.Sprintf("%d", got))
+// The default bounds the heap: three stores, each able to hold two memtables,
+// must fit well inside the 512 MiB the shipped manifest allows.
+func TestTheDefaultFitsTheShippedMemoryLimit(t *testing.T) {
+	const stores, memtablesPerStore = 3, 2
+	worst := MemTableSize() * stores * memtablesPerStore
+	if worst > 128<<20 {
+		t.Errorf("default memtables can hold %d MiB of heap; want at most 128 MiB",
+			worst>>20)
 	}
 }

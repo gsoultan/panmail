@@ -8,8 +8,17 @@ import (
 	"strconv"
 )
 
-// DefaultMemTableMB is what the stores have always used.
-const DefaultMemTableMB = 64
+// DefaultMemTableMB is the memtable size each store opens with.
+//
+// It was 64 until the zero-allocation work measured what that cost. Panmail
+// builds without cgo, so Pebble's memtable arenas come from the Go heap, and
+// three stores at 64 MiB, each able to hold a full memtable while the next one
+// fills, is up to 384 MiB of heap before anything else. That is where most of
+// the gateway's resting RSS came from (262 MB rising to a 371 MB plateau in a
+// soak), not from message handling. 16 is the value docs/scaling.md already
+// recommended on disk grounds: a quarter of the WAL floor, and writes still
+// two orders of magnitude faster than anything upstream can feed them.
+const DefaultMemTableMB = 16
 
 // EnvMemTableMB overrides it.
 const EnvMemTableMB = "PANMAIL_PEBBLE_MEMTABLE_MB"
@@ -36,7 +45,7 @@ const (
 // numbers are in docs/scaling.md — read them rather than guessing, because the
 // throughput cost is not linear and the disk saving is larger than it looks.
 //
-// Left alone, this returns exactly what panmail has always used.
+// Left alone, this returns DefaultMemTableMB.
 func MemTableSize() uint64 {
 	return uint64(MemTableMB()) << 20
 }
