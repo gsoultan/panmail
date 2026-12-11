@@ -655,7 +655,9 @@ func (u *sendEmailUsecase) doSend(ctx context.Context, tenantID string, req *pan
 
 	recipients := uniqueRecipients(req.To, req.Cc, req.Bcc)
 
-	slog.Info("starting actual delivery", "id", messageID, "recipient_count", len(recipients), "provider_count", len(providers))
+	if debugLogging(ctx) {
+		slog.Debug("starting actual delivery", "id", messageID, "recipient_count", len(recipients), "provider_count", len(providers))
+	}
 
 	// Suppressions made since admission. Admission checked every recipient,
 	// but the message may have sat in the outbox since -- through a backlog,
@@ -685,7 +687,9 @@ func (u *sendEmailUsecase) doSend(ctx context.Context, tenantID string, req *pan
 	delivered := 0
 	for _, recipient := range recipients {
 		if deliveredMap[recipient] {
-			slog.Info("email already delivered to recipient, skipping", "id", messageID, "recipient", recipient)
+			if debugLogging(ctx) {
+				slog.Debug("email already delivered to recipient, skipping", "id", messageID, "recipient", recipient)
+			}
 			continue
 		}
 		if dropped[recipient] || settledMap[recipient] {
@@ -706,7 +710,9 @@ func (u *sendEmailUsecase) doSend(ctx context.Context, tenantID string, req *pan
 			continue
 		}
 
-		slog.Info("processing recipient", "id", messageID, "recipient", recipient)
+		if debugLogging(ctx) {
+			slog.Debug("processing recipient", "id", messageID, "recipient", recipient)
+		}
 
 		sent := false
 		var recipientErr error
@@ -716,7 +722,9 @@ func (u *sendEmailUsecase) doSend(ctx context.Context, tenantID string, req *pan
 				continue
 			}
 
-			slog.Info("trying provider", "id", messageID, "provider", p.Name, "type", p.Type.String())
+			if debugLogging(ctx) {
+				slog.Debug("trying provider", "id", messageID, "provider", p.Name, "type", p.Type.String())
+			}
 
 			sender, err := u.providerFactory.CreateSender(p)
 			if err != nil {

@@ -169,7 +169,9 @@ func (w *queueWorker) processPending(ctx context.Context) int {
 		return 0
 	}
 
-	slog.Info("queue worker processing batch", "count", count)
+	if debugLogging(ctx) {
+		slog.Debug("queue worker processing batch", "count", count)
+	}
 
 	// A send that has started must be allowed to finish.
 	//
@@ -249,7 +251,9 @@ func (w *queueWorker) processEmail(ctx context.Context, e *entities.OutboxEmail)
 	// claim for that long.
 	sendCtx := lease.ctx
 
-	slog.Info("worker processing email", "id", e.ID, "tenant_id", e.TenantID, "retry_count", e.RetryCount)
+	if debugLogging(ctx) {
+		slog.Debug("worker processing email", "id", e.ID, "tenant_id", e.TenantID, "retry_count", e.RetryCount)
+	}
 
 	var req panmailv1.SendEmailRequest
 	if err := protojson.Unmarshal(e.Request, &req); err != nil {
@@ -272,7 +276,9 @@ func (w *queueWorker) processEmail(ctx context.Context, e *entities.OutboxEmail)
 	}
 
 	if err == nil && res != nil {
-		slog.Info("email sent successfully from worker", "id", e.ID)
+		if debugLogging(ctx) {
+			slog.Debug("email sent successfully from worker", "id", e.ID)
+		}
 		w.deleteOutbox(ctx, e.ID)
 		return
 	}
