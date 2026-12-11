@@ -2,7 +2,6 @@ package pebble
 
 import (
 	"fmt"
-	"os"
 	"testing"
 	"time"
 
@@ -12,9 +11,7 @@ import (
 )
 
 func TestListLatestOnly(t *testing.T) {
-	dir := "test_dedup.db"
-	_ = os.RemoveAll(dir)
-	defer os.RemoveAll(dir)
+	dir := t.TempDir()
 
 	store, err := NewStore(dir)
 	if err != nil {
@@ -92,9 +89,7 @@ func TestListLatestOnly(t *testing.T) {
 }
 
 func TestListLatestOnlyPagination(t *testing.T) {
-	dir := "test_dedup_paging.db"
-	_ = os.RemoveAll(dir)
-	defer os.RemoveAll(dir)
+	dir := t.TempDir()
 
 	store, err := NewStore(dir)
 	if err != nil {
@@ -175,9 +170,7 @@ func TestListLatestOnlyPagination(t *testing.T) {
 }
 
 func TestListLatestOnlyPerRecipient(t *testing.T) {
-	dir := "test_dedup_recipient.db"
-	_ = os.RemoveAll(dir)
-	defer os.RemoveAll(dir)
+	dir := t.TempDir()
 
 	store, err := NewStore(dir)
 	if err != nil {
@@ -269,9 +262,7 @@ func TestListLatestOnlyPerRecipient(t *testing.T) {
 }
 
 func TestGetLatestMessageForRecipient(t *testing.T) {
-	dir := "test_recipient_msg.db"
-	_ = os.RemoveAll(dir)
-	defer os.RemoveAll(dir)
+	dir := t.TempDir()
 
 	store, err := NewStore(dir)
 	if err != nil {
