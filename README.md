@@ -757,6 +757,12 @@ database at boot, `--shutdown-delay` and more) are listed per release in
 [docs/upgrading.md](docs/upgrading.md). Read every section between the version
 you run and the one you are moving to.
 
+Panmail can also update itself: the **About** page shows when a newer release
+is out, and on a .deb or .rpm install a Super Administrator can install it with
+one click, or choose automatic updates under Settings. Elsewhere,
+`sudo panmail self-update --version X` or a newer image does it. See
+[docs/updates.md](docs/updates.md).
+
 ## 📜 License
 
 MIT

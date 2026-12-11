@@ -64,6 +64,7 @@ func (s *settingsService) UpdateSettings(ctx context.Context, req *connect.Reque
 	}
 
 	logRetentionChange(ctx, before, settings)
+	logUpdateModeChange(ctx, before, settings)
 	return connect.NewResponse(&panmailv1.UpdateSettingsResponse{Settings: settings}), nil
 }
 
@@ -156,4 +157,22 @@ func days(d int32) string {
 		return "forever"
 	}
 	return fmt.Sprintf("%dd", d)
+}
+
+// logUpdateModeChange records who switched automatic updates on or off.
+// Automatic means the gateway installs releases and restarts itself without
+// anyone clicking, which is worth a line naming who chose it.
+func logUpdateModeChange(ctx context.Context, before, after *panmailv1.SystemSettings) {
+	if before == nil || after == nil || before.GetUpdateMode() == after.GetUpdateMode() {
+		return
+	}
+	userID, _ := middlewares.GetUserID(ctx)
+	if userID == "" {
+		userID = "(api key)"
+	}
+	slog.Warn("update mode changed",
+		"actor", userID,
+		"role", middlewares.GetRole(ctx),
+		"from", before.GetUpdateMode().String(),
+		"to", after.GetUpdateMode().String())
 }

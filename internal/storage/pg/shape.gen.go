@@ -407,6 +407,7 @@ func _assertSystemSettingShape(m m0.SystemSetting) {
 		m.UpdatedAt,
 		m.ContentRedaction,
 		m.AnalyticsRetentionDays,
+		m.UpdateMode,
 	}
 }
 

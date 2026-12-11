@@ -11,6 +11,7 @@ import (
 	"github.com/gsoultan/panmail/internal/retention"
 	"github.com/gsoultan/panmail/internal/system_settings/entities"
 	"github.com/gsoultan/panmail/internal/system_settings/repositories"
+	"github.com/gsoultan/panmail/internal/update"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -76,6 +77,7 @@ func (u *settingsUsecase) GetSettings(ctx context.Context) (*panmailv1.SystemSet
 	// is resolved: the page has to show what the gateway is enforcing. An unset
 	// column shows as PASSWORDS because that is what is actually happening.
 	settings.ContentRedaction = redactionToProto(redact.LevelFromString(storedRedaction(stored)))
+	settings.UpdateMode = updateModeToProto(update.ParseMode(storedUpdateMode(stored)))
 
 	// Always the resolved policy, never the raw row. The page has to show what
 	// panmail is actually enforcing, and it is also what the form posts back —
@@ -123,6 +125,9 @@ func (u *settingsUsecase) UpdateSettings(ctx context.Context, s *panmailv1.Syste
 
 	if s.ContentRedaction != panmailv1.ContentRedaction_CONTENT_REDACTION_UNSPECIFIED {
 		stored.ContentRedaction = redactionFromProto(s.ContentRedaction).String()
+	}
+	if s.UpdateMode != panmailv1.UpdateMode_UPDATE_MODE_UNSPECIFIED {
+		stored.UpdateMode = string(updateModeFromProto(s.UpdateMode))
 	}
 
 	// The stored row's own timestamp came back from the read above, so
@@ -234,4 +239,28 @@ func redactionToProto(l redact.Level) panmailv1.ContentRedaction {
 	default:
 		return panmailv1.ContentRedaction_CONTENT_REDACTION_PASSWORDS
 	}
+}
+
+// storedUpdateMode reads the raw column, tolerating a nil row on a first run.
+func storedUpdateMode(s *entities.Settings) string {
+	if s == nil {
+		return ""
+	}
+	return s.UpdateMode
+}
+
+func updateModeFromProto(m panmailv1.UpdateMode) update.Mode {
+	if m == panmailv1.UpdateMode_UPDATE_MODE_AUTOMATIC {
+		return update.ModeAutomatic
+	}
+	return update.ModeManual
+}
+
+// updateModeToProto never returns UNSPECIFIED: the page shows what is in
+// force, and an unset column is manual.
+func updateModeToProto(m update.Mode) panmailv1.UpdateMode {
+	if m == update.ModeAutomatic {
+		return panmailv1.UpdateMode_UPDATE_MODE_AUTOMATIC
+	}
+	return panmailv1.UpdateMode_UPDATE_MODE_MANUAL
 }

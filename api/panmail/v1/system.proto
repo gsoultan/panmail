@@ -1,0 +1,118 @@
+syntax = "proto3";
+
+package panmail.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/gsoultan/panmail/api/panmail/v1;panmailv1";
+
+// SystemService describes this gateway: what it is, which version it runs and
+// whether a newer release exists. See internal/update for how an update is
+// installed.
+service SystemService {
+  // What the About page shows. Any signed-in user.
+  rpc GetAbout(GetAboutRequest) returns (GetAboutResponse);
+
+  // The latest release and whether it is newer than this gateway. With force,
+  // asks GitHub now rather than returning the last periodic check. Super admin.
+  rpc CheckForUpdate(CheckForUpdateRequest) returns (CheckForUpdateResponse);
+
+  // Asks the server's update service to install the latest release. Returns at
+  // once; progress is read with CheckForUpdate. Super admin.
+  rpc ApplyUpdate(ApplyUpdateRequest) returns (ApplyUpdateResponse);
+}
+
+// How this copy of Panmail was installed, which decides how it is updated.
+enum InstallMethod {
+  INSTALL_METHOD_UNSPECIFIED = 0;
+  INSTALL_METHOD_DEB = 1;
+  INSTALL_METHOD_RPM = 2;
+  INSTALL_METHOD_DOCKER = 3;
+  INSTALL_METHOD_KUBERNETES = 4;
+  // The release tarball, or a binary built from source.
+  INSTALL_METHOD_BINARY = 5;
+}
+
+message About {
+  // Without a leading "v", exactly as `panmail --version` reports it.
+  string version = 1;
+  string description = 2;
+  string copyright = 3;
+  string license = 4;
+  string homepage = 5;
+  InstallMethod install_method = 6;
+}
+
+message GetAboutRequest {}
+
+message GetAboutResponse {
+  About about = 1;
+}
+
+enum UpdateState {
+  UPDATE_STATE_UNSPECIFIED = 0;
+  UPDATE_STATE_IDLE = 1;
+  UPDATE_STATE_REQUESTED = 2;
+  UPDATE_STATE_DOWNLOADING = 3;
+  UPDATE_STATE_INSTALLING = 4;
+  UPDATE_STATE_RESTARTING = 5;
+  UPDATE_STATE_SUCCEEDED = 6;
+  UPDATE_STATE_FAILED = 7;
+  // The new version did not stay up and the previous one was reinstalled.
+  UPDATE_STATE_ROLLED_BACK = 8;
+}
+
+// UpdateProgress is what the server's update service last reported.
+message UpdateProgress {
+  UpdateState state = 1;
+  string from_version = 2;
+  string to_version = 3;
+  string message = 4;
+  string requested_by = 5;
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+message UpdateInfo {
+  string current_version = 1;
+  // Empty until a check has succeeded.
+  string latest_version = 2;
+  bool update_available = 3;
+  string release_name = 4;
+  string release_url = 5;
+  // The release notes as published, in Markdown.
+  string release_notes = 6;
+  google.protobuf.Timestamp published_at = 7;
+  google.protobuf.Timestamp checked_at = 8;
+  // Why the last check failed, if it did.
+  string check_error = 9;
+  // False when update checks are turned off on this gateway.
+  bool checks_enabled = 10;
+
+  // Whether the console can install the update on this server, and why not.
+  bool can_apply = 11;
+  string cannot_apply_reason = 12;
+  // What an operator runs to update by hand.
+  string upgrade_command = 13;
+
+  UpdateProgress progress = 14;
+  InstallMethod install_method = 15;
+}
+
+message CheckForUpdateRequest {
+  bool force = 1;
+}
+
+message CheckForUpdateResponse {
+  UpdateInfo update = 1;
+}
+
+message ApplyUpdateRequest {
+  // The version to install, without a leading "v". Must be the latest release
+  // the gateway knows of; sent so that a page left open across a newer release
+  // does not install something other than what the administrator read about.
+  string version = 1;
+}
+
+message ApplyUpdateResponse {
+  UpdateInfo update = 1;
+}

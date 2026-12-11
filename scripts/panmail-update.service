@@ -1,0 +1,25 @@
+# Installs the Panmail release named in /var/lib/panmail/update/request.
+#
+# The request carries only a version, and `panmail self-update` trusts nothing
+# else about it: the version must be newer than the one installed and must be a
+# published GitHub release, and the package is checked against that release's
+# checksums.txt before it is installed. If the new gateway does not stay up,
+# the previous package is reinstalled. Progress goes to
+# /run/panmail-update/status.json, which the About page reads.
+#
+# Logs: journalctl -u panmail-update
+[Unit]
+Description=Install a Panmail update requested from the console
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/panmail self-update --request /var/lib/panmail/update/request --status /run/panmail-update/status.json
+# World-readable so the gateway, as the panmail user, can read the status;
+# kept after the unit finishes so the page can show how the update ended.
+RuntimeDirectory=panmail-update
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+PrivateTmp=yes
+TimeoutStartSec=15min

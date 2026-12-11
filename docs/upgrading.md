@@ -11,6 +11,20 @@ decision from you.
 
 ## Unreleased
 
+### Panmail can check for and install its own updates
+
+A new About page (sidebar, and the version line at the bottom of it) shows the
+version, what Panmail is, its license and copyright, and, for a Super
+Administrator, whether a newer release is out. See [updates.md](updates.md).
+
+| Change | What to do |
+| :--- | :--- |
+| The gateway asks the GitHub API about releases a minute or two after boot and every 6 hours | Nothing. Turn it off with `--update-check=false` on a gateway that must not call out; change the interval with `--update-check-interval`. |
+| Settings has an **Install updates** choice: manually (default) or automatically | Nothing, unless you want automatic installs. Migration 0028 adds the nullable `system_settings.update_mode` column; an unset value is manual. |
+| The .deb and .rpm packages ship `panmail-update.path` and `panmail-update.service`, and enable the path unit the first time they are installed | Nothing. To keep the console from installing updates on a server, `sudo systemctl disable --now panmail-update.path`; it stays off across later upgrades. |
+| The package's pre-remove script no longer stops and disables `panmail` on an upgrade, only on removal | Nothing. Before this, upgrading a package left the service disabled at the next reboot. Upgrading *to* this release still runs the old script once, so run `sudo systemctl enable --now panmail` after this one upgrade. |
+| New command: `panmail self-update` | Prints what is available; `sudo panmail self-update --version X` installs a release on a package or tarball install. |
+
 ### Providers restrict senders by address as well as domain
 
 A provider's `allowed_domains` became `allowed_senders`: a list of exact

@@ -22,6 +22,7 @@ import { SettingsPage } from './pages/SettingsPage';
 import { TestDeliveryPage } from './pages/TestDeliveryPage';
 import { FiltersPage } from './pages/FiltersPage';
 import { PushPage } from './pages/PushPage';
+import { AboutPage } from './pages/AboutPage';
 import { AppLayout } from './layouts/AppLayout';
 import { useAuthStore } from './store/authStore';
 import { setupClient } from './services/client';
@@ -163,6 +164,12 @@ const settingsRoute = createRoute({
   component: SettingsPage,
 });
 
+const aboutRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: '/about',
+  component: AboutPage,
+});
+
 const signInRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/signin',
@@ -213,7 +220,8 @@ const routeTree = rootRoute.addChildren([
     webhooksRoute, 
     pushRoute,
     settingsRoute,
-    profileRoute
+    profileRoute,
+    aboutRoute
   ]),
   signInRoute,
   setupRoute,

@@ -90,6 +90,8 @@ import (
 	tenantstores "github.com/gsoultan/panmail/internal/tenant/repositories/stores/postgres"
 	tenantservices "github.com/gsoultan/panmail/internal/tenant/services"
 	tenantusecases "github.com/gsoultan/panmail/internal/tenant/usecases"
+	"github.com/gsoultan/panmail/internal/update"
+	updateservices "github.com/gsoultan/panmail/internal/update/services"
 	webhookstores "github.com/gsoultan/panmail/internal/webhook/repositories/stores/postgres"
 	webhookservices "github.com/gsoultan/panmail/internal/webhook/services"
 	webhookusecases "github.com/gsoultan/panmail/internal/webhook/usecases"
@@ -201,6 +203,13 @@ func main() {
 		return
 	}
 
+	// Installs a newer release. Run as root by panmail-update.service when the
+	// console asks for an update, or by an operator. See internal/update.
+	if len(os.Args) > 1 && os.Args[1] == "self-update" {
+		handleSelfUpdateCommand()
+		return
+	}
+
 	// Recovery for a locked-out administrator. See handleResetPasswordCommand.
 	if len(os.Args) > 1 && os.Args[1] == "reset-password" {
 		handleResetPasswordCommand()
@@ -300,6 +309,15 @@ func main() {
 	// not a tenant administrator's, and has to hold on every instance.
 	webhookBlockPrivateFlag := flag.Bool("webhook-block-private-targets", false,
 		"Refuse outbound webhooks to private, loopback, link-local, CGNAT, multicast and unspecified addresses (checked when the connection is made, and when a subscription is saved)")
+	// On by default so an administrator learns about a release (often a
+	// security fix) without having to go looking. Off for a gateway that must
+	// not call out to GitHub, such as one with no route to the internet.
+	updateCheckFlag := flag.Bool("update-check", true,
+		"Check GitHub for newer Panmail releases and show them on the About page")
+	updateIntervalFlag := flag.Duration("update-check-interval", update.DefaultInterval,
+		"How often to check for a newer release")
+	installMethodFlag := flag.String("install-method", "auto",
+		"How this copy was installed (auto, deb, rpm, docker, kubernetes, binary); decides how it can be updated")
 	flag.Parse()
 
 	if *versionFlag {
@@ -654,6 +672,10 @@ func main() {
 	// gateway would go on serving the values it happened to hold at boot, and
 	// no health check can see that.
 	runWorker(&workers, workerCtx, "settings-refresh", func() { settingsProvider.Start(workerCtx) })
+
+	// Release checks, and in automatic mode the request that installs one.
+	updateChecker := newUpdateChecker(*updateCheckFlag, *updateIntervalFlag, *installMethodFlag, settingsProvider)
+	runWorker(&workers, workerCtx, "update-check", func() { updateChecker.Start(workerCtx) })
 
 	// The shadow writer's own loop. Supervised like the rest: if it stopped,
 	// the shared table would quietly stop filling while Pebble kept working,
@@ -1125,6 +1147,9 @@ func main() {
 	})
 	rpc.register(func(o connect.Option) (string, http.Handler) {
 		return panmailv1connect.NewSystemSettingsServiceHandler(settingsService, o)
+	})
+	rpc.register(func(o connect.Option) (string, http.Handler) {
+		return panmailv1connect.NewSystemServiceHandler(updateservices.New(updateChecker), o)
 	})
 	rpc.register(func(o connect.Option) (string, http.Handler) {
 		return panmailv1connect.NewEventServiceHandler(eventService, o)

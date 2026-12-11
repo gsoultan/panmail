@@ -407,6 +407,7 @@ type SystemSetting struct {
 	UpdatedAt               time.Time
 	ContentRedaction        *string
 	AnalyticsRetentionDays  int32
+	UpdateMode              *string
 }
 
 func (m *SystemSetting) Schema(t *storm.Table) {
