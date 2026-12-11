@@ -3,6 +3,8 @@ package usecases
 import (
 	"context"
 	"fmt"
+	"strconv"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -10,6 +12,7 @@ import (
 	"github.com/gsoultan/panmail/internal/webhook/egress"
 	"github.com/gsoultan/panmail/internal/webhook/repositories/entities"
 	"github.com/gsoultan/panmail/internal/webhook/repositories/stores"
+	"github.com/gsoultan/panmail/pkg/cache"
 	"github.com/gsoultan/panmail/pkg/secrets"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -19,6 +22,9 @@ type WebhookUsecase interface {
 	List(ctx context.Context, tenantID string, pageSize int, pageToken string) ([]*panmailv1.Webhook, string, error)
 	Delete(ctx context.Context, tenantID, id string) error
 	Update(ctx context.Context, tenantID string, req *panmailv1.UpdateWebhookRequest) (*panmailv1.Webhook, error)
+	// ListActiveByEvent is cached briefly (see webhookUsecase.active). The
+	// slice and the subscriptions in it are shared between callers: read
+	// them, never modify them.
 	ListActiveByEvent(ctx context.Context, tenantID string, event panmailv1.WebhookTriggerEvent) ([]*entities.Webhook, error)
 
 	// GetSubscription returns the raw subscription, secret included, for the
@@ -34,6 +40,50 @@ type webhookUsecase struct {
 	// leaves every URL acceptable. See RestrictTargets.
 	restrict bool
 	resolver egress.Resolver
+
+	// active caches ListActiveByEvent per tenant and event.
+	//
+	// It runs for every recorded event, which is twice per delivered
+	// recipient (SENT and DELIVERED), and almost always finds nothing: profiled
+	// end to end it was 2 of the 7 statements every send cost, with no webhook
+	// configured anywhere. Subscriptions change a few times a month.
+	//
+	// Writes through this instance clear the tenant at once. Another
+	// instance's write is seen within activeTTL: a subscription created there
+	// starts receiving events up to that long later, and one disabled there is
+	// still enqueued for that long -- the delivery worker re-reads it before
+	// sending and finishes it as disabled, so nothing reaches the endpoint.
+	active *cache.TTLCache[[]*entities.Webhook]
+
+	// generation is bumped by every write, under mu, so a read that started
+	// before a write cannot cache what it read after the write cleared it.
+	mu         sync.Mutex
+	generation uint64
+}
+
+const (
+	// activeTTL bounds how stale another instance's subscription change can
+	// be here. The same as the filter rules' cache, for the same reason.
+	activeTTL = 10 * time.Second
+
+	// activeMaxEntries bounds the cache: one entry per tenant and event that
+	// fired within the TTL.
+	activeMaxEntries = 8192
+)
+
+func activeKey(tenantID string, event panmailv1.WebhookTriggerEvent) string {
+	return tenantID + "|" + strconv.Itoa(int(event))
+}
+
+// invalidate drops every cached event list of a tenant after a write. Every
+// event, because an update can add or remove any of them.
+func (u *webhookUsecase) invalidate(tenantID string) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.generation++
+	for value := range panmailv1.WebhookTriggerEvent_name {
+		u.active.Delete(activeKey(tenantID, panmailv1.WebhookTriggerEvent(value)))
+	}
 }
 
 // Option configures a WebhookUsecase.
@@ -54,7 +104,10 @@ func RestrictTargets(resolver egress.Resolver) Option {
 }
 
 func NewWebhookUsecase(repo stores.WebhookRepository, opts ...Option) WebhookUsecase {
-	u := &webhookUsecase{repo: repo}
+	u := &webhookUsecase{
+		repo:   repo,
+		active: cache.NewWithLimit[[]*entities.Webhook](activeTTL, activeMaxEntries),
+	}
 	for _, opt := range opts {
 		opt(u)
 	}
@@ -96,7 +149,9 @@ func (u *webhookUsecase) Create(ctx context.Context, tenantID string, req *panma
 		UpdatedAt: time.Now(),
 	}
 
-	if err := u.repo.Create(ctx, w); err != nil {
+	err = u.repo.Create(ctx, w)
+	u.invalidate(tenantID)
+	if err != nil {
 		return nil, err
 	}
 
@@ -121,7 +176,9 @@ func (u *webhookUsecase) List(ctx context.Context, tenantID string, pageSize int
 }
 
 func (u *webhookUsecase) Delete(ctx context.Context, tenantID, id string) error {
-	return u.repo.Delete(ctx, tenantID, id)
+	err := u.repo.Delete(ctx, tenantID, id)
+	u.invalidate(tenantID)
+	return err
 }
 
 func (u *webhookUsecase) Update(ctx context.Context, tenantID string, req *panmailv1.UpdateWebhookRequest) (*panmailv1.Webhook, error) {
@@ -143,7 +200,9 @@ func (u *webhookUsecase) Update(ctx context.Context, tenantID string, req *panma
 		UpdatedAt: time.Now(),
 	}
 
-	if err := u.repo.Update(ctx, w); err != nil {
+	err := u.repo.Update(ctx, w)
+	u.invalidate(tenantID)
+	if err != nil {
 		return nil, err
 	}
 
@@ -157,7 +216,26 @@ func (u *webhookUsecase) Update(ctx context.Context, tenantID string, req *panma
 }
 
 func (u *webhookUsecase) ListActiveByEvent(ctx context.Context, tenantID string, event panmailv1.WebhookTriggerEvent) ([]*entities.Webhook, error) {
-	return u.repo.ListActiveByEvent(ctx, tenantID, int32(event))
+	key := activeKey(tenantID, event)
+	if subs, ok := u.active.Get(key); ok {
+		return subs, nil
+	}
+
+	u.mu.Lock()
+	generation := u.generation
+	u.mu.Unlock()
+
+	subs, err := u.repo.ListActiveByEvent(ctx, tenantID, int32(event))
+	if err != nil {
+		return nil, err
+	}
+
+	u.mu.Lock()
+	if u.generation == generation {
+		u.active.Put(key, subs)
+	}
+	u.mu.Unlock()
+	return subs, nil
 }
 
 func (u *webhookUsecase) toProto(w *entities.Webhook) *panmailv1.Webhook {
