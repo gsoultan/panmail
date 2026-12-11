@@ -1,0 +1,396 @@
+syntax = "proto3";
+
+package panmail.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/gsoultan/panmail/api/panmail/v1;panmailv1";
+
+// PushService sends push notifications through Firebase Cloud Messaging and
+// reports what became of each one.
+//
+// The caller supplies the device token on every send: panmail keeps no
+// registry of users and their devices. What it does keep is the tokens FCM has
+// said are dead, so a dead token costs one FCM call and never a second, and the
+// caller is told (in the send's answer and by the PUSH_TOKEN_INVALID webhook)
+// so it can delete the token on its side.
+service PushService {
+  rpc ListPushProviders(ListPushProvidersRequest) returns (ListPushProvidersResponse);
+  rpc GetPushProvider(GetPushProviderRequest) returns (GetPushProviderResponse);
+  rpc CreatePushProvider(CreatePushProviderRequest) returns (CreatePushProviderResponse);
+  rpc UpdatePushProvider(UpdatePushProviderRequest) returns (UpdatePushProviderResponse);
+  rpc DeletePushProvider(DeletePushProviderRequest) returns (DeletePushProviderResponse);
+  // VerifyPushProvider mints an OAuth token from the stored service account
+  // and asks FCM to validate (not send) a message to a test topic. A provider
+  // that passes is marked healthy again.
+  rpc VerifyPushProvider(VerifyPushProviderRequest) returns (VerifyPushProviderResponse);
+
+  // SendPush queues one delivery per target and returns at once. Each
+  // delivery's outcome arrives on the report and on webhooks.
+  rpc SendPush(SendPushRequest) returns (SendPushResponse);
+  // ValidatePush asks FCM to validate the same request without delivering
+  // it (FCM's validate_only), and answers with each target's outcome. Tokens
+  // FCM reports as dead are still recorded as dead.
+  rpc ValidatePush(ValidatePushRequest) returns (ValidatePushResponse);
+
+  rpc GetPushMessage(GetPushMessageRequest) returns (GetPushMessageResponse);
+  rpc ListPushDeliveries(ListPushDeliveriesRequest) returns (ListPushDeliveriesResponse);
+  rpc GetPushReport(GetPushReportRequest) returns (GetPushReportResponse);
+
+  rpc ListInvalidPushTokens(ListInvalidPushTokensRequest) returns (ListInvalidPushTokensResponse);
+  // ClearInvalidPushToken forgets that a token was reported dead, so the
+  // next send to it calls FCM again.
+  rpc ClearInvalidPushToken(ClearInvalidPushTokenRequest) returns (ClearInvalidPushTokenResponse);
+  // RetryPushDeliveries queues failed deliveries again.
+  rpc RetryPushDeliveries(RetryPushDeliveriesRequest) returns (RetryPushDeliveriesResponse);
+}
+
+// What became of one delivery.
+enum PushOutcome {
+  PUSH_OUTCOME_UNSPECIFIED = 0;
+  // Waiting for its first attempt.
+  PUSH_OUTCOME_QUEUED = 1;
+  // FCM accepted the message. FCM does not confirm delivery to the device.
+  PUSH_OUTCOME_ACCEPTED = 2;
+  // A temporary error (UNAVAILABLE, INTERNAL, QUOTA_EXCEEDED, a timeout);
+  // another attempt is scheduled.
+  PUSH_OUTCOME_RETRYING = 3;
+  // FCM said the token is dead (UNREGISTERED) or not a token at all. Not
+  // retried. The token is remembered and later sends to it are refused
+  // without calling FCM.
+  PUSH_OUTCOME_INVALID_TOKEN = 4;
+  // FCM refused the message itself, for instance an oversized or malformed
+  // payload. Not retried.
+  PUSH_OUTCOME_REJECTED = 5;
+  // Retries ran out.
+  PUSH_OUTCOME_FAILED = 6;
+  // The provider's credentials or project are wrong (THIRD_PARTY_AUTH_ERROR,
+  // SENDER_ID_MISMATCH, 401, 403). Not the recipient's fault.
+  PUSH_OUTCOME_PROVIDER_ERROR = 7;
+}
+
+enum PushTargetKind {
+  PUSH_TARGET_KIND_UNSPECIFIED = 0;
+  PUSH_TARGET_KIND_TOKEN = 1;
+  PUSH_TARGET_KIND_TOPIC = 2;
+  PUSH_TARGET_KIND_CONDITION = 3;
+}
+
+enum PushPlatform {
+  PUSH_PLATFORM_UNSPECIFIED = 0;
+  PUSH_PLATFORM_ANDROID = 1;
+  PUSH_PLATFORM_IOS = 2;
+  PUSH_PLATFORM_WEB = 3;
+}
+
+enum PushProviderHealth {
+  PUSH_PROVIDER_HEALTH_UNSPECIFIED = 0;
+  PUSH_PROVIDER_HEALTH_HEALTHY = 1;
+  // Credential or project errors crossed the provider's threshold. Its
+  // deliveries wait in the queue until a check passes again.
+  PUSH_PROVIDER_HEALTH_UNHEALTHY = 2;
+}
+
+// A Firebase Cloud Messaging provider: one Firebase project, reached with one
+// service account.
+message PushProvider {
+  string id = 1;
+  string tenant_id = 2;
+  string name = 3;
+
+  // Write-only: never returned. Required on create; empty on update keeps
+  // the stored one. Encrypted at rest.
+  string service_account_json = 4;
+
+  // Read from the service account. Output only.
+  string project_id = 5;
+  string client_email = 6;
+  string key_id = 7;
+
+  // "high" or "normal". Empty means "high".
+  string android_priority = 8;
+  // How long FCM keeps an undelivered message. Zero means FCM's default of
+  // four weeks.
+  int32 ttl_seconds = 9;
+  // Most messages sent to FCM per second. Zero means 500.
+  int32 rate_limit_per_second = 10;
+  // Credential errors within unhealthy_window_seconds that mark the provider
+  // unhealthy. Zero means 3 in 300 seconds.
+  int32 unhealthy_after_errors = 11;
+  int32 unhealthy_window_seconds = 12;
+
+  // Output only.
+  PushProviderHealth health = 13;
+  google.protobuf.Timestamp health_since = 14;
+  string health_note = 15;
+
+  google.protobuf.Timestamp created_at = 16;
+  google.protobuf.Timestamp updated_at = 17;
+}
+
+message ListPushProvidersRequest {}
+
+message ListPushProvidersResponse {
+  repeated PushProvider providers = 1;
+}
+
+message GetPushProviderRequest {
+  string id = 1;
+}
+
+message GetPushProviderResponse {
+  PushProvider provider = 1;
+}
+
+message CreatePushProviderRequest {
+  PushProvider provider = 1;
+}
+
+message CreatePushProviderResponse {
+  PushProvider provider = 1;
+}
+
+message UpdatePushProviderRequest {
+  PushProvider provider = 1;
+}
+
+message UpdatePushProviderResponse {
+  PushProvider provider = 1;
+}
+
+message DeletePushProviderRequest {
+  string id = 1;
+}
+
+message DeletePushProviderResponse {}
+
+message VerifyPushProviderRequest {
+  // Verify a stored provider...
+  string id = 1;
+  // ...or an unsaved one, as the setup form holds it.
+  PushProvider provider = 2;
+}
+
+message VerifyPushProviderResponse {
+  bool ok = 1;
+  // What failed, for a person.
+  string message = 2;
+  int64 latency_ms = 3;
+}
+
+// One device to send to.
+message PushDevice {
+  string token = 1;
+  // Optional. Only used to break the report down by platform.
+  PushPlatform platform = 2;
+}
+
+// A link the app fetches. FCM cannot carry a file.
+message PushAttachment {
+  string name = 1;
+  // https only.
+  string url = 2;
+  string mime_type = 3;
+  int64 size_bytes = 4;
+}
+
+message SendPushRequest {
+  // Optional. Empty picks the tenant's only healthy push provider, and is
+  // refused when there is more than one.
+  string provider_id = 1;
+  // Required on SendPush. Sending the same key again returns the first
+  // send's deliveries instead of sending twice.
+  string idempotency_key = 2;
+  // Optional. The caller's id for the person, echoed on reports and webhooks.
+  string recipient_id = 3;
+
+  // Exactly one of devices, topic or condition. Up to 500 devices.
+  repeated PushDevice devices = 4;
+  string topic = 5;
+  string condition = 6;
+
+  string title = 7;
+  string body = 8;
+  // https URL of a picture shown with the notification.
+  string image_url = 9;
+  // Name of a sound bundled in the app, or "default". Not a URL or a path.
+  string sound = 10;
+  // Android 8+: the notification channel, which owns the sound.
+  string android_channel_id = 11;
+  // Delivered to the app as is.
+  map<string, string> data = 12;
+  // Placed in data under "attachments" as JSON.
+  repeated PushAttachment attachments = 13;
+
+  string collapse_key = 14;
+  // Zero uses the provider's default.
+  int32 ttl_seconds = 15;
+  // "high" or "normal". Empty uses the provider's default.
+  string android_priority = 16;
+
+  // Copied to the stored message and to webhooks. Not sent to FCM.
+  map<string, string> metadata = 17;
+}
+
+message SendPushResponse {
+  string message_id = 1;
+  repeated PushDelivery deliveries = 2;
+  // True when idempotency_key matched an earlier send and nothing new was
+  // queued.
+  bool duplicate = 3;
+}
+
+// ValidatePushRequest is a send to check, not to deliver. Its idempotency
+// key is ignored and nothing is stored but the dead tokens FCM reports.
+message ValidatePushRequest {
+  SendPushRequest push = 1;
+}
+
+message ValidatePushResponse {
+  repeated PushDelivery deliveries = 1;
+}
+
+message PushDelivery {
+  string id = 1;
+  string message_id = 2;
+  string provider_id = 3;
+  PushTargetKind target_kind = 4;
+  // A token is shortened to its first and last characters. A topic or a
+  // condition is shown whole.
+  string target_display = 5;
+  PushPlatform platform = 6;
+  string recipient_id = 7;
+  PushOutcome outcome = 8;
+  int32 attempts = 9;
+  google.protobuf.Timestamp next_attempt_at = 10;
+  // FCM's errorCode, as FCM spells it ("UNREGISTERED"). Empty on success.
+  string error_code = 11;
+  string error_message = 12;
+  int32 http_status = 13;
+  // projects/<id>/messages/<id> once FCM accepted it.
+  string fcm_message_id = 14;
+  // The token was already known to be dead; FCM was not called.
+  bool skipped_known_invalid = 15;
+  google.protobuf.Timestamp created_at = 16;
+  google.protobuf.Timestamp updated_at = 17;
+}
+
+message GetPushMessageRequest {
+  string id = 1;
+}
+
+message GetPushMessageResponse {
+  PushMessage message = 1;
+}
+
+message PushMessage {
+  string id = 1;
+  string provider_id = 2;
+  string idempotency_key = 3;
+  string recipient_id = 4;
+  PushTargetKind target_kind = 5;
+  // The FCM message as sent, with the token left out.
+  string payload_json = 6;
+  map<string, string> metadata = 7;
+  google.protobuf.Timestamp created_at = 8;
+  repeated PushDelivery deliveries = 9;
+}
+
+message ListPushDeliveriesRequest {
+  google.protobuf.Timestamp from = 1;
+  google.protobuf.Timestamp to = 2;
+  repeated string provider_ids = 3;
+  repeated PushOutcome outcomes = 4;
+  // FCM error codes, as FCM spells them.
+  repeated string error_codes = 5;
+  repeated PushPlatform platforms = 6;
+  // A message id, a recipient id, or a whole device token (matched by hash).
+  string query = 7;
+  // Up to 500. Zero means 50.
+  int32 page_size = 8;
+  string page_token = 9;
+}
+
+message ListPushDeliveriesResponse {
+  repeated PushDelivery deliveries = 1;
+  string next_page_token = 2;
+}
+
+message GetPushReportRequest {
+  google.protobuf.Timestamp from = 1;
+  google.protobuf.Timestamp to = 2;
+  repeated string provider_ids = 3;
+}
+
+message GetPushReportResponse {
+  PushReport report = 1;
+}
+
+message PushReportDay {
+  // YYYY-MM-DD, UTC.
+  string day = 1;
+  int64 accepted = 2;
+  int64 invalid_tokens = 3;
+  int64 failed = 4;
+  int64 retrying = 5;
+}
+
+message PushErrorBucket {
+  string error_code = 1;
+  // "token", "message", "fcm" or "provider": who the error blames.
+  string blame = 2;
+  int64 count = 3;
+}
+
+message PushReport {
+  // Every attempt FCM answered, or that timed out.
+  int64 attempts = 1;
+  int64 accepted = 2;
+  int64 invalid_tokens = 3;
+  // Rejected, failed after retries, and provider errors.
+  int64 failed = 4;
+  int64 retrying = 5;
+  // Deliveries waiting right now, across the range.
+  int64 queued_now = 6;
+  repeated PushReportDay days = 7;
+  repeated PushErrorBucket errors = 8;
+}
+
+message InvalidPushToken {
+  // The token is not stored, only a hash of it; this is the hash, hex.
+  string token_hash = 1;
+  string reason = 2;
+  string provider_id = 3;
+  google.protobuf.Timestamp first_seen = 4;
+  google.protobuf.Timestamp expires_at = 5;
+}
+
+message ListInvalidPushTokensRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+}
+
+message ListInvalidPushTokensResponse {
+  repeated InvalidPushToken tokens = 1;
+  string next_page_token = 2;
+}
+
+message ClearInvalidPushTokenRequest {
+  // The token itself, or its hash as ListInvalidPushTokens returns it.
+  string token = 1;
+  string token_hash = 2;
+}
+
+message ClearInvalidPushTokenResponse {
+  bool cleared = 1;
+}
+
+message RetryPushDeliveriesRequest {
+  // Deliveries to queue again. Only FAILED and PROVIDER_ERROR deliveries
+  // are; anything else is skipped.
+  repeated string delivery_ids = 1;
+}
+
+message RetryPushDeliveriesResponse {
+  int32 queued = 1;
+}

@@ -49,6 +49,31 @@ enum WebhookTriggerEvent {
   // alerting on: it does not say a message was refused, it says a queue went
   // unwatched until the decision was made by a clock.
   WEBHOOK_TRIGGER_EVENT_MAIL_EXPIRED = 11;
+
+  // Push notifications through FCM. Numbered straight on from the mail
+  // events with no gap: the webhook samples walk this enum from 1 and stop at
+  // the first number with no name.
+
+  // FCM accepted a push. The busiest event by far; most subscribers leave it
+  // off.
+  WEBHOOK_TRIGGER_EVENT_PUSH_ACCEPTED = 12;
+  // Reserved for delivery confirmed on the device, which FCM's send API does
+  // not report. Never sent yet; listed so a subscription to it stays valid
+  // when it is.
+  WEBHOOK_TRIGGER_EVENT_PUSH_DELIVERED = 13;
+  // A temporary error; another attempt is scheduled at data.next_attempt_at.
+  WEBHOOK_TRIGGER_EVENT_PUSH_RETRYING = 14;
+  // A push will not be delivered: FCM refused the message, or retries ran
+  // out.
+  WEBHOOK_TRIGGER_EVENT_PUSH_FAILED = 15;
+  // FCM said a device token is dead. data.target.token carries the whole
+  // token so the subscriber can delete it. Panmail will not call FCM with it
+  // again.
+  WEBHOOK_TRIGGER_EVENT_PUSH_TOKEN_INVALID = 16;
+  // A provider's credentials or project are failing; its sends are paused.
+  WEBHOOK_TRIGGER_EVENT_PROVIDER_UNHEALTHY = 17;
+  // A paused provider passed a check and its sends resumed.
+  WEBHOOK_TRIGGER_EVENT_PROVIDER_RECOVERED = 18;
 }
 
 message Webhook {

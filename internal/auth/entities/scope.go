@@ -27,6 +27,16 @@ const (
 	// trust. An integration that manages rules should not be able to
 	// empty the quarantine.
 	ScopeFiltersRelease Scope = "filters:release"
+	// ScopePushSend sends and validates pushes. Separate from email:send:
+	// a key minted for a mobile backend has no business sending mail, and
+	// the other way round.
+	ScopePushSend Scope = "push:send"
+	// ScopePushRead reads push providers, messages, deliveries, the report
+	// and the dead tokens. Never the service account.
+	ScopePushRead Scope = "push:read"
+	// ScopePushWrite manages push providers, retries deliveries and clears
+	// dead tokens.
+	ScopePushWrite Scope = "push:write"
 )
 
 // AllScopes is the set a caller may choose from when minting a key.
@@ -45,6 +55,9 @@ var AllScopes = []Scope{
 	ScopeFiltersRead,
 	ScopeFiltersWrite,
 	ScopeFiltersRelease,
+	ScopePushSend,
+	ScopePushRead,
+	ScopePushWrite,
 }
 
 // DefaultScopes is what a key receives when none are requested. Sending mail is

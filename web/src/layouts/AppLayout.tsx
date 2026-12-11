@@ -36,6 +36,7 @@ import {
   IconDownload,
   IconKey,
   IconWebhook,
+  IconBellRinging,
   IconBuildingCommunity,
   IconUsers,
   IconSend,
@@ -298,6 +299,12 @@ export const AppLayout: React.FC = () => {
                   so it belongs in the pipeline between what receives mail and
                   what blocks it — not under Test, where it sat because it was
                   added after the test-delivery item without its own heading. */}
+              <NavItem
+                icon={IconBellRinging}
+                label="Push"
+                to="/push"
+                active={location.pathname === '/push'}
+              />
               <NavItem
                 icon={IconFilter}
                 label="Filtering"

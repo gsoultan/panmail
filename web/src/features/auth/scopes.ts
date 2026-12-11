@@ -79,6 +79,15 @@ export const SCOPES: readonly ScopeDef[] = Object.freeze([
     'Release a held message, putting it on the wire now. Separate from write on purpose.',
     true,
   ),
+
+  def('push:send', 'Send', 'Send and validate push notifications through this tenant’s FCM providers.', true),
+  def('push:read', 'Read', 'Read push providers, deliveries, the delivery report and invalid tokens.'),
+  def(
+    'push:write',
+    'Write',
+    'Add, edit and remove push providers, retry failed pushes and clear invalid tokens.',
+    true,
+  ),
 ]);
 
 const GROUP_META: Record<string, { label: string; description: string }> = {
@@ -93,6 +102,7 @@ const GROUP_META: Record<string, { label: string; description: string }> = {
   events: { label: 'Events', description: 'The delivery record: sends, bounces, opens.' },
   inbound: { label: 'Inbound', description: 'Mail arriving at this tenant.' },
   filters: { label: 'Filters', description: 'Rules that hold or drop mail, and the queue they fill.' },
+  push: { label: 'Push', description: 'Mobile and web push notifications through FCM.' },
 };
 
 /**
