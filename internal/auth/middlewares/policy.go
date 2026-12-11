@@ -102,6 +102,13 @@ var procedurePolicy = map[string]access{
 	panmailv1connect.SystemSettingsServiceGetDataKeyProcedure:    {minRole: RoleSuperAdmin},
 	panmailv1connect.SystemSettingsServiceChangeDataKeyProcedure: {minRole: RoleSuperAdmin},
 
+	// Whether a newer release exists, and installing it. Installing restarts
+	// the gateway for every tenant, so it is the deployment's call, as the
+	// settings that choose automatic updates are. Checking is gated the same
+	// way: each forced check spends a request of the address's GitHub quota.
+	panmailv1connect.SystemServiceCheckForUpdateProcedure: {minRole: RoleSuperAdmin},
+	panmailv1connect.SystemServiceApplyUpdateProcedure:    {minRole: RoleSuperAdmin},
+
 	// Performance metrics are the host's: CPU, memory, load, disk, open files
 	// and the send rate summed over every tenant. None of it is scoped to the
 	// caller's tenant, so a tenant administrator reading it would be watching
@@ -204,6 +211,8 @@ var procedurePolicy = map[string]access{
 	panmailv1connect.InboundServiceListInboundEmailsProcedure:       {minRole: RoleViewer, scope: entities.ScopeInboundRead},
 	panmailv1connect.InboundServiceGetInboundEmailProcedure:         {minRole: RoleViewer, scope: entities.ScopeInboundRead},
 	panmailv1connect.SystemSettingsServiceGetSettingsProcedure:      {minRole: RoleViewer},
+	// The About page: version, description and copyright. Nothing secret.
+	panmailv1connect.SystemServiceGetAboutProcedure: {minRole: RoleViewer},
 
 	// Archives describe the deployment rather than one tenant's mail, so they
 	// stay with signed-in operators only.

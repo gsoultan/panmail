@@ -59,6 +59,9 @@ func (s pgStore) Get(ctx context.Context) (*entities.Settings, error) {
 	if r.ContentRedaction.Valid {
 		out.ContentRedaction = r.ContentRedaction.V
 	}
+	if r.UpdateMode.Valid {
+		out.UpdateMode = r.UpdateMode.V
+	}
 	return &out, nil
 }
 
@@ -135,6 +138,11 @@ func pgSettingsInsert(in *entities.Settings) (*settingstbl.Ins, error) {
 		ins.SetContentRedaction(in.ContentRedaction)
 	} else {
 		ins.SetContentRedactionNull()
+	}
+	if in.UpdateMode != "" {
+		ins.SetUpdateMode(in.UpdateMode)
+	} else {
+		ins.SetUpdateModeNull()
 	}
 
 	updatedAt := in.UpdatedAt

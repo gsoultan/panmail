@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Alert,
+  Anchor,
   Box,
   Button,
   Container,
@@ -23,6 +24,7 @@ import {
   IconAlertTriangle,
   IconDatabase,
   IconDeviceFloppy,
+  IconDownload,
   IconEyeOff,
   IconInfoCircle,
   IconRefresh,
@@ -78,6 +80,9 @@ export const SettingsPage: React.FC = () => {
       // the API answers with the level actually in force, and posting 0 back
       // would mean "leave it alone", which a visible control should not do.
       contentRedaction: 2,
+      // 1 is UPDATE_MODE_MANUAL, for the same reason as above: the API always
+      // answers with the mode in force, never UNSPECIFIED.
+      updateMode: 1,
       ...retentionValues(undefined),
     },
   });
@@ -93,6 +98,7 @@ export const SettingsPage: React.FC = () => {
         baseUrl: settings.baseUrl || '',
         retryPattern: settings.retryPattern || [],
         contentRedaction: settings.contentRedaction || 2,
+        updateMode: settings.updateMode || 1,
         ...retentionValues(settings),
       });
     }
@@ -228,6 +234,35 @@ export const SettingsPage: React.FC = () => {
                   value={String(form.values.contentRedaction ?? 2)}
                   onChange={(v) => form.setFieldValue('contentRedaction', Number(v ?? 2))}
                   disabled={isLoading || mutation.isPending}
+                />
+              </Box>
+
+              <Divider />
+
+              <Box>
+                <Group gap="xs" mb="xs">
+                  <IconDownload size={18} color="var(--mantine-color-brand-6)" />
+                  <Text fw={700} size="sm" tt="uppercase">
+                    Updates
+                  </Text>
+                </Group>
+                <Text size="sm" c="dimmed" mb="md">
+                  Panmail checks GitHub for new releases every few hours and shows them on the{' '}
+                  <Anchor href="/about" size="sm">About</Anchor> page. Installing one
+                  restarts the gateway. Only servers installed from the .deb or .rpm package can
+                  install updates themselves; containers and other installs are told the command to run.
+                </Text>
+                <Select
+                  label="Install updates"
+                  allowDeselect={false}
+                  data={[
+                    { value: '1', label: 'Manually — check, then click to install (default)' },
+                    { value: '2', label: 'Automatically — install new releases as soon as they are found' },
+                  ]}
+                  description="Automatic installs verify each release against its published checksums and roll back if the new version does not stay up. A release that was rolled back is not retried automatically."
+                  value={String(form.values.updateMode ?? 1)}
+                  onChange={(v) => form.setFieldValue('updateMode', Number(v ?? 1))}
+                  disabled={isLoading || mutation.isPending || !mayManageKey}
                 />
               </Box>
 

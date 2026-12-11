@@ -53,6 +53,10 @@ type Settings struct {
 	// behind it is nullable for the same reason.
 	ContentRedaction string
 
+	// UpdateMode is the stored form of internal/update.Mode ("manual",
+	// "automatic"). Empty means nobody has chosen, which is manual.
+	UpdateMode string
+
 	UpdatedAt time.Time
 }
 

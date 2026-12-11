@@ -79,6 +79,56 @@ func (SmtpBindScope) EnumDescriptor() ([]byte, []int) {
 	return file_panmail_v1_system_settings_proto_rawDescGZIP(), []int{0}
 }
 
+type UpdateMode int32
+
+const (
+	UpdateMode_UPDATE_MODE_UNSPECIFIED UpdateMode = 0
+	// The default. Releases are checked for and shown; installing one is a click.
+	UpdateMode_UPDATE_MODE_MANUAL    UpdateMode = 1
+	UpdateMode_UPDATE_MODE_AUTOMATIC UpdateMode = 2
+)
+
+// Enum value maps for UpdateMode.
+var (
+	UpdateMode_name = map[int32]string{
+		0: "UPDATE_MODE_UNSPECIFIED",
+		1: "UPDATE_MODE_MANUAL",
+		2: "UPDATE_MODE_AUTOMATIC",
+	}
+	UpdateMode_value = map[string]int32{
+		"UPDATE_MODE_UNSPECIFIED": 0,
+		"UPDATE_MODE_MANUAL":      1,
+		"UPDATE_MODE_AUTOMATIC":   2,
+	}
+)
+
+func (x UpdateMode) Enum() *UpdateMode {
+	p := new(UpdateMode)
+	*p = x
+	return p
+}
+
+func (x UpdateMode) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (UpdateMode) Descriptor() protoreflect.EnumDescriptor {
+	return file_panmail_v1_system_settings_proto_enumTypes[1].Descriptor()
+}
+
+func (UpdateMode) Type() protoreflect.EnumType {
+	return &file_panmail_v1_system_settings_proto_enumTypes[1]
+}
+
+func (x UpdateMode) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use UpdateMode.Descriptor instead.
+func (UpdateMode) EnumDescriptor() ([]byte, []int) {
+	return file_panmail_v1_system_settings_proto_rawDescGZIP(), []int{1}
+}
+
 // ContentRedaction is how hard the gateway looks for secrets in a message body
 // before showing it back.
 //
@@ -144,11 +194,11 @@ func (x ContentRedaction) String() string {
 }
 
 func (ContentRedaction) Descriptor() protoreflect.EnumDescriptor {
-	return file_panmail_v1_system_settings_proto_enumTypes[1].Descriptor()
+	return file_panmail_v1_system_settings_proto_enumTypes[2].Descriptor()
 }
 
 func (ContentRedaction) Type() protoreflect.EnumType {
-	return &file_panmail_v1_system_settings_proto_enumTypes[1]
+	return &file_panmail_v1_system_settings_proto_enumTypes[2]
 }
 
 func (x ContentRedaction) Number() protoreflect.EnumNumber {
@@ -157,7 +207,7 @@ func (x ContentRedaction) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ContentRedaction.Descriptor instead.
 func (ContentRedaction) EnumDescriptor() ([]byte, []int) {
-	return file_panmail_v1_system_settings_proto_rawDescGZIP(), []int{1}
+	return file_panmail_v1_system_settings_proto_rawDescGZIP(), []int{2}
 }
 
 // DataKey describes the data encryption key without disclosing it.
@@ -1126,8 +1176,13 @@ type SystemSettings struct {
 	// always were; a horizon shorter than the 30 days minute counters are kept
 	// shortens those too.
 	AnalyticsRetentionDays *int32 `protobuf:"varint,12,opt,name=analytics_retention_days,json=analyticsRetentionDays,proto3,oneof" json:"analytics_retention_days,omitempty"`
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	// Whether a new release is installed as soon as it is found, or only when a
+	// super admin clicks to install it. Only installations from the .deb or .rpm
+	// package can update themselves; elsewhere both modes just report the
+	// release. UNSPECIFIED on an update leaves the stored choice alone.
+	UpdateMode    UpdateMode `protobuf:"varint,13,opt,name=update_mode,json=updateMode,proto3,enum=panmail.v1.UpdateMode" json:"update_mode,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SystemSettings) Reset() {
@@ -1244,6 +1299,13 @@ func (x *SystemSettings) GetAnalyticsRetentionDays() int32 {
 	return 0
 }
 
+func (x *SystemSettings) GetUpdateMode() UpdateMode {
+	if x != nil {
+		return x.UpdateMode
+	}
+	return UpdateMode_UPDATE_MODE_UNSPECIFIED
+}
+
 var File_panmail_v1_system_settings_proto protoreflect.FileDescriptor
 
 const file_panmail_v1_system_settings_proto_rawDesc = "" +
@@ -1307,7 +1369,7 @@ const file_panmail_v1_system_settings_proto_rawDesc = "" +
 	"\x1bUpdateSmtpSubmissionRequest\x128\n" +
 	"\x06config\x18\x01 \x01(\v2 .panmail.v1.SmtpSubmissionConfigR\x06config\"c\n" +
 	"\x1cUpdateSmtpSubmissionResponse\x12C\n" +
-	"\x0fsmtp_submission\x18\x01 \x01(\v2\x1a.panmail.v1.SmtpSubmissionR\x0esmtpSubmission\"\xb2\a\n" +
+	"\x0fsmtp_submission\x18\x01 \x01(\v2\x1a.panmail.v1.SmtpSubmissionR\x0esmtpSubmission\"\xeb\a\n" +
 	"\x0eSystemSettings\x12\x1e\n" +
 	"\bbase_url\x18\x01 \x01(\tH\x00R\abaseUrl\x88\x01\x01\x121\n" +
 	"\x12log_retention_days\x18\x02 \x01(\x05H\x01R\x10logRetentionDays\x88\x01\x01\x12#\n" +
@@ -1321,7 +1383,9 @@ const file_panmail_v1_system_settings_proto_rawDesc = "" +
 	"\x19quarantine_retention_days\x18\n" +
 	" \x01(\x05H\bR\x17quarantineRetentionDays\x88\x01\x01\x12I\n" +
 	"\x11content_redaction\x18\v \x01(\x0e2\x1c.panmail.v1.ContentRedactionR\x10contentRedaction\x12=\n" +
-	"\x18analytics_retention_days\x18\f \x01(\x05H\tR\x16analyticsRetentionDays\x88\x01\x01B\v\n" +
+	"\x18analytics_retention_days\x18\f \x01(\x05H\tR\x16analyticsRetentionDays\x88\x01\x01\x127\n" +
+	"\vupdate_mode\x18\r \x01(\x0e2\x16.panmail.v1.UpdateModeR\n" +
+	"updateModeB\v\n" +
 	"\t_base_urlB\x15\n" +
 	"\x13_log_retention_daysB\x19\n" +
 	"\x17_message_retention_daysB\x18\n" +
@@ -1335,7 +1399,12 @@ const file_panmail_v1_system_settings_proto_rawDesc = "" +
 	"\rSmtpBindScope\x12\x1f\n" +
 	"\x1bSMTP_BIND_SCOPE_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18SMTP_BIND_SCOPE_LOOPBACK\x10\x01\x12\"\n" +
-	"\x1eSMTP_BIND_SCOPE_ALL_INTERFACES\x10\x02*\xad\x01\n" +
+	"\x1eSMTP_BIND_SCOPE_ALL_INTERFACES\x10\x02*\\\n" +
+	"\n" +
+	"UpdateMode\x12\x1b\n" +
+	"\x17UPDATE_MODE_UNSPECIFIED\x10\x00\x12\x16\n" +
+	"\x12UPDATE_MODE_MANUAL\x10\x01\x12\x19\n" +
+	"\x15UPDATE_MODE_AUTOMATIC\x10\x02*\xad\x01\n" +
 	"\x10ContentRedaction\x12!\n" +
 	"\x1dCONTENT_REDACTION_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15CONTENT_REDACTION_OFF\x10\x01\x12\x1f\n" +
@@ -1365,55 +1434,57 @@ func file_panmail_v1_system_settings_proto_rawDescGZIP() []byte {
 	return file_panmail_v1_system_settings_proto_rawDescData
 }
 
-var file_panmail_v1_system_settings_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_panmail_v1_system_settings_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
 var file_panmail_v1_system_settings_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_panmail_v1_system_settings_proto_goTypes = []any{
 	(SmtpBindScope)(0),                   // 0: panmail.v1.SmtpBindScope
-	(ContentRedaction)(0),                // 1: panmail.v1.ContentRedaction
-	(*DataKey)(nil),                      // 2: panmail.v1.DataKey
-	(*GetDataKeyRequest)(nil),            // 3: panmail.v1.GetDataKeyRequest
-	(*GetDataKeyResponse)(nil),           // 4: panmail.v1.GetDataKeyResponse
-	(*ChangeDataKeyRequest)(nil),         // 5: panmail.v1.ChangeDataKeyRequest
-	(*ChangeDataKeyResponse)(nil),        // 6: panmail.v1.ChangeDataKeyResponse
-	(*GetSettingsRequest)(nil),           // 7: panmail.v1.GetSettingsRequest
-	(*GetSettingsResponse)(nil),          // 8: panmail.v1.GetSettingsResponse
-	(*UpdateSettingsRequest)(nil),        // 9: panmail.v1.UpdateSettingsRequest
-	(*UpdateSettingsResponse)(nil),       // 10: panmail.v1.UpdateSettingsResponse
-	(*TlsCertificateInfo)(nil),           // 11: panmail.v1.TlsCertificateInfo
-	(*SmtpSubmission)(nil),               // 12: panmail.v1.SmtpSubmission
-	(*SmtpSubmissionConfig)(nil),         // 13: panmail.v1.SmtpSubmissionConfig
-	(*UpdateSmtpSubmissionRequest)(nil),  // 14: panmail.v1.UpdateSmtpSubmissionRequest
-	(*UpdateSmtpSubmissionResponse)(nil), // 15: panmail.v1.UpdateSmtpSubmissionResponse
-	(*SystemSettings)(nil),               // 16: panmail.v1.SystemSettings
+	(UpdateMode)(0),                      // 1: panmail.v1.UpdateMode
+	(ContentRedaction)(0),                // 2: panmail.v1.ContentRedaction
+	(*DataKey)(nil),                      // 3: panmail.v1.DataKey
+	(*GetDataKeyRequest)(nil),            // 4: panmail.v1.GetDataKeyRequest
+	(*GetDataKeyResponse)(nil),           // 5: panmail.v1.GetDataKeyResponse
+	(*ChangeDataKeyRequest)(nil),         // 6: panmail.v1.ChangeDataKeyRequest
+	(*ChangeDataKeyResponse)(nil),        // 7: panmail.v1.ChangeDataKeyResponse
+	(*GetSettingsRequest)(nil),           // 8: panmail.v1.GetSettingsRequest
+	(*GetSettingsResponse)(nil),          // 9: panmail.v1.GetSettingsResponse
+	(*UpdateSettingsRequest)(nil),        // 10: panmail.v1.UpdateSettingsRequest
+	(*UpdateSettingsResponse)(nil),       // 11: panmail.v1.UpdateSettingsResponse
+	(*TlsCertificateInfo)(nil),           // 12: panmail.v1.TlsCertificateInfo
+	(*SmtpSubmission)(nil),               // 13: panmail.v1.SmtpSubmission
+	(*SmtpSubmissionConfig)(nil),         // 14: panmail.v1.SmtpSubmissionConfig
+	(*UpdateSmtpSubmissionRequest)(nil),  // 15: panmail.v1.UpdateSmtpSubmissionRequest
+	(*UpdateSmtpSubmissionResponse)(nil), // 16: panmail.v1.UpdateSmtpSubmissionResponse
+	(*SystemSettings)(nil),               // 17: panmail.v1.SystemSettings
 }
 var file_panmail_v1_system_settings_proto_depIdxs = []int32{
-	2,  // 0: panmail.v1.GetDataKeyResponse.data_key:type_name -> panmail.v1.DataKey
-	2,  // 1: panmail.v1.ChangeDataKeyResponse.data_key:type_name -> panmail.v1.DataKey
-	16, // 2: panmail.v1.GetSettingsResponse.settings:type_name -> panmail.v1.SystemSettings
-	12, // 3: panmail.v1.GetSettingsResponse.smtp_submission:type_name -> panmail.v1.SmtpSubmission
-	16, // 4: panmail.v1.UpdateSettingsRequest.settings:type_name -> panmail.v1.SystemSettings
-	16, // 5: panmail.v1.UpdateSettingsResponse.settings:type_name -> panmail.v1.SystemSettings
+	3,  // 0: panmail.v1.GetDataKeyResponse.data_key:type_name -> panmail.v1.DataKey
+	3,  // 1: panmail.v1.ChangeDataKeyResponse.data_key:type_name -> panmail.v1.DataKey
+	17, // 2: panmail.v1.GetSettingsResponse.settings:type_name -> panmail.v1.SystemSettings
+	13, // 3: panmail.v1.GetSettingsResponse.smtp_submission:type_name -> panmail.v1.SmtpSubmission
+	17, // 4: panmail.v1.UpdateSettingsRequest.settings:type_name -> panmail.v1.SystemSettings
+	17, // 5: panmail.v1.UpdateSettingsResponse.settings:type_name -> panmail.v1.SystemSettings
 	0,  // 6: panmail.v1.SmtpSubmission.bind_scope:type_name -> panmail.v1.SmtpBindScope
-	11, // 7: panmail.v1.SmtpSubmission.certificate:type_name -> panmail.v1.TlsCertificateInfo
+	12, // 7: panmail.v1.SmtpSubmission.certificate:type_name -> panmail.v1.TlsCertificateInfo
 	0,  // 8: panmail.v1.SmtpSubmissionConfig.bind_scope:type_name -> panmail.v1.SmtpBindScope
-	13, // 9: panmail.v1.UpdateSmtpSubmissionRequest.config:type_name -> panmail.v1.SmtpSubmissionConfig
-	12, // 10: panmail.v1.UpdateSmtpSubmissionResponse.smtp_submission:type_name -> panmail.v1.SmtpSubmission
-	1,  // 11: panmail.v1.SystemSettings.content_redaction:type_name -> panmail.v1.ContentRedaction
-	7,  // 12: panmail.v1.SystemSettingsService.GetSettings:input_type -> panmail.v1.GetSettingsRequest
-	9,  // 13: panmail.v1.SystemSettingsService.UpdateSettings:input_type -> panmail.v1.UpdateSettingsRequest
-	14, // 14: panmail.v1.SystemSettingsService.UpdateSmtpSubmission:input_type -> panmail.v1.UpdateSmtpSubmissionRequest
-	3,  // 15: panmail.v1.SystemSettingsService.GetDataKey:input_type -> panmail.v1.GetDataKeyRequest
-	5,  // 16: panmail.v1.SystemSettingsService.ChangeDataKey:input_type -> panmail.v1.ChangeDataKeyRequest
-	8,  // 17: panmail.v1.SystemSettingsService.GetSettings:output_type -> panmail.v1.GetSettingsResponse
-	10, // 18: panmail.v1.SystemSettingsService.UpdateSettings:output_type -> panmail.v1.UpdateSettingsResponse
-	15, // 19: panmail.v1.SystemSettingsService.UpdateSmtpSubmission:output_type -> panmail.v1.UpdateSmtpSubmissionResponse
-	4,  // 20: panmail.v1.SystemSettingsService.GetDataKey:output_type -> panmail.v1.GetDataKeyResponse
-	6,  // 21: panmail.v1.SystemSettingsService.ChangeDataKey:output_type -> panmail.v1.ChangeDataKeyResponse
-	17, // [17:22] is the sub-list for method output_type
-	12, // [12:17] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	14, // 9: panmail.v1.UpdateSmtpSubmissionRequest.config:type_name -> panmail.v1.SmtpSubmissionConfig
+	13, // 10: panmail.v1.UpdateSmtpSubmissionResponse.smtp_submission:type_name -> panmail.v1.SmtpSubmission
+	2,  // 11: panmail.v1.SystemSettings.content_redaction:type_name -> panmail.v1.ContentRedaction
+	1,  // 12: panmail.v1.SystemSettings.update_mode:type_name -> panmail.v1.UpdateMode
+	8,  // 13: panmail.v1.SystemSettingsService.GetSettings:input_type -> panmail.v1.GetSettingsRequest
+	10, // 14: panmail.v1.SystemSettingsService.UpdateSettings:input_type -> panmail.v1.UpdateSettingsRequest
+	15, // 15: panmail.v1.SystemSettingsService.UpdateSmtpSubmission:input_type -> panmail.v1.UpdateSmtpSubmissionRequest
+	4,  // 16: panmail.v1.SystemSettingsService.GetDataKey:input_type -> panmail.v1.GetDataKeyRequest
+	6,  // 17: panmail.v1.SystemSettingsService.ChangeDataKey:input_type -> panmail.v1.ChangeDataKeyRequest
+	9,  // 18: panmail.v1.SystemSettingsService.GetSettings:output_type -> panmail.v1.GetSettingsResponse
+	11, // 19: panmail.v1.SystemSettingsService.UpdateSettings:output_type -> panmail.v1.UpdateSettingsResponse
+	16, // 20: panmail.v1.SystemSettingsService.UpdateSmtpSubmission:output_type -> panmail.v1.UpdateSmtpSubmissionResponse
+	5,  // 21: panmail.v1.SystemSettingsService.GetDataKey:output_type -> panmail.v1.GetDataKeyResponse
+	7,  // 22: panmail.v1.SystemSettingsService.ChangeDataKey:output_type -> panmail.v1.ChangeDataKeyResponse
+	18, // [18:23] is the sub-list for method output_type
+	13, // [13:18] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_panmail_v1_system_settings_proto_init() }
@@ -1427,7 +1498,7 @@ func file_panmail_v1_system_settings_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_panmail_v1_system_settings_proto_rawDesc), len(file_panmail_v1_system_settings_proto_rawDesc)),
-			NumEnums:      2,
+			NumEnums:      3,
 			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,

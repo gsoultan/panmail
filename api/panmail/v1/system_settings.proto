@@ -298,6 +298,19 @@ message SystemSettings {
   // always were; a horizon shorter than the 30 days minute counters are kept
   // shortens those too.
   optional int32 analytics_retention_days = 12;
+
+  // Whether a new release is installed as soon as it is found, or only when a
+  // super admin clicks to install it. Only installations from the .deb or .rpm
+  // package can update themselves; elsewhere both modes just report the
+  // release. UNSPECIFIED on an update leaves the stored choice alone.
+  UpdateMode update_mode = 13;
+}
+
+enum UpdateMode {
+  UPDATE_MODE_UNSPECIFIED = 0;
+  // The default. Releases are checked for and shown; installing one is a click.
+  UPDATE_MODE_MANUAL = 1;
+  UPDATE_MODE_AUTOMATIC = 2;
 }
 
 // ContentRedaction is how hard the gateway looks for secrets in a message body

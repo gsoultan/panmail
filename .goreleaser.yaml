@@ -60,10 +60,18 @@ nfpms:
         contents:
           - src: scripts/panmail.service
             dst: /lib/systemd/system/panmail.service
+          - src: scripts/panmail-update.service
+            dst: /lib/systemd/system/panmail-update.service
+          - src: scripts/panmail-update.path
+            dst: /lib/systemd/system/panmail-update.path
       rpm:
         contents:
           - src: scripts/panmail.service
             dst: /usr/lib/systemd/system/panmail.service
+          - src: scripts/panmail-update.service
+            dst: /usr/lib/systemd/system/panmail-update.service
+          - src: scripts/panmail-update.path
+            dst: /usr/lib/systemd/system/panmail-update.path
     scripts:
       postinstall: scripts/postinstall.sh
       preremove: scripts/prerm.sh

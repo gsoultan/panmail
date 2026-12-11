@@ -40,11 +40,13 @@ import {
   IconBuildingCommunity,
   IconUsers,
   IconSend,
-  IconFilter
+  IconFilter,
+  IconInfoCircle
 } from '@tabler/icons-react';
 import { Outlet, useNavigate, Link, useLocation } from '@tanstack/react-router';
 import { useAuthStore } from '../store/authStore';
-import { versionLabel } from '../version';
+import { formatVersion, versionLabel } from '../version';
+import { systemService } from '../services/system';
 import { Select } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { tenantService } from '../services/tenant';
@@ -86,6 +88,16 @@ export const AppLayout: React.FC = () => {
     queryFn: () => userService.listUserTenants(),
     enabled: !!user && !isSuperAdmin,
   });
+
+  // The sidebar mentions a newer release to whoever can install it. Read from
+  // the gateway's last periodic check, so this costs GitHub nothing.
+  const { data: updateInfo } = useQuery({
+    queryKey: ['update'],
+    queryFn: () => systemService.checkForUpdate(false),
+    enabled: access.configureDeployment,
+    staleTime: 30 * 60 * 1000,
+  });
+  const updateAvailable = updateInfo?.updateAvailable ? updateInfo.latestVersion : '';
 
   const tenantOptions = isSuperAdmin
     ? (tenantsData?.tenants ?? []).map(t => ({ value: t.id, label: t.name }))
@@ -387,15 +399,41 @@ export const AppLayout: React.FC = () => {
                   active={location.pathname === '/tenants'}
                 />
               )}
+
+              {!collapsed && (
+                <Text size="xs" fw={700} c="light-dark(var(--mantine-color-gray-8), var(--mantine-color-dark-2))" tt="uppercase" px="md" mb={4} mt="md">
+                  Help
+                </Text>
+              )}
+              <NavItem
+                icon={IconInfoCircle}
+                label="About"
+                to="/about"
+                active={location.pathname === '/about'}
+              />
             </Stack>
           </ScrollArea>
         </AppShell.Section>
 
         <AppShell.Section p="md">
           <Box style={{ borderTop: `1px solid light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-4))`, paddingTop: rem(12) }}>
-            <Text size="xs" c="light-dark(var(--mantine-color-gray-8), var(--mantine-color-dark-2))" ta="center" fw={600}>
+            <Text
+              component={Link}
+              to="/about"
+              size="xs"
+              c="light-dark(var(--mantine-color-gray-8), var(--mantine-color-dark-2))"
+              ta="center"
+              fw={600}
+              display="block"
+              style={{ textDecoration: 'none' }}
+            >
               Panmail Gateway {versionLabel}
             </Text>
+            {updateAvailable && (
+              <Text component={Link} to="/about" size="xs" c="brand" ta="center" fw={700} display="block" mt={4} style={{ textDecoration: 'none' }}>
+                Update available: {formatVersion(updateAvailable)}
+              </Text>
+            )}
           </Box>
         </AppShell.Section>
       </AppShell.Navbar>

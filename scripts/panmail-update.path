@@ -1,0 +1,18 @@
+# Starts panmail-update.service when the console asks for an update.
+#
+# The gateway runs as the unprivileged panmail user and cannot replace its own
+# root-owned binary, so "Install update" only writes a request file here. This
+# unit is what turns that into an install, as root. Turning it off turns off
+# one-click and automatic updates on this server; checks and the About page
+# keep working:
+#
+#   sudo systemctl disable --now panmail-update.path
+[Unit]
+Description=Watch for Panmail update requests from the console
+
+[Path]
+PathExists=/var/lib/panmail/update/request
+Unit=panmail-update.service
+
+[Install]
+WantedBy=multi-user.target
