@@ -88,7 +88,7 @@ func (s *store) TruncateBefore(ctx context.Context, before time.Time) (int64, er
 			batch.Close()
 			return removed, err
 		}
-		batch = s.db.NewBatch()
+		batch.Reset()
 		pending = 0
 	}
 

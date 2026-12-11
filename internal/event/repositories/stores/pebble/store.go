@@ -155,7 +155,10 @@ func (s *store) worker() {
 			return
 		}
 		_ = batch.Commit(nil)
-		batch = s.db.NewBatch()
+		// Reset keeps the buffer the batch grew into; NewBatch started from
+		// nothing every time, and regrowing it was a third of every byte
+		// a send allocated.
+		batch.Reset()
 		clear(batchLatestTs)
 		count = 0
 	}
