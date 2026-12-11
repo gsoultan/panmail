@@ -21,6 +21,7 @@ import { ArchivesPage } from './pages/ArchivesPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { TestDeliveryPage } from './pages/TestDeliveryPage';
 import { FiltersPage } from './pages/FiltersPage';
+import { PushPage } from './pages/PushPage';
 import { AppLayout } from './layouts/AppLayout';
 import { useAuthStore } from './store/authStore';
 import { setupClient } from './services/client';
@@ -120,6 +121,12 @@ const inboundRoute = createRoute({
   component: InboundEmailsPage,
 });
 
+const pushRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: '/push',
+  component: PushPage,
+});
+
 const webhooksRoute = createRoute({
   getParentRoute: () => appLayoutRoute,
   path: '/webhooks',
@@ -204,6 +211,7 @@ const routeTree = rootRoute.addChildren([
     usersRoute, 
     tenantsRoute, 
     webhooksRoute, 
+    pushRoute,
     settingsRoute,
     profileRoute
   ]),
