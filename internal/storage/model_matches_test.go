@@ -20,6 +20,11 @@ import (
 	litefilterrule "github.com/gsoultan/panmail/internal/storage/lite/filterrule"
 	liteinboundreceipt "github.com/gsoultan/panmail/internal/storage/lite/inboundreceipt"
 	liteoutbox "github.com/gsoultan/panmail/internal/storage/lite/outbox"
+	litepushdailystat "github.com/gsoultan/panmail/internal/storage/lite/pushdailystat"
+	litepushdelivery "github.com/gsoultan/panmail/internal/storage/lite/pushdelivery"
+	litepushinvalidtoken "github.com/gsoultan/panmail/internal/storage/lite/pushinvalidtoken"
+	litepushmessage "github.com/gsoultan/panmail/internal/storage/lite/pushmessage"
+	litepushprovider "github.com/gsoultan/panmail/internal/storage/lite/pushprovider"
 	litesendidempotencykey "github.com/gsoultan/panmail/internal/storage/lite/sendidempotencykey"
 	litesentcopyjob "github.com/gsoultan/panmail/internal/storage/lite/sentcopyjob"
 	litesentcopymailbox "github.com/gsoultan/panmail/internal/storage/lite/sentcopymailbox"
@@ -43,6 +48,11 @@ import (
 	pgfilterrule "github.com/gsoultan/panmail/internal/storage/pg/filterrule"
 	pginboundreceipt "github.com/gsoultan/panmail/internal/storage/pg/inboundreceipt"
 	pgoutbox "github.com/gsoultan/panmail/internal/storage/pg/outbox"
+	pgpushdailystat "github.com/gsoultan/panmail/internal/storage/pg/pushdailystat"
+	pgpushdelivery "github.com/gsoultan/panmail/internal/storage/pg/pushdelivery"
+	pgpushinvalidtoken "github.com/gsoultan/panmail/internal/storage/pg/pushinvalidtoken"
+	pgpushmessage "github.com/gsoultan/panmail/internal/storage/pg/pushmessage"
+	pgpushprovider "github.com/gsoultan/panmail/internal/storage/pg/pushprovider"
 	pgsendidempotencykey "github.com/gsoultan/panmail/internal/storage/pg/sendidempotencykey"
 	pgsentcopyjob "github.com/gsoultan/panmail/internal/storage/pg/sentcopyjob"
 	pgsentcopymailbox "github.com/gsoultan/panmail/internal/storage/pg/sentcopymailbox"
@@ -161,6 +171,26 @@ func pgReads() []tableRead {
 			_, err := pgwebhookdelivery.New().Limit(1).List(ctx, ex)
 			return err
 		}},
+		{pgpushprovider.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgpushprovider.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pgpushmessage.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgpushmessage.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pgpushdelivery.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgpushdelivery.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pgpushinvalidtoken.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgpushinvalidtoken.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pgpushdailystat.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgpushdailystat.New().Limit(1).List(ctx, ex)
+			return err
+		}},
 	}
 }
 
@@ -256,6 +286,26 @@ func liteReads() []tableRead {
 		}},
 		{litewebhookdelivery.Table, func(ctx context.Context, ex runtime.Executor) error {
 			_, err := litewebhookdelivery.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{litepushprovider.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := litepushprovider.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{litepushmessage.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := litepushmessage.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{litepushdelivery.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := litepushdelivery.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{litepushinvalidtoken.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := litepushinvalidtoken.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{litepushdailystat.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := litepushdailystat.New().Limit(1).List(ctx, ex)
 			return err
 		}},
 	}

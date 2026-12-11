@@ -588,3 +588,139 @@ func All() []any {
 		&Webhook{},
 	}
 }
+
+// PushProvider is table push_providers.
+type PushProvider struct {
+	ID                     [16]byte
+	TenantID               [16]byte
+	Name                   string
+	Credentials            string
+	ProjectID              string
+	ClientEmail            string
+	KeyID                  string
+	AndroidPriority        string
+	TtlSeconds             int32
+	RateLimitPerSecond     int32
+	UnhealthyAfterErrors   int32
+	UnhealthyWindowSeconds int32
+	Health                 int16
+	HealthSince            int64
+	HealthNote             string
+	CreatedAt              int64
+	UpdatedAt              int64
+}
+
+func (m *PushProvider) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.ID)
+	t.Col(&m.KeyID).Default("''::text")
+	t.Col(&m.AndroidPriority).Default("'high'::text")
+	t.Col(&m.TtlSeconds).Default("0")
+	t.Col(&m.RateLimitPerSecond).Default("0")
+	t.Col(&m.UnhealthyAfterErrors).Default("0")
+	t.Col(&m.UnhealthyWindowSeconds).Default("0")
+	t.Col(&m.Health).Default("1")
+	t.Col(&m.HealthSince).Default("0")
+	t.Col(&m.HealthNote).Default("''::text")
+	t.UniqueNamed("push_providers_tenant_id_name_key", &m.TenantID, &m.Name)
+}
+
+// PushMessage is table push_messages.
+type PushMessage struct {
+	ID             [16]byte
+	TenantID       [16]byte
+	ProviderID     [16]byte
+	IdempotencyKey string
+	RequestHash    string
+	RecipientID    string
+	TargetKind     int16
+	Payload        string
+	Metadata       string
+	CreatedAt      int64
+}
+
+func (m *PushMessage) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.ID)
+	t.Col(&m.RecipientID).Default("''::text")
+	t.Col(&m.Metadata).Default("''::text")
+	t.UniqueNamed("push_messages_tenant_id_idempotency_key_key", &m.TenantID, &m.IdempotencyKey)
+	t.Index(&m.TenantID, &m.CreatedAt).Named("idx_push_messages_tenant_created")
+}
+
+// PushDelivery is table push_deliveries.
+type PushDelivery struct {
+	ID                  [16]byte
+	TenantID            [16]byte
+	MessageID           [16]byte
+	ProviderID          [16]byte
+	RecipientID         string
+	TargetKind          int16
+	Target              string
+	TargetHash          [16]byte
+	TargetDisplay       string
+	Platform            int16
+	Outcome             int16
+	Attempts            int32
+	NextAttemptAt       int64
+	ClaimToken          string
+	ClaimedAt           int64
+	FcmMessageID        string
+	HttpStatus          int16
+	ErrorCode           int16
+	ErrorText           string
+	SkippedKnownInvalid bool
+	CreatedAt           int64
+	UpdatedAt           int64
+}
+
+func (m *PushDelivery) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.ID)
+	t.Name("push_deliveries")
+	t.Col(&m.RecipientID).Default("''::text")
+	t.Col(&m.Target).Default("''::text")
+	t.Col(&m.Platform).Default("0")
+	t.Col(&m.Attempts).Default("0")
+	t.Col(&m.NextAttemptAt).Default("0")
+	t.Col(&m.ClaimToken).Default("''::text")
+	t.Col(&m.ClaimedAt).Default("0")
+	t.Col(&m.FcmMessageID).Default("''::text")
+	t.Col(&m.HttpStatus).Default("0")
+	t.Col(&m.ErrorCode).Default("0")
+	t.Col(&m.ErrorText).Default("''::text")
+	t.Col(&m.SkippedKnownInvalid).Default("false")
+	t.Index(&m.Outcome, &m.NextAttemptAt).Named("idx_push_deliveries_due")
+	t.Index(&m.TenantID, &m.CreatedAt).Named("idx_push_deliveries_tenant_created")
+	t.Index(&m.MessageID).Named("idx_push_deliveries_message")
+	t.Index(&m.TenantID, &m.TargetHash).Named("idx_push_deliveries_target")
+}
+
+// PushInvalidToken is table push_invalid_tokens.
+type PushInvalidToken struct {
+	TenantID   [16]byte
+	TokenHash  [16]byte
+	ProviderID [16]byte
+	Reason     int16
+	FirstSeen  int64
+	ExpiresAt  int64
+}
+
+func (m *PushInvalidToken) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.TenantID, &m.TokenHash)
+	t.Index(&m.ExpiresAt).Named("idx_push_invalid_tokens_expires")
+}
+
+// PushDailyStat is table push_daily_stats.
+type PushDailyStat struct {
+	TenantID   [16]byte
+	ProviderID [16]byte
+	Day        string
+	Outcome    int16
+	ErrorCode  int16
+	Platform   int16
+	Count      int64
+}
+
+func (m *PushDailyStat) Schema(t *storm.Table) {
+	t.Name("push_daily_stats")
+	t.PrimaryKey(&m.TenantID, &m.ProviderID, &m.Day, &m.Outcome, &m.ErrorCode, &m.Platform)
+	t.Col(&m.Count).Default("0")
+}

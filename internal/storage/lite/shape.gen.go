@@ -193,6 +193,108 @@ func _assertOutboxShape(m m0.Outbox) {
 	}
 }
 
+// _assertPushDailyStatShape fails to compile if m0.PushDailyStat gains, loses, renames or
+// reorders a field. Regenerate: `storm generate`.
+func _assertPushDailyStatShape(m m0.PushDailyStat) {
+	type shape m0.PushDailyStat
+	_ = shape{
+		m.TenantID,
+		m.ProviderID,
+		m.Day,
+		m.Outcome,
+		m.ErrorCode,
+		m.Platform,
+		m.Count,
+	}
+}
+
+// _assertPushDeliveryShape fails to compile if m0.PushDelivery gains, loses, renames or
+// reorders a field. Regenerate: `storm generate`.
+func _assertPushDeliveryShape(m m0.PushDelivery) {
+	type shape m0.PushDelivery
+	_ = shape{
+		m.ID,
+		m.TenantID,
+		m.MessageID,
+		m.ProviderID,
+		m.RecipientID,
+		m.TargetKind,
+		m.Target,
+		m.TargetHash,
+		m.TargetDisplay,
+		m.Platform,
+		m.Outcome,
+		m.Attempts,
+		m.NextAttemptAt,
+		m.ClaimToken,
+		m.ClaimedAt,
+		m.FcmMessageID,
+		m.HttpStatus,
+		m.ErrorCode,
+		m.ErrorText,
+		m.SkippedKnownInvalid,
+		m.CreatedAt,
+		m.UpdatedAt,
+	}
+}
+
+// _assertPushInvalidTokenShape fails to compile if m0.PushInvalidToken gains, loses, renames or
+// reorders a field. Regenerate: `storm generate`.
+func _assertPushInvalidTokenShape(m m0.PushInvalidToken) {
+	type shape m0.PushInvalidToken
+	_ = shape{
+		m.TenantID,
+		m.TokenHash,
+		m.ProviderID,
+		m.Reason,
+		m.FirstSeen,
+		m.ExpiresAt,
+	}
+}
+
+// _assertPushMessageShape fails to compile if m0.PushMessage gains, loses, renames or
+// reorders a field. Regenerate: `storm generate`.
+func _assertPushMessageShape(m m0.PushMessage) {
+	type shape m0.PushMessage
+	_ = shape{
+		m.ID,
+		m.TenantID,
+		m.ProviderID,
+		m.IdempotencyKey,
+		m.RequestHash,
+		m.RecipientID,
+		m.TargetKind,
+		m.Payload,
+		m.Metadata,
+		m.CreatedAt,
+	}
+}
+
+// _assertPushProviderShape fails to compile if m0.PushProvider gains, loses, renames or
+// reorders a field. Regenerate: `storm generate`.
+func _assertPushProviderShape(m m0.PushProvider) {
+	type shape m0.PushProvider
+	_ = shape{
+		m.ID,
+		m.TenantID,
+		m.Name,
+		m.Credentials,
+		m.ProjectID,
+		m.ClientEmail,
+		m.KeyID,
+		m.AndroidPriority,
+		m.TtlSeconds,
+		m.RateLimitPerSecond,
+		m.UnhealthyAfterErrors,
+		m.UnhealthyWindowSeconds,
+		m.Health,
+		m.HealthSince,
+		m.HealthNote,
+		m.CreatedAt,
+		m.UpdatedAt,
+	}
+}
+
 // _assertSendIdempotencyKeyShape fails to compile if m0.SendIdempotencyKey gains, loses, renames or
 // reorders a field. Regenerate: `storm generate`.
 func _assertSendIdempotencyKeyShape(m m0.SendIdempotencyKey) {

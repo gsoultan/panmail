@@ -1,0 +1,20 @@
+-- The SQLite claim. SQLite runs one writer at a time, so the plain
+-- UPDATE ... WHERE id IN (SELECT ...) cannot hand a row to two workers.
+--
+-- A delivery is due when it is queued or retrying, its next attempt time has
+-- come, and nobody holds it: no claim token, or a claim older than the lease
+-- (a worker that died mid-send). Oldest due first.
+--
+-- $1 claim token, $2 now (ms), $3 stale-claim cutoff (ms), $4 limit
+UPDATE push_deliveries
+SET claim_token = $1,
+    claimed_at = $2
+WHERE id IN (
+    SELECT id
+    FROM push_deliveries
+    WHERE outcome IN (1, 3)
+      AND next_attempt_at <= $2
+      AND (claim_token = '' OR claimed_at < $3)
+    ORDER BY next_attempt_at
+    LIMIT $4
+);

@@ -20,6 +20,15 @@ export const triggerEventOptions = [
   { value: WebhookTriggerEvent.MAIL_RELEASED.toString(), label: 'Mail Released by Reviewer' },
   { value: WebhookTriggerEvent.MAIL_QUARANTINE_REJECTED.toString(), label: 'Mail Rejected by Reviewer' },
   { value: WebhookTriggerEvent.MAIL_EXPIRED.toString(), label: 'Mail Expired Unreviewed' },
+
+  // Push (FCM). PUSH_DELIVERED is reserved and never sent, because FCM does
+  // not report delivery to the device, so it is not offered.
+  { value: WebhookTriggerEvent.PUSH_ACCEPTED.toString(), label: 'Push Accepted by FCM' },
+  { value: WebhookTriggerEvent.PUSH_RETRYING.toString(), label: 'Push Retrying' },
+  { value: WebhookTriggerEvent.PUSH_FAILED.toString(), label: 'Push Failed' },
+  { value: WebhookTriggerEvent.PUSH_TOKEN_INVALID.toString(), label: 'Push Token Invalid' },
+  { value: WebhookTriggerEvent.PROVIDER_UNHEALTHY.toString(), label: 'Push Provider Unhealthy' },
+  { value: WebhookTriggerEvent.PROVIDER_RECOVERED.toString(), label: 'Push Provider Recovered' },
 ];
 
 export const triggerEventLabels: Record<number, string> = {
@@ -35,4 +44,11 @@ export const triggerEventLabels: Record<number, string> = {
   [WebhookTriggerEvent.MAIL_RELEASED]: 'Released',
   [WebhookTriggerEvent.MAIL_QUARANTINE_REJECTED]: 'Rejected by Reviewer',
   [WebhookTriggerEvent.MAIL_EXPIRED]: 'Expired',
+  [WebhookTriggerEvent.PUSH_ACCEPTED]: 'Push Accepted',
+  [WebhookTriggerEvent.PUSH_DELIVERED]: 'Push Delivered',
+  [WebhookTriggerEvent.PUSH_RETRYING]: 'Push Retrying',
+  [WebhookTriggerEvent.PUSH_FAILED]: 'Push Failed',
+  [WebhookTriggerEvent.PUSH_TOKEN_INVALID]: 'Push Token Invalid',
+  [WebhookTriggerEvent.PROVIDER_UNHEALTHY]: 'Provider Unhealthy',
+  [WebhookTriggerEvent.PROVIDER_RECOVERED]: 'Provider Recovered',
 };

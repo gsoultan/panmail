@@ -158,6 +158,25 @@ var procedurePolicy = map[string]access{
 	// to the same bar as changing where that URL points.
 	panmailv1connect.WebhookServiceTestWebhookProcedure: {minRole: RoleEditor, scope: entities.ScopeWebhooksWrite},
 
+	// --- Push ---------------------------------------------------------------
+	// Its own scopes: a key for a mobile backend sends pushes, not mail.
+	panmailv1connect.PushServiceCreatePushProviderProcedure:    {minRole: RoleEditor, scope: entities.ScopePushWrite},
+	panmailv1connect.PushServiceUpdatePushProviderProcedure:    {minRole: RoleEditor, scope: entities.ScopePushWrite},
+	panmailv1connect.PushServiceDeletePushProviderProcedure:    {minRole: RoleEditor, scope: entities.ScopePushWrite},
+	panmailv1connect.PushServiceVerifyPushProviderProcedure:    {minRole: RoleEditor, scope: entities.ScopePushWrite},
+	panmailv1connect.PushServiceClearInvalidPushTokenProcedure: {minRole: RoleEditor, scope: entities.ScopePushWrite},
+	panmailv1connect.PushServiceRetryPushDeliveriesProcedure:   {minRole: RoleEditor, scope: entities.ScopePushWrite},
+	panmailv1connect.PushServiceSendPushProcedure:              {minRole: RoleEditor, scope: entities.ScopePushSend},
+	// Validate calls FCM and records the dead tokens it finds, so it is a
+	// send-side action, not a read.
+	panmailv1connect.PushServiceValidatePushProcedure:          {minRole: RoleEditor, scope: entities.ScopePushSend},
+	panmailv1connect.PushServiceListPushProvidersProcedure:     {minRole: RoleViewer, scope: entities.ScopePushRead},
+	panmailv1connect.PushServiceGetPushProviderProcedure:       {minRole: RoleViewer, scope: entities.ScopePushRead},
+	panmailv1connect.PushServiceGetPushMessageProcedure:        {minRole: RoleViewer, scope: entities.ScopePushRead},
+	panmailv1connect.PushServiceListPushDeliveriesProcedure:    {minRole: RoleViewer, scope: entities.ScopePushRead},
+	panmailv1connect.PushServiceGetPushReportProcedure:         {minRole: RoleViewer, scope: entities.ScopePushRead},
+	panmailv1connect.PushServiceListInvalidPushTokensProcedure: {minRole: RoleViewer, scope: entities.ScopePushRead},
+
 	// Sending is the one action an API key is expected to perform.
 	panmailv1connect.EmailServiceSendEmailProcedure: {minRole: RoleEditor, scope: entities.ScopeEmailSend},
 

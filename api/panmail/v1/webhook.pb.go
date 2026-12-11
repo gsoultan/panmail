@@ -58,6 +58,26 @@ const (
 	// alerting on: it does not say a message was refused, it says a queue went
 	// unwatched until the decision was made by a clock.
 	WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_MAIL_EXPIRED WebhookTriggerEvent = 11
+	// FCM accepted a push. The busiest event by far; most subscribers leave it
+	// off.
+	WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_PUSH_ACCEPTED WebhookTriggerEvent = 12
+	// Reserved for delivery confirmed on the device, which FCM's send API does
+	// not report. Never sent yet; listed so a subscription to it stays valid
+	// when it is.
+	WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_PUSH_DELIVERED WebhookTriggerEvent = 13
+	// A temporary error; another attempt is scheduled at data.next_attempt_at.
+	WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_PUSH_RETRYING WebhookTriggerEvent = 14
+	// A push will not be delivered: FCM refused the message, or retries ran
+	// out.
+	WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_PUSH_FAILED WebhookTriggerEvent = 15
+	// FCM said a device token is dead. data.target.token carries the whole
+	// token so the subscriber can delete it. Panmail will not call FCM with it
+	// again.
+	WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_PUSH_TOKEN_INVALID WebhookTriggerEvent = 16
+	// A provider's credentials or project are failing; its sends are paused.
+	WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_PROVIDER_UNHEALTHY WebhookTriggerEvent = 17
+	// A paused provider passed a check and its sends resumed.
+	WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_PROVIDER_RECOVERED WebhookTriggerEvent = 18
 )
 
 // Enum value maps for WebhookTriggerEvent.
@@ -75,6 +95,13 @@ var (
 		9:  "WEBHOOK_TRIGGER_EVENT_MAIL_RELEASED",
 		10: "WEBHOOK_TRIGGER_EVENT_MAIL_QUARANTINE_REJECTED",
 		11: "WEBHOOK_TRIGGER_EVENT_MAIL_EXPIRED",
+		12: "WEBHOOK_TRIGGER_EVENT_PUSH_ACCEPTED",
+		13: "WEBHOOK_TRIGGER_EVENT_PUSH_DELIVERED",
+		14: "WEBHOOK_TRIGGER_EVENT_PUSH_RETRYING",
+		15: "WEBHOOK_TRIGGER_EVENT_PUSH_FAILED",
+		16: "WEBHOOK_TRIGGER_EVENT_PUSH_TOKEN_INVALID",
+		17: "WEBHOOK_TRIGGER_EVENT_PROVIDER_UNHEALTHY",
+		18: "WEBHOOK_TRIGGER_EVENT_PROVIDER_RECOVERED",
 	}
 	WebhookTriggerEvent_value = map[string]int32{
 		"WEBHOOK_TRIGGER_EVENT_UNSPECIFIED":              0,
@@ -89,6 +116,13 @@ var (
 		"WEBHOOK_TRIGGER_EVENT_MAIL_RELEASED":            9,
 		"WEBHOOK_TRIGGER_EVENT_MAIL_QUARANTINE_REJECTED": 10,
 		"WEBHOOK_TRIGGER_EVENT_MAIL_EXPIRED":             11,
+		"WEBHOOK_TRIGGER_EVENT_PUSH_ACCEPTED":            12,
+		"WEBHOOK_TRIGGER_EVENT_PUSH_DELIVERED":           13,
+		"WEBHOOK_TRIGGER_EVENT_PUSH_RETRYING":            14,
+		"WEBHOOK_TRIGGER_EVENT_PUSH_FAILED":              15,
+		"WEBHOOK_TRIGGER_EVENT_PUSH_TOKEN_INVALID":       16,
+		"WEBHOOK_TRIGGER_EVENT_PROVIDER_UNHEALTHY":       17,
+		"WEBHOOK_TRIGGER_EVENT_PROVIDER_RECOVERED":       18,
 	}
 )
 
@@ -242,7 +276,7 @@ const file_panmail_v1_webhook_proto_rawDesc = "" +
 	"\x06active\x18\x06 \x01(\bR\x06active\x129\n" +
 	"\n" +
 	"created_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x16\n" +
-	"\x06secret\x18\b \x01(\tR\x06secret*\xfd\x03\n" +
+	"\x06secret\x18\b \x01(\tR\x06secret*\xaa\x06\n" +
 	"\x13WebhookTriggerEvent\x12%\n" +
 	"!WEBHOOK_TRIGGER_EVENT_UNSPECIFIED\x10\x00\x12#\n" +
 	"\x1fWEBHOOK_TRIGGER_EVENT_MAIL_SENT\x10\x01\x12(\n" +
@@ -256,7 +290,14 @@ const file_panmail_v1_webhook_proto_rawDesc = "" +
 	"#WEBHOOK_TRIGGER_EVENT_MAIL_RELEASED\x10\t\x122\n" +
 	".WEBHOOK_TRIGGER_EVENT_MAIL_QUARANTINE_REJECTED\x10\n" +
 	"\x12&\n" +
-	"\"WEBHOOK_TRIGGER_EVENT_MAIL_EXPIRED\x10\vB\x9d\x01\n" +
+	"\"WEBHOOK_TRIGGER_EVENT_MAIL_EXPIRED\x10\v\x12'\n" +
+	"#WEBHOOK_TRIGGER_EVENT_PUSH_ACCEPTED\x10\f\x12(\n" +
+	"$WEBHOOK_TRIGGER_EVENT_PUSH_DELIVERED\x10\r\x12'\n" +
+	"#WEBHOOK_TRIGGER_EVENT_PUSH_RETRYING\x10\x0e\x12%\n" +
+	"!WEBHOOK_TRIGGER_EVENT_PUSH_FAILED\x10\x0f\x12,\n" +
+	"(WEBHOOK_TRIGGER_EVENT_PUSH_TOKEN_INVALID\x10\x10\x12,\n" +
+	"(WEBHOOK_TRIGGER_EVENT_PROVIDER_UNHEALTHY\x10\x11\x12,\n" +
+	"(WEBHOOK_TRIGGER_EVENT_PROVIDER_RECOVERED\x10\x12B\x9d\x01\n" +
 	"\x0ecom.panmail.v1B\fWebhookProtoP\x01Z4github.com/gsoultan/panmail/api/panmail/v1;panmailv1\xa2\x02\x03PXX\xaa\x02\n" +
 	"Panmail.V1\xca\x02\n" +
 	"Panmail\\V1\xe2\x02\x16Panmail\\V1\\GPBMetadata\xea\x02\vPanmail::V1b\x06proto3"

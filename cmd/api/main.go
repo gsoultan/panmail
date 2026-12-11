@@ -63,6 +63,9 @@ import (
 	"github.com/gsoultan/panmail/internal/logging"
 	migrator "github.com/gsoultan/panmail/internal/migrate"
 	"github.com/gsoultan/panmail/internal/observability"
+	pushstores "github.com/gsoultan/panmail/internal/push/repositories/stores/postgres"
+	pushservices "github.com/gsoultan/panmail/internal/push/services"
+	pushusecases "github.com/gsoultan/panmail/internal/push/usecases"
 	"github.com/gsoultan/panmail/internal/ratelimit"
 	"github.com/gsoultan/panmail/internal/retention"
 	sentcopystores "github.com/gsoultan/panmail/internal/sent_copy/repositories/stores/postgres"
@@ -601,6 +604,18 @@ func main() {
 	sentCopyService := sentcopyservices.NewSentCopyService(sentcopyusecases.NewSettings(sentCopyRepo, keyring != nil))
 	runWorker(&workers, workerCtx, "sent-copies", func() { sentCopyWorker.Start(workerCtx) })
 
+	// Push: FCM delivery. Its queue is its own table, its worker sends,
+	// retries, pauses a provider whose credentials fail and resumes it when a
+	// probe passes, and raises the PUSH_* and PROVIDER_* webhooks.
+	pushRepo := pushstores.NewStore(conn, keyring)
+	pushGateway := pushusecases.NewGateway()
+	pushWorker := pushusecases.NewWorker(pushRepo, pushGateway, outboundWebhookWorker,
+		pushusecases.Subscribed(webhookUsecase.ListActiveByEvent))
+	pushService := pushservices.NewPushService(
+		pushusecases.NewProviders(pushRepo, pushWorker, pushGateway, keyring != nil),
+		pushusecases.NewPushes(pushRepo, pushWorker, pushGateway))
+	runWorker(&workers, workerCtx, "push", func() { pushWorker.Start(workerCtx) })
+
 	sendEmailUsecase := emailusecases.NewSendEmailUsecase(emailusecases.SendEmailDeps{
 		ProviderRepo:    providerRepo,
 		TemplateRepo:    templateRepo,
@@ -1043,6 +1058,7 @@ func main() {
 			providerRepo.(settingsusecases.SecretRotator),
 			webhookRepo.(settingsusecases.SecretRotator),
 			sentCopyRepo.(settingsusecases.SecretRotator),
+			pushRepo.(settingsusecases.SecretRotator),
 			smtpSubmissionStore.(settingsusecases.SecretRotator),
 		))
 
@@ -1121,6 +1137,9 @@ func main() {
 	})
 	rpc.register(func(o connect.Option) (string, http.Handler) {
 		return panmailv1connect.NewSentCopyServiceHandler(sentCopyService, o)
+	})
+	rpc.register(func(o connect.Option) (string, http.Handler) {
+		return panmailv1connect.NewPushServiceHandler(pushService, o)
 	})
 	mux.Handle(grpchealth.NewHandler(healthChecker))
 
@@ -1802,6 +1821,7 @@ func handleRotateSecretsCommand() {
 		{"provider", postgres.NewStore(conn, keyring)},
 		{"webhook", webhookstores.NewStore(conn, keyring)},
 		{"Sent copies", sentcopystores.NewStore(conn, keyring)},
+		{"push provider", pushstores.NewStore(conn, keyring)},
 		{"SMTP submission", smtpsubmissionstores.NewStore(conn, keyring)},
 	}
 
