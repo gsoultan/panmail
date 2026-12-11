@@ -158,10 +158,14 @@ func (w *queueWorker) Start(ctx context.Context) {
 }
 
 func (w *queueWorker) processPending(ctx context.Context) int {
+	claimedAt := time.Now()
 	emails, err := w.outboxRepo.ClaimPending(ctx, outboxBatchSize, w.lease)
 	if err != nil {
 		slog.Error("failed to claim pending outbox emails", "error", err)
 		return 0
+	}
+	for _, e := range emails {
+		e.ClaimedAt = claimedAt
 	}
 
 	count := len(emails)
