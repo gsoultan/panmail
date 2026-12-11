@@ -115,3 +115,25 @@ jobs:
           path: bench-out/
           if-no-files-found: warn
           retention-days: 30
+
+  # A per-message leak is invisible in a unit test and obvious over a few
+  # hundred thousand messages. This delivers through the outbox worker for ten
+  # minutes and fails if the live heap or the goroutine count grows once warm.
+  # It is how the raymond lexer leak (one goroutine per render of a Go-syntax
+  # template) would have been caught: 40,000 messages left 40,000 goroutines.
+  soak:
+    name: soak
+    runs-on: ${{ vars.CI_RUNNER_LABEL || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+          cache: true
+
+      - name: Deliver for ten minutes with flat memory
+        env:
+          PANMAIL_SOAK_DURATION: 10m
+        run: go test -tags soak -run '^TestSoak' -timeout 25m -v ./internal/email/usecases/
