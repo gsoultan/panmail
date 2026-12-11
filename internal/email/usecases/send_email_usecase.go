@@ -682,6 +682,31 @@ func (u *sendEmailUsecase) doSend(ctx context.Context, tenantID string, req *pan
 		return nil, err
 	}
 
+	// Everything about the copy that is the same for every recipient is built
+	// once, here, rather than per recipient and again per provider tried.
+	//
+	// Outlook hardening in particular used to run on each recipient's tracked
+	// copy: 20us and 20KB per recipient for a newsletter-sized body, producing
+	// the same markup every time. It runs on the shared body now and tracking
+	// is added to the result. The two commute except for the open pixel,
+	// which now sits after the hardening's container table instead of inside
+	// it and does not get border="0" -- it is 1x1 and display:none either way.
+	hardenedHTML := hardenForOutlook(bodyHTML)
+	textBody := []byte(bodyText)
+	var attachments []gsmail.Attachment
+	if len(req.Attachments) > 0 {
+		attachments = make([]gsmail.Attachment, 0, len(req.Attachments))
+		for _, a := range req.Attachments {
+			attachments = append(attachments, gsmail.Attachment{
+				Filename:    a.Filename,
+				ContentType: a.ContentType,
+				ContentID:   a.ContentId,
+				Data:        a.Content,
+			})
+		}
+	}
+	tracked := hardenedHTML != "" && u.baseURL() != ""
+
 	// We iterate through recipients to support individual tracking and status
 	var failures []RecipientFailure
 	delivered := 0
@@ -714,6 +739,14 @@ func (u *sendEmailUsecase) doSend(ctx context.Context, tenantID string, req *pan
 			slog.Debug("processing recipient", "id", messageID, "recipient", recipient)
 		}
 
+		// The tracking pixel and the signed links are personal to this
+		// address, so this much is per recipient -- but not per provider.
+		currentBodyHTML := hardenedHTML
+		if tracked {
+			currentBodyHTML = u.injectTracking(tenantID, messageID, recipient, hardenedHTML)
+		}
+		htmlBody := []byte(currentBodyHTML)
+
 		sent := false
 		var recipientErr error
 		for _, p := range providers {
@@ -732,13 +765,6 @@ func (u *sendEmailUsecase) doSend(ctx context.Context, tenantID string, req *pan
 				recipientErr = err
 				continue
 			}
-
-			// Inject tracking per recipient
-			currentBodyHTML := bodyHTML
-			if currentBodyHTML != "" && u.baseURL() != "" {
-				currentBodyHTML = u.injectTracking(tenantID, messageID, recipient, currentBodyHTML)
-			}
-			currentBodyHTML = hardenForOutlook(currentBodyHTML)
 
 			// One copy per recipient, because the tracking pixel and the signed
 			// links above are personal to this address. The headers still name
@@ -760,8 +786,10 @@ func (u *sendEmailUsecase) doSend(ctx context.Context, tenantID string, req *pan
 				Cc:       visibleCc,
 				Envelope: []string{recipient},
 				Subject:  subject,
-				Body:     []byte(bodyText),
-				HTMLBody: []byte(currentBodyHTML),
+				Body:     textBody,
+				HTMLBody: htmlBody,
+				// Shared by every copy; gsmail only reads them.
+				Attachments: attachments,
 			}
 
 			// Gmail and Yahoo have required the RFC 8058 header pair from bulk
@@ -781,15 +809,6 @@ func (u *sendEmailUsecase) doSend(ctx context.Context, tenantID string, req *pan
 
 			u.setBounceRef(&msg, tenantID, messageID, recipient)
 			applyReplyHeaders(&msg, req)
-
-			for _, a := range req.Attachments {
-				msg.Attachments = append(msg.Attachments, gsmail.Attachment{
-					Filename:    a.Filename,
-					ContentType: a.ContentType,
-					ContentID:   a.ContentId,
-					Data:        a.Content,
-				})
-			}
 
 			// SENT is recorded only once the provider has actually accepted the
 			// message. Recording it before the attempt counted failures as
