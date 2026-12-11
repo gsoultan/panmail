@@ -6,6 +6,7 @@ import (
 
 	panmailv1 "github.com/gsoultan/panmail/api/panmail/v1"
 	"github.com/gsoultan/panmail/internal/event/repositories/entities"
+	"github.com/gsoultan/panmail/pkg/allocbudget"
 )
 
 // performWrite builds every key of an event in one reused buffer and
@@ -38,12 +39,9 @@ func TestWritingAnEventStaysWithinItsAllocationBudget(t *testing.T) {
 	// Warm the scratch buffers and the batch, as a running writer has them.
 	_ = st.performWrite(batch, e, latest)
 
-	got := testing.AllocsPerRun(200, func() {
+	allocbudget.Check(t, "writing one event", budget, func() {
 		batch.Reset()
 		clear(latest)
 		_ = st.performWrite(batch, e, latest)
 	})
-	if got > budget {
-		t.Fatalf("writing one event allocated %.0f times, budget %d", got, budget)
-	}
 }

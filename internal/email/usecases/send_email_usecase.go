@@ -970,15 +970,39 @@ func (u *sendEmailUsecase) injectPixel(htmlContent, tenantID, messageID, recipie
 		Recipient: recipient,
 	})
 
-	pixel := fmt.Sprintf(
-		`<img src="%s/track/open/%s/%s/%s?%s=%s" width="1" height="1" style="display:none">`,
-		u.baseURL(), tenantID, messageID, recipientEncoded, tracking.SignatureParam, signature,
+	// The body with the pixel spliced in, built once at its final size rather
+	// than formatted as a pixel and then concatenated into a third string:
+	// <img src="<base>/track/open/<tenant>/<message>/<recipient>?<sig>=<signature>" width="1" height="1" style="display:none">
+	const (
+		pixelOpen  = `<img src="`
+		pixelPath  = "/track/open/"
+		pixelClose = `" width="1" height="1" style="display:none">`
 	)
-
-	if idx := strings.LastIndex(htmlContent, "</body>"); idx != -1 {
-		return htmlContent[:idx] + pixel + htmlContent[idx:]
+	baseURL := u.baseURL()
+	at := strings.LastIndex(htmlContent, "</body>")
+	if at == -1 {
+		at = len(htmlContent)
 	}
-	return htmlContent + pixel
+	var out strings.Builder
+	out.Grow(len(htmlContent) + len(pixelOpen) + len(baseURL) + len(pixelPath) +
+		len(tenantID) + len(messageID) + len(recipientEncoded) + len(tracking.SignatureParam) +
+		len(signature) + len(pixelClose) + 4)
+	out.WriteString(htmlContent[:at])
+	out.WriteString(pixelOpen)
+	out.WriteString(baseURL)
+	out.WriteString(pixelPath)
+	out.WriteString(tenantID)
+	out.WriteByte('/')
+	out.WriteString(messageID)
+	out.WriteByte('/')
+	out.WriteString(recipientEncoded)
+	out.WriteByte('?')
+	out.WriteString(tracking.SignatureParam)
+	out.WriteByte('=')
+	out.WriteString(signature)
+	out.WriteString(pixelClose)
+	out.WriteString(htmlContent[at:])
+	return out.String()
 }
 
 // rewriteLinks routes every web link through the click endpoint.

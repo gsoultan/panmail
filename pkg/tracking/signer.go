@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
+	"hash"
 	"net/url"
 	"strings"
 	"sync"
@@ -48,11 +49,38 @@ type Link struct {
 // holder of this pointer follows it.
 type Signer struct {
 	mu  sync.RWMutex
-	key []byte
+	key *signingKey
+}
+
+// signingKey is a key with a pool of HMACs already keyed with it.
+//
+// Every tracked link in every message is signed, so a message with fifty
+// links to a hundred recipients is five thousand signatures. hmac.New for each
+// one was most of the allocations in rewriting a body; a keyed HMAC is reset
+// and reused instead. The pool belongs to the key, so a swapped key can never
+// be signed with a stale HMAC.
+type signingKey struct {
+	key  []byte
+	macs sync.Pool
+}
+
+// macState is one pooled HMAC with the scratch it writes through.
+type macState struct {
+	h   hash.Hash
+	buf []byte
+	sum [sha256.Size]byte // Sum's destination: a caller's array would escape through the interface
+}
+
+func newSigningKey(key []byte) *signingKey {
+	k := &signingKey{key: key}
+	k.macs.New = func() any {
+		return &macState{h: hmac.New(sha256.New, key)}
+	}
+	return k
 }
 
 func NewSigner(key []byte) *Signer {
-	return &Signer{key: key}
+	return &Signer{key: newSigningKey(key)}
 }
 
 // DeriveKey turns the instance's symmetric key into the tracking key.
@@ -68,7 +96,7 @@ func DeriveKey(symmetricKey string) []byte {
 func (s *Signer) SetKey(key []byte) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.key = key
+	s.key = newSigningKey(key)
 }
 
 // HasKey reports whether this signer can produce a signature that will still
@@ -76,28 +104,42 @@ func (s *Signer) SetKey(key []byte) {
 func (s *Signer) HasKey() bool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return len(s.key) > 0
+	return len(s.key.key) > 0
 }
 
-func (s *Signer) mac(link Link) ([]byte, error) {
+// mac writes the link's HMAC into sum.
+func (s *Signer) mac(link Link, sum *[sha256.Size]byte) error {
 	s.mu.RLock()
-	defer s.mu.RUnlock()
-	if len(s.key) == 0 {
-		return nil, ErrNoKey
+	k := s.key
+	s.mu.RUnlock()
+	if len(k.key) == 0 {
+		return ErrNoKey
 	}
-	mac := hmac.New(sha256.New, s.key)
-	mac.Write([]byte(canonical(link)))
-	return mac.Sum(nil), nil
+
+	m := k.macs.Get().(*macState)
+	m.h.Reset()
+	m.buf = appendCanonical(m.buf[:0], link)
+	m.h.Write(m.buf)
+	m.h.Sum(m.sum[:0])
+	*sum = m.sum
+	k.macs.Put(m)
+	return nil
 }
 
 // Sign returns the signature for a link, or "" if this signer has no key.
 func (s *Signer) Sign(link Link) string {
-	sum, err := s.mac(link)
-	if err != nil {
+	var sum [sha256.Size]byte
+	if err := s.mac(link, &sum); err != nil {
 		return ""
 	}
-	return base64.RawURLEncoding.EncodeToString(sum)
+	var out [signatureLen]byte
+	base64.RawURLEncoding.Encode(out[:], sum[:])
+	return string(out[:])
 }
+
+// signatureLen is the encoded length of a signature: unpadded base64 of a
+// SHA-256 sum, 43 characters.
+const signatureLen = (sha256.Size*8 + 5) / 6
 
 // Verify checks a signature against a link.
 func (s *Signer) Verify(link Link, signature string) error {
@@ -110,11 +152,11 @@ func (s *Signer) Verify(link Link, signature string) error {
 		return ErrBadSignature
 	}
 
-	sum, err := s.mac(link)
-	if err != nil {
+	var sum [sha256.Size]byte
+	if err := s.mac(link, &sum); err != nil {
 		return err
 	}
-	if !hmac.Equal(provided, sum) {
+	if !hmac.Equal(provided, sum[:]) {
 		return ErrBadSignature
 	}
 	return nil
@@ -124,13 +166,20 @@ func (s *Signer) Verify(link Link, signature string) error {
 // byte that cannot appear in any of them, so no combination of values can be
 // rearranged into another valid link.
 func canonical(link Link) string {
-	return strings.Join([]string{
-		link.Kind,
-		link.TenantID,
-		link.MessageID,
-		link.Recipient,
-		link.TargetURL,
-	}, "\x00")
+	return string(appendCanonical(nil, link))
+}
+
+// appendCanonical appends canonical(link) to b.
+func appendCanonical(b []byte, link Link) []byte {
+	b = append(b, link.Kind...)
+	b = append(b, 0)
+	b = append(b, link.TenantID...)
+	b = append(b, 0)
+	b = append(b, link.MessageID...)
+	b = append(b, 0)
+	b = append(b, link.Recipient...)
+	b = append(b, 0)
+	return append(b, link.TargetURL...)
 }
 
 // ValidateTarget rejects redirect targets that are not ordinary web links.
