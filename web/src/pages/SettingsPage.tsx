@@ -32,7 +32,6 @@ import {
   IconWorld,
 } from '@tabler/icons-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import { useAdaptedForm } from '../lib/form/useAdaptedForm';
 import { settingsService } from '../services/settings';
 import { notifications } from '@mantine/notifications';
@@ -249,7 +248,7 @@ export const SettingsPage: React.FC = () => {
                 </Group>
                 <Text size="sm" c="dimmed" mb="md">
                   Panmail checks GitHub for new releases every few hours and shows them on the{' '}
-                  <Anchor component={Link} to="/about" size="sm">About</Anchor> page. Installing one
+                  <Anchor href="/about" size="sm">About</Anchor> page. Installing one
                   restarts the gateway. Only servers installed from the .deb or .rpm package can
                   install updates themselves; containers and other installs are told the command to run.
                 </Text>

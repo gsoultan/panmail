@@ -35,7 +35,6 @@ import {
   IconSettings,
 } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import { notifications } from '@mantine/notifications';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 import type { Timestamp } from '@bufbuild/protobuf/wkt';
@@ -213,7 +212,7 @@ const UpdatesPanel: React.FC<{ serverVersion?: string }> = ({ serverVersion }) =
               {automatic
                 ? 'New releases are installed automatically when they are found.'
                 : 'New releases are shown here; installing one is your click.'}{' '}
-              <Anchor component={Link} to="/settings" size="sm">
+              <Anchor href="/settings" size="sm">
                 <IconSettings size={14} style={{ verticalAlign: 'text-bottom', marginRight: 4 }} />Change in Settings
               </Anchor>
             </Text>

@@ -47,10 +47,6 @@ mock.module('../services/settings', () => ({
   settingsService: { getSettings: async () => ({ updateMode: UpdateMode.MANUAL }) },
 }));
 
-mock.module('@tanstack/react-router', () => ({
-  Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
-}));
-
 const { useAuthStore } = await import('../store/authStore');
 const { AboutPage } = await import('./AboutPage');
 
