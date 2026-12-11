@@ -19,6 +19,23 @@ const (
 	DefaultReadTimeout     = 60 * time.Second
 	DefaultWriteTimeout    = 60 * time.Second
 	DefaultShutdownTimeout = 15 * time.Second
+
+	// DefaultMaxConnections caps open connections. Each one is a goroutine
+	// and its buffers whether or not it ever sends; without a cap, a client
+	// that opens connections faster than they close holds as many as it likes.
+	DefaultMaxConnections = 100
+
+	// DefaultMaxConcurrentData caps how many messages are read and parsed at
+	// once. A message is held in memory while it is parsed, at about twice its
+	// size, so this is what bounds the listener's memory: 8 messages of the
+	// default 25 MiB is roughly 400 MiB at worst, where before it was the
+	// connection count times that.
+	DefaultMaxConcurrentData = 8
+
+	// DefaultDataWait is how long a message waits for a parsing slot before
+	// the client is told to try again later, well inside the client's own
+	// read timeout.
+	DefaultDataWait = 30 * time.Second
 )
 
 // ErrInsecureAuthWithoutTLS is returned when a Config would put API keys on
@@ -55,6 +72,13 @@ type Config struct {
 	// MaxAttachments bounds how many parts one message may carry.
 	MaxAttachments int
 
+	// MaxConnections caps open connections; see DefaultMaxConnections.
+	MaxConnections int
+
+	// MaxConcurrentData caps messages read and parsed at once; see
+	// DefaultMaxConcurrentData.
+	MaxConcurrentData int
+
 	ReadTimeout  time.Duration
 	WriteTimeout time.Duration
 }
@@ -76,6 +100,12 @@ func (c Config) withDefaults() (Config, error) {
 	}
 	if c.MaxAttachments <= 0 {
 		c.MaxAttachments = DefaultMaxAttachments
+	}
+	if c.MaxConnections <= 0 {
+		c.MaxConnections = DefaultMaxConnections
+	}
+	if c.MaxConcurrentData <= 0 {
+		c.MaxConcurrentData = DefaultMaxConcurrentData
 	}
 	if c.ReadTimeout <= 0 {
 		c.ReadTimeout = DefaultReadTimeout
