@@ -130,3 +130,48 @@ func TestLosingTheClaimMidSendStopsItAndSettlesNothing(t *testing.T) {
 		t.Error("the row was deleted after the claim was lost")
 	}
 }
+
+// A message that starts right after its batch was claimed is not confirmed
+// first: the lease it was just given cannot have lapsed, and the first renewal
+// is due long before it could. Confirming it anyway was one UPDATE per message.
+func TestAFreshClaimIsNotConfirmedBeforeSending(t *testing.T) {
+	outbox := &workerMockOutboxRepo{renew: func() (bool, error) { return false, nil }}
+	send := &countingSends{}
+	w := NewQueueWorker(outbox, send, &mockSuppressionUsecase{}, &mockTenantUsecase{}, time.Second).(*queueWorker)
+
+	email := &entities.OutboxEmail{
+		ID: "fresh", TenantID: "tenant1", Request: leaseTestRequest(t), ClaimToken: "a",
+		ClaimedAt: time.Now(),
+	}
+	outbox.emails = []*entities.OutboxEmail{email}
+	w.processEmail(context.Background(), email)
+
+	if n := outbox.renewals.Load(); n != 0 {
+		t.Errorf("a claim made just now was renewed %d time(s) before a send this short", n)
+	}
+	if n := send.sends.Load(); n != 1 {
+		t.Errorf("the freshly claimed message was sent %d time(s), want 1", n)
+	}
+}
+
+// A message that waited for a slot as long as a renewal period is confirmed
+// before it is sent, and not sent if someone else owns it now.
+func TestAClaimThatWaitedIsConfirmedBeforeSending(t *testing.T) {
+	outbox := &workerMockOutboxRepo{renew: func() (bool, error) { return false, nil }}
+	send := &countingSends{}
+	w := NewQueueWorker(outbox, send, &mockSuppressionUsecase{}, &mockTenantUsecase{}, time.Second).(*queueWorker)
+
+	email := &entities.OutboxEmail{
+		ID: "waited", TenantID: "tenant1", Request: leaseTestRequest(t), ClaimToken: "a",
+		ClaimedAt: time.Now().Add(-w.leaseRenewEvery - time.Second),
+	}
+	outbox.emails = []*entities.OutboxEmail{email}
+	w.processEmail(context.Background(), email)
+
+	if n := outbox.renewals.Load(); n != 1 {
+		t.Errorf("a claim that waited a renewal period was confirmed %d time(s), want 1", n)
+	}
+	if n := send.sends.Load(); n != 0 {
+		t.Errorf("a message claimed elsewhere was sent %d time(s)", n)
+	}
+}

@@ -158,10 +158,14 @@ func (w *queueWorker) Start(ctx context.Context) {
 }
 
 func (w *queueWorker) processPending(ctx context.Context) int {
+	claimedAt := time.Now()
 	emails, err := w.outboxRepo.ClaimPending(ctx, outboxBatchSize, w.lease)
 	if err != nil {
 		slog.Error("failed to claim pending outbox emails", "error", err)
 		return 0
+	}
+	for _, e := range emails {
+		e.ClaimedAt = claimedAt
 	}
 
 	count := len(emails)
@@ -169,7 +173,9 @@ func (w *queueWorker) processPending(ctx context.Context) int {
 		return 0
 	}
 
-	slog.Info("queue worker processing batch", "count", count)
+	if debugLogging(ctx) {
+		slog.Debug("queue worker processing batch", "count", count)
+	}
 
 	// A send that has started must be allowed to finish.
 	//
@@ -193,35 +199,54 @@ func (w *queueWorker) processPending(ctx context.Context) int {
 	})
 	defer stopDrainTimer()
 
-	var wg sync.WaitGroup
-	sem := make(chan struct{}, outboxConcurrency)
-
-	for _, e := range emails {
-		wg.Add(1)
-		go func(email *entities.OutboxEmail) {
-			defer wg.Done()
-			defer recoverEmail(email.ID)
-
-			select {
-			case sem <- struct{}{}:
-				defer func() { <-sem }()
-				w.processEmail(batchCtx, email)
-			// Deliberately the parent context, not the batch one: a message
-			// that has not started has not been attempted, so dropping it
-			// risks nothing. It stays claimed, the lease expires, and it is
-			// picked up again. Waiting for the whole batch would turn every
-			// shutdown into a full drain of 500 messages.
-			//
-			// A message waiting here is not holding its lease alive. If the
-			// wait outlasts it, another replica may claim the message, and
-			// processEmail finds that out before sending -- see holdLease.
-			case <-ctx.Done():
-			}
-		}(e)
-	}
-	wg.Wait()
+	// Deliberately the parent context that stops new starts, not the batch
+	// one: a message that has not started has not been attempted, so dropping
+	// it risks nothing. It stays claimed, the lease expires, and it is picked
+	// up again. Waiting for the whole batch would turn every shutdown into a
+	// full drain of 500 messages.
+	//
+	// A message waiting its turn is not holding its lease alive. If the wait
+	// outlasts it, another replica may claim the message, and processEmail
+	// finds that out before sending -- see holdLease.
+	drainBatch(ctx, count, outboxConcurrency, func(i int) {
+		w.processClaimed(batchCtx, emails[i])
+	})
 
 	return count
+}
+
+// drainBatch runs process for 0..n-1 on at most workers goroutines, and
+// returns once every started call has finished. Once stop is done, no new
+// call starts.
+//
+// A fixed set of workers rather than a goroutine per message parked on a
+// semaphore: 500 claimed rows used to be 500 goroutines, 300 of them only
+// waiting, each with its stack.
+func drainBatch(stop context.Context, n, workers int, process func(i int)) {
+	workers = min(workers, n)
+	var next atomic.Int64
+	var wg sync.WaitGroup
+	wg.Add(workers)
+	for range workers {
+		go func() {
+			defer wg.Done()
+			for stop.Err() == nil {
+				i := int(next.Add(1)) - 1
+				if i >= n {
+					return
+				}
+				process(i)
+			}
+		}()
+	}
+	wg.Wait()
+}
+
+// processClaimed runs one message with its own panic guard, so a panic costs
+// that message and not the worker draining the rest of the batch.
+func (w *queueWorker) processClaimed(ctx context.Context, email *entities.OutboxEmail) {
+	defer recoverEmail(email.ID)
+	w.processEmail(ctx, email)
 }
 
 // recoverEmail keeps one malformed message from taking the process down. An
@@ -249,7 +274,9 @@ func (w *queueWorker) processEmail(ctx context.Context, e *entities.OutboxEmail)
 	// claim for that long.
 	sendCtx := lease.ctx
 
-	slog.Info("worker processing email", "id", e.ID, "tenant_id", e.TenantID, "retry_count", e.RetryCount)
+	if debugLogging(ctx) {
+		slog.Debug("worker processing email", "id", e.ID, "tenant_id", e.TenantID, "retry_count", e.RetryCount)
+	}
 
 	var req panmailv1.SendEmailRequest
 	if err := protojson.Unmarshal(e.Request, &req); err != nil {
@@ -272,7 +299,9 @@ func (w *queueWorker) processEmail(ctx context.Context, e *entities.OutboxEmail)
 	}
 
 	if err == nil && res != nil {
-		slog.Info("email sent successfully from worker", "id", e.ID)
+		if debugLogging(ctx) {
+			slog.Debug("email sent successfully from worker", "id", e.ID)
+		}
 		w.deleteOutbox(ctx, e.ID)
 		return
 	}

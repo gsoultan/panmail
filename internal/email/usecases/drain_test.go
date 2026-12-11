@@ -2,6 +2,7 @@ package usecases
 
 import (
 	"context"
+	"runtime"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -94,24 +95,62 @@ func TestAMessageThatNeverStartedIsLeftForTheLease(t *testing.T) {
 	defer done()
 
 	var started atomic.Int64
-	sem := make(chan struct{}, 1)
-	sem <- struct{}{} // saturated: the next message cannot start
-
-	cancel()
-
-	// This is the select in processPending. The waiting message gives up on
-	// the parent context, deliberately, rather than the batch one.
-	select {
-	case sem <- struct{}{}:
+	// One worker, so the second message waits for the first. The signal
+	// arrives while the first is in flight.
+	drainBatch(ctx, 2, 1, func(int) {
 		started.Add(1)
-	case <-ctx.Done():
-	}
+		cancel()
+	})
 
-	if started.Load() != 0 {
-		t.Error("a message started after the shutdown signal")
+	if got := started.Load(); got != 1 {
+		t.Errorf("%d messages started, want only the one in flight at the signal", got)
 	}
 	// And the batch context is still live for the one that did start.
 	if batchCtx.Err() != nil {
 		t.Error("the in-flight send was cancelled along with the queued one")
+	}
+}
+
+// A claimed batch of 500 used to be 500 goroutines, most of them parked on a
+// semaphore. The pool is the concurrency limit and nothing more.
+func TestABatchRunsOnAFixedSetOfWorkers(t *testing.T) {
+	const n, workers = 500, 8
+	var running, peak, done atomic.Int64
+	gate := make(chan struct{})
+	before := runtime.NumGoroutine()
+
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		drainBatch(context.Background(), n, workers, func(int) {
+			now := running.Add(1)
+			for {
+				p := peak.Load()
+				if now <= p || peak.CompareAndSwap(p, now) {
+					break
+				}
+			}
+			<-gate
+			running.Add(-1)
+			done.Add(1)
+		})
+	}()
+
+	// Let every worker block, then look.
+	deadline := time.Now().Add(5 * time.Second)
+	for running.Load() < workers && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	if extra := runtime.NumGoroutine() - before; extra > workers+1 {
+		t.Errorf("%d goroutines for a batch of %d, want the %d workers and the runner", extra, n, workers)
+	}
+	close(gate)
+	<-finished
+
+	if got := done.Load(); got != n {
+		t.Errorf("processed %d of %d", got, n)
+	}
+	if got := peak.Load(); got > workers {
+		t.Errorf("%d ran at once, want at most %d", got, workers)
 	}
 }

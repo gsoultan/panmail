@@ -341,9 +341,18 @@ func (r *templateRenderer) Render(tpl string, data any, isHTML bool) (string, er
 	if !ok {
 		var err error
 		rayTpl, err = raymond.Parse(tpl)
-		if err == nil {
-			r.raymondCache.Put(rayKey, rayTpl)
+		// A failure is cached too, as nil, and not only to save the parse.
+		// raymond's lexer runs on its own goroutine and sends each token on an
+		// unbuffered channel; when the parser gives up early, that goroutine
+		// blocks on its next send forever. Go-syntax templates such as
+		// "Hello {{.Name}}" are exactly that case, so every render of one
+		// leaked a goroutine, once per recipient. Remembering the failure
+		// bounds it to one per distinct template per cache lifetime. The leak
+		// itself is raymond's and is fixed only there.
+		if err != nil {
+			rayTpl = nil
 		}
+		r.raymondCache.Put(rayKey, rayTpl)
 	}
 
 	if rayTpl != nil {

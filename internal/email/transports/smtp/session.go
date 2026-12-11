@@ -147,6 +147,14 @@ func (s *session) Data(r io.Reader) error {
 	// already go to is the honest sender to use. It stays subject to the
 	// provider's allowed senders check, so this forgives a missing header
 	// without forgiving a spoofed one.
+	// A slot before the message is read: parsing holds it in memory, and the
+	// slots are what bound how many are held at once.
+	release, err := s.server.acquireDataSlot()
+	if err != nil {
+		return err
+	}
+	defer release()
+
 	parsed, err := s.server.parser.Parse(r, s.from)
 	if err != nil {
 		if errors.Is(err, mime.ErrNoFrom) {

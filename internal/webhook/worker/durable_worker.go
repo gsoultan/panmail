@@ -246,12 +246,23 @@ func (w *DurableWorker) Enqueue(tenantID string, event panmailv1.WebhookTriggerE
 // when it was sent, and the event's own data. Shared with the test sender so a
 // test notification has exactly the shape of a real one.
 func Envelope(tenantID string, event panmailv1.WebhookTriggerEvent, payload any, now time.Time) ([]byte, error) {
-	return json.Marshal(map[string]any{
-		"event":     event.String(),
-		"tenant_id": tenantID,
-		"timestamp": now.Unix(),
-		"data":      payload,
+	return json.Marshal(envelope{
+		Data:      payload,
+		Event:     event.String(),
+		TenantID:  tenantID,
+		Timestamp: now.Unix(),
 	})
+}
+
+// envelope is the body's shape. It was a map[string]any, which encoding/json
+// writes with its keys sorted; the fields are declared in that same order, so
+// subscribers receive byte-for-byte what they always did, without the map and
+// a box for every value. TestTheEnvelopeKeepsItsWireFormat holds that.
+type envelope struct {
+	Data      any    `json:"data"`
+	Event     string `json:"event"`
+	TenantID  string `json:"tenant_id"`
+	Timestamp int64  `json:"timestamp"`
 }
 
 // Trigger asks the loop to run now rather than at the next tick.

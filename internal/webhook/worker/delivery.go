@@ -4,7 +4,6 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
 	"net/http"
 	"strconv"
 	"time"
@@ -77,9 +76,18 @@ const (
 // receiver having to guess which one it is looking at.
 func sign(secret string, timestamp int64, body []byte) string {
 	mac := hmac.New(sha256.New, []byte(secret))
-	fmt.Fprintf(mac, "%d.", timestamp)
+	var scratch [24]byte
+	mac.Write(append(strconv.AppendInt(scratch[:0], timestamp, 10), '.'))
 	mac.Write(body)
-	return "sha256=" + hex.EncodeToString(mac.Sum(nil))
+
+	// Built in one buffer and converted once, rather than a Sum slice, a hex
+	// string and the concatenation of the two.
+	const prefix = "sha256="
+	var sum [sha256.Size]byte
+	var out [len(prefix) + 2*sha256.Size]byte
+	copy(out[:], prefix)
+	hex.Encode(out[len(prefix):], mac.Sum(sum[:0]))
+	return string(out[:])
 }
 
 // applySignature sets the headers a receiver needs to trust the request.

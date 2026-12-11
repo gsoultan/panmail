@@ -2,14 +2,12 @@ package logging
 
 import (
 	"context"
-	"os"
 	"testing"
 	"time"
 )
 
 func TestPebbleStore(t *testing.T) {
-	dir := "test_logs.db"
-	defer os.RemoveAll(dir)
+	dir := t.TempDir()
 
 	store, err := NewPebbleStore(dir)
 	if err != nil {
@@ -51,8 +49,7 @@ func TestPebbleStore(t *testing.T) {
 }
 
 func TestPebbleStore_ClosePanic(t *testing.T) {
-	dir := "test_logs_panic.db"
-	defer os.RemoveAll(dir)
+	dir := t.TempDir()
 
 	store, err := NewPebbleStore(dir)
 	if err != nil {
@@ -74,8 +71,7 @@ func TestPebbleStore_ClosePanic(t *testing.T) {
 }
 
 func TestPebbleStore_Subscribe(t *testing.T) {
-	dir := "test_logs_sub.db"
-	defer os.RemoveAll(dir)
+	dir := t.TempDir()
 
 	store, err := NewPebbleStore(dir)
 	if err != nil {

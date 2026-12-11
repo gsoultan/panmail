@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gsoultan/panmail/pkg/allocbudget"
 	"github.com/gsoultan/panmail/pkg/tracking"
 )
 
@@ -70,17 +71,18 @@ func TestRewriteLinksMatchesEachLinkOnce(t *testing.T) {
 		t.Fatal("an anchor or a mailto: link was rewritten")
 	}
 
-	allocs := testing.AllocsPerRun(20, func() {
+	allocbudget.Check(t, "rewriting 50 links", links*rewriteAllocsPerLinkBudget+rewriteAllocsFixedBudget, func() {
 		_ = u.rewriteLinks(body, testTenantID, "msg-1", recipient, encoded)
 	})
-	if perLink := allocs / links; perLink > rewriteAllocsPerLinkBudget {
-		t.Errorf("rewriting allocated %.1f times per link, over the budget of %d", perLink, rewriteAllocsPerLinkBudget)
-	}
 }
 
-// About 15 per link today, almost all of them signing the link. The old
-// two-pass version with Sprintf was 20.
-const rewriteAllocsPerLinkBudget = 17
+// 6 per link: the match, the escaped target and the signature string. It was
+// 15 while every link built its own HMAC, and 20 before that with Sprintf.
+// The fixed part is the output buffer and the match list.
+const (
+	rewriteAllocsPerLinkBudget = 6
+	rewriteAllocsFixedBudget   = 3
+)
 
 // The single pass must produce exactly what the old one did: the click handler
 // verifies what the send path signed, and a link rewritten differently is a
@@ -116,6 +118,33 @@ func TestRewriteLinksOutputIsUnchanged(t *testing.T) {
 	} {
 		if got, want := u.rewriteLinks(body, testTenantID, "msg-1", recipient, encoded), reference(body); got != want {
 			t.Errorf("rewriteLinks(%q)\n got %q\nwant %q", body, got, want)
+		}
+	}
+}
+
+// The pixel is built in one buffer now; it must be exactly what the Sprintf
+// and concatenation produced, before </body> when there is one and at the
+// end when there is not.
+func TestThePixelIsUnchanged(t *testing.T) {
+	u := linkRewriter()
+	signature := u.trackingSigner.Sign(tracking.Link{
+		Kind: trackingKindOpen, TenantID: testTenantID, MessageID: "msg-1", Recipient: "someone@example.com",
+	})
+	pixel := fmt.Sprintf(
+		`<img src="%s/track/open/%s/%s/%s?%s=%s" width="1" height="1" style="display:none">`,
+		u.baseURL(), testTenantID, "msg-1", "c29tZW9uZQ", tracking.SignatureParam, signature,
+	)
+	for _, body := range []string{
+		"<html><body><p>hi</p></body></html>",
+		"<p>no body tag</p>",
+		"<body>a</body><body>b</body>",
+	} {
+		want := body + pixel
+		if idx := strings.LastIndex(body, "</body>"); idx != -1 {
+			want = body[:idx] + pixel + body[idx:]
+		}
+		if got := u.injectPixel(body, testTenantID, "msg-1", "someone@example.com", "c29tZW9uZQ"); got != want {
+			t.Errorf("injectPixel(%q)\n got %s\nwant %s", body, got, want)
 		}
 	}
 }

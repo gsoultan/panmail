@@ -500,7 +500,7 @@ so a pass costs seconds and a flat amount of memory whatever the store's size.
 
 **But the directory will not shrink to match.** A Pebble store is sstables plus
 write-ahead log, and in the same run the WAL was 370 MiB of the 474. The
-memtable is 64 MiB and the writer commits without syncing, so most recent data
+memtable was 64 MiB and the writer commits without syncing, so most recent data
 sits in a WAL rather than in any file a compaction can rewrite — and Pebble
 recycles those files instead of deleting them, so they survive a restart. In
 that run the settled total was 256 MiB, of which 246 MiB was WAL holding 9.8 MiB
@@ -512,8 +512,13 @@ Retention returns the live data and nothing else.
 #### The lever, with numbers
 
 `PANMAIL_PEBBLE_MEMTABLE_MB` sets the memtable size for all three Pebble stores
-and defaults to 64, which is what panmail has always used. The memtable decides
-how much sits unflushed in a WAL, so it decides the floor.
+and defaults to 16. It defaulted to 64 until the numbers below. The memtable
+decides how much sits unflushed in a WAL, so it decides the floor.
+
+It also decides memory. Panmail builds without cgo, so Pebble allocates its
+memtables on the Go heap: three stores at 64 MiB, each able to hold a full
+memtable while the next fills, could pin up to 384 MiB, and that, not message
+handling, was most of the resting RSS. At 16 the same bound is 96 MiB.
 
 `go test -tags soak -run TestMemTableTradeoff -v
 ./internal/event/repositories/stores/pebble/` measures both directions. Writing
@@ -521,9 +526,9 @@ how much sits unflushed in a WAL, so it decides the floor.
 
 | `MEMTABLE_MB` | writes/s | total on disk | live data | WAL floor |
 | ---: | ---: | ---: | ---: | ---: |
-| 64 (default) | 39,700 | 246 MiB | 26.4 MiB | 219 MiB |
+| 64 | 39,700 | 246 MiB | 26.4 MiB | 219 MiB |
 | 32 | 39,500 | 114 MiB | 26.4 MiB | 88 MiB |
-| **16** | **35,700** | **~65 MiB** | 26.4 MiB | ~39 MiB |
+| **16 (default)** | **35,700** | **~65 MiB** | 26.4 MiB | ~39 MiB |
 | 8 | 20,800 | ~28 MiB | 26.4 MiB | ~2 MiB |
 | 4 | 20,800 | 26.4 MiB | 26.4 MiB | 0 MiB |
 
@@ -536,14 +541,15 @@ sustained delivery is 193/s, so the store is two orders of magnitude faster than
 anything upstream of it can feed. Halving a number nothing was waiting on costs
 nothing real.
 
-**Recommended: 16.** Roughly a quarter of the disk for a throughput reduction
+**16 is the default.** Roughly a quarter of the disk for a throughput reduction
 panmail cannot use. Go to 8 if disk is what is scarce — the floor essentially
-disappears and the footprint becomes the data. Stay at 64 only if you have
+disappears and the footprint becomes the data. Go back to 64 only if you have
 measured your own workload and found the write path to be the constraint, which
-these numbers say it is not.
+these numbers say it is not, and raise the memory limit by about 300 MiB when
+you do.
 
 ```
-PANMAIL_PEBBLE_MEMTABLE_MB=16
+PANMAIL_PEBBLE_MEMTABLE_MB=64
 ```
 
 Values are clamped to 1..512, and an unreadable one falls back to the default
@@ -554,6 +560,15 @@ climbs under load and comes back later. Measured over a 16-minute run of 57,500
 messages: RSS peaked at 251 MB and settled at 26 MB once the load stopped,
 while heap in use never left a 19–31 MB band. Alerting on RSS would have paged
 for a leak that did not exist. `heap_in_use_bytes` is the one to watch.
+
+**Set `GOMEMLIMIT` to about 80% of the container's memory limit.** Without it
+the runtime sizes the heap only by `GOGC`, so a burst that doubles the live heap
+doubles the next collection target with it, and a container limit can be
+reached by garbage nobody has collected yet. With it the collector works harder
+as the limit approaches instead of letting the kernel OOMKill the process. It is
+a soft limit: a heap that genuinely needs more still gets it, so it cannot cause
+an out-of-memory failure that would not have happened anyway. The shipped
+manifest sets `GOMEMLIMIT=400MiB` against a 512Mi limit.
 
 **Connection waits are normal.** A send holds no database connection while it
 is talking to SMTP — it takes one only to record the result — so two hundred

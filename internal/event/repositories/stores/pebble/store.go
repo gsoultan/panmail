@@ -22,11 +22,18 @@ import (
 )
 
 type store struct {
-	db      *pebble.DB
-	bufPool sync.Pool
-	opChan  chan any
-	stopCh  chan struct{}
-	wg      sync.WaitGroup
+	db *pebble.DB
+	// keyBuf is the writer goroutine's scratch space for building keys. Only
+	// worker uses it, so it needs no pool: the sync.Pool it replaces boxed the
+	// slice header into an interface on every Put, one allocation per event.
+	keyBuf []byte
+	// latestBuf is a second scratch key, for latest_ts, which is still needed
+	// while keyBuf builds the keys around it. Also worker-only.
+	latestBuf []byte
+
+	opChan chan any
+	stopCh chan struct{}
+	wg     sync.WaitGroup
 
 	// closeMu orders enqueueing against Close. A sender holds it for reading
 	// across its check of closed and its send, so once Close has taken it for
@@ -96,12 +103,8 @@ func NewStore(dir string) (stores.EventRepository, error) {
 		return nil, err
 	}
 	s := &store{
-		db: db,
-		bufPool: sync.Pool{
-			New: func() any {
-				return make([]byte, 0, 128)
-			},
-		},
+		db:     db,
+		keyBuf: make([]byte, 0, 256),
 		opChan: make(chan any, 20000),
 		stopCh: make(chan struct{}),
 	}
@@ -155,7 +158,10 @@ func (s *store) worker() {
 			return
 		}
 		_ = batch.Commit(nil)
-		batch = s.db.NewBatch()
+		// Reset keeps the buffer the batch grew into; NewBatch started from
+		// nothing every time, and regrowing it was a third of every byte
+		// a send allocated.
+		batch.Reset()
 		clear(batchLatestTs)
 		count = 0
 	}
@@ -230,11 +236,8 @@ func (s *store) performWrite(batch *pebble.Batch, e *entities.EmailEvent, batchL
 	// go through descendingTimestamp.
 	tsDescStr := descendingTimestamp(e.Timestamp)
 
-	buf := s.bufPool.Get().([]byte)
-	defer func() {
-		buf = buf[:0]
-		s.bufPool.Put(buf)
-	}()
+	buf := s.keyBuf[:0]
+	defer func() { s.keyBuf = buf[:0] }()
 
 	// events:{tenant_id}:{timestamp_desc}:{id}
 	buf = append(buf, "events:"...)
@@ -243,13 +246,13 @@ func (s *store) performWrite(batch *pebble.Batch, e *entities.EmailEvent, batchL
 	buf = append(buf, tsDescStr...)
 	buf = append(buf, ':')
 	buf = append(buf, e.ID...)
-	key := make([]byte, len(buf))
-	copy(key, buf)
-
 	val, err := json.Marshal(e)
 	if err != nil {
 		return err
 	}
+	// Batch operations copy their key and value, so buf is reused for every
+	// key below rather than each getting an allocation of its own.
+	_ = batch.Set(buf, val, nil)
 
 	typeStr := strings.TrimPrefix(e.Type.String(), "EMAIL_EVENT_TYPE_")
 
@@ -259,9 +262,7 @@ func (s *store) performWrite(batch *pebble.Batch, e *entities.EmailEvent, batchL
 	buf = append(buf, e.TenantID...)
 	buf = append(buf, ':')
 	buf = append(buf, typeStr...)
-	metricKey := make([]byte, len(buf))
-	copy(metricKey, buf)
-	_ = s.incrementCounter(batch, metricKey)
+	_ = s.incrementCounter(batch, buf)
 
 	// The buckets are UTC, on both sides: see bucketTime.
 	at := bucketTime(e.Timestamp)
@@ -275,9 +276,7 @@ func (s *store) performWrite(batch *pebble.Batch, e *entities.EmailEvent, batchL
 	buf = append(buf, dateStr...)
 	buf = append(buf, ':')
 	buf = append(buf, typeStr...)
-	tsKey := make([]byte, len(buf))
-	copy(tsKey, buf)
-	_ = s.incrementCounter(batch, tsKey)
+	_ = s.incrementCounter(batch, buf)
 
 	// Hourly timeseries
 	hourStr := at.Format(hourLayout)
@@ -288,9 +287,7 @@ func (s *store) performWrite(batch *pebble.Batch, e *entities.EmailEvent, batchL
 	buf = append(buf, hourStr...)
 	buf = append(buf, ':')
 	buf = append(buf, typeStr...)
-	hourKey := make([]byte, len(buf))
-	copy(hourKey, buf)
-	_ = s.incrementCounter(batch, hourKey)
+	_ = s.incrementCounter(batch, buf)
 
 	// Minute timeseries
 	minuteStr := at.Format(minuteLayout)
@@ -301,11 +298,7 @@ func (s *store) performWrite(batch *pebble.Batch, e *entities.EmailEvent, batchL
 	buf = append(buf, minuteStr...)
 	buf = append(buf, ':')
 	buf = append(buf, typeStr...)
-	minuteKey := make([]byte, len(buf))
-	copy(minuteKey, buf)
-	_ = s.incrementCounter(batch, minuteKey)
-
-	_ = batch.Set(key, val, nil)
+	_ = s.incrementCounter(batch, buf)
 
 	// event_id index
 	buf = buf[:0]
@@ -336,17 +329,25 @@ func (s *store) performWrite(batch *pebble.Batch, e *entities.EmailEvent, batchL
 		buf = append(buf, tsDescStr...)
 		buf = append(buf, ':')
 		buf = append(buf, e.ID...)
-		msgEventKey := make([]byte, len(buf))
-		copy(msgEventKey, buf)
-		_ = batch.Set(msgEventKey, val, nil)
+		_ = batch.Set(buf, val, nil)
 
 		// Latest events index: latest_events:{tenant_id}:{timestamp_desc}:{message_id}:{recipient}
 		// 1. Check if there is an existing latest event for this message + recipient
-		latestTsKey := []byte(fmt.Sprintf("latest_ts:%s:%s:%s", e.TenantID, e.MessageID, e.Recipient))
-		cacheKey := e.TenantID + ":" + e.MessageID + ":" + e.Recipient
+		// latest_ts:{tenant}:{message}:{recipient}; its tail after the
+		// prefix is the batch cache's key, so one buffer serves both.
+		latestTsKey := append(s.latestBuf[:0], "latest_ts:"...)
+		latestTsKey = append(latestTsKey, e.TenantID...)
+		latestTsKey = append(latestTsKey, ':')
+		latestTsKey = append(latestTsKey, e.MessageID...)
+		latestTsKey = append(latestTsKey, ':')
+		latestTsKey = append(latestTsKey, e.Recipient...)
+		s.latestBuf = latestTsKey
+		cacheKey := latestTsKey[len("latest_ts:"):]
 		oldTsStr := ""
 
-		if ts, ok := batchLatestTs[cacheKey]; ok {
+		// The map lookup converts without allocating; only an insert below
+		// copies the key.
+		if ts, ok := batchLatestTs[string(cacheKey)]; ok {
 			oldTsStr = ts
 		} else if oldTsVal, closer, err := s.db.Get(latestTsKey); err == nil {
 			oldTsStr = string(oldTsVal)
@@ -356,12 +357,22 @@ func (s *store) performWrite(batch *pebble.Batch, e *entities.EmailEvent, batchL
 		if oldTsStr == "" || tsDescStr <= oldTsStr {
 			if oldTsStr != "" {
 				// Delete old entry from the time-ordered index
-				_ = batch.Delete([]byte(fmt.Sprintf("latest_events:%s:%s:%s:%s", e.TenantID, oldTsStr, e.MessageID, e.Recipient)), nil)
+				buf = buf[:0]
+				buf = append(buf, "latest_events:"...)
+				buf = append(buf, e.TenantID...)
+				buf = append(buf, ':')
+				buf = append(buf, oldTsStr...)
+				buf = append(buf, ':')
+				buf = append(buf, e.MessageID...)
+				buf = append(buf, ':')
+				buf = append(buf, e.Recipient...)
+				_ = batch.Delete(buf, nil)
 			}
 
 			// 2. Add new entry
-			batchLatestTs[cacheKey] = tsDescStr
-			_ = batch.Set(latestTsKey, []byte(tsDescStr), nil)
+			batchLatestTs[string(cacheKey)] = tsDescStr
+			buf = append(buf[:0], tsDescStr...)
+			_ = batch.Set(latestTsKey, buf, nil)
 
 			buf = buf[:0]
 			buf = append(buf, "latest_events:"...)
@@ -372,9 +383,7 @@ func (s *store) performWrite(batch *pebble.Batch, e *entities.EmailEvent, batchL
 			buf = append(buf, e.MessageID...)
 			buf = append(buf, ':')
 			buf = append(buf, e.Recipient...)
-			latestEventKey := make([]byte, len(buf))
-			copy(latestEventKey, buf)
-			_ = batch.Set(latestEventKey, val, nil)
+			_ = batch.Set(buf, val, nil)
 		}
 	}
 
@@ -659,10 +668,12 @@ func (s *store) GetArchive(ctx context.Context, tenantID, id string) ([]byte, st
 	return content, id, nil
 }
 
+// counterOne is the operand every increment merges. Merge copies it into the
+// batch, so one shared slice serves every call.
+var counterOne = binary.LittleEndian.AppendUint64(nil, 1)
+
 func (s *store) incrementCounter(batch *pebble.Batch, key []byte) error {
-	one := make([]byte, 8)
-	binary.LittleEndian.PutUint64(one, 1)
-	return batch.Merge(key, one, nil)
+	return batch.Merge(key, counterOne, nil)
 }
 
 func (s *store) List(ctx context.Context, tenantID string, filter stores.ListFilter) ([]*entities.EmailEvent, string, error) {
