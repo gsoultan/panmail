@@ -197,7 +197,7 @@ func (p *pruneBatch) delete(key []byte) error {
 	if err := p.batch.Commit(pebble.Sync); err != nil {
 		return err
 	}
-	p.batch = p.db.NewBatch()
+	p.batch.Reset()
 	p.pending = 0
 	return nil
 }

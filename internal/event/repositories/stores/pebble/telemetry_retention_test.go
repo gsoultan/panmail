@@ -19,7 +19,9 @@ func TestPruneMinuteSeriesKeepsDaysAndHours(t *testing.T) {
 	st := s.(*store)
 
 	now := time.Now().UTC()
-	old := now.AddDate(0, 0, -45)
+	// On the hour, so old and the minute after it share an hour counter. Run
+	// at hh:59 it used to cross into the next hour and find 9 hour counters.
+	old := now.AddDate(0, 0, -45).Truncate(time.Hour)
 	var events []*entities.EmailEvent
 	for _, tenant := range []string{"tenant-a", "tenant-b", "tenant-c"} {
 		for i, at := range []time.Time{old, old.Add(time.Minute), now} {

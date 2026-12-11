@@ -8,6 +8,7 @@ import (
 	"time"
 
 	gosmtp "github.com/emersion/go-smtp"
+	"golang.org/x/net/netutil"
 
 	"github.com/gsoultan/panmail/internal/email/transports/smtp/mime"
 )
@@ -34,6 +35,13 @@ type Server struct {
 	authTimeout   time.Duration
 	sendTimeout   time.Duration
 	addr          string
+
+	// maxConnections caps the listener; see Config.MaxConnections.
+	maxConnections int
+	// dataSlots bounds messages read and parsed at once; dataWait is how long
+	// one waits for a slot. See Config.MaxConcurrentData.
+	dataSlots chan struct{}
+	dataWait  time.Duration
 }
 
 // NewServer builds a submission listener.
@@ -67,6 +75,10 @@ func NewServer(cfg Config, verifier APIKeyVerifier, sender Sender, logger *slog.
 		authTimeout:   defaultAuthTimeout,
 		sendTimeout:   defaultSendTimeout,
 		addr:          cfg.Addr,
+
+		maxConnections: cfg.MaxConnections,
+		dataSlots:      make(chan struct{}, cfg.MaxConcurrentData),
+		dataWait:       DefaultDataWait,
 	}
 
 	inner := gosmtp.NewServer(&backend{server: srv})
@@ -94,13 +106,24 @@ func (s *Server) Addr() string {
 }
 
 // Serve accepts connections on l until it is closed.
+//
+// At most MaxConnections are open at once; a connection over the cap waits in
+// the kernel's accept queue until one closes.
 func (s *Server) Serve(l net.Listener) error {
-	return s.inner.Serve(l)
+	return s.inner.Serve(netutil.LimitListener(l, s.maxConnections))
 }
 
 // ListenAndServe binds the configured address and serves it.
 func (s *Server) ListenAndServe() error {
-	return s.inner.ListenAndServe()
+	addr := s.inner.Addr
+	if addr == "" {
+		addr = ":smtp"
+	}
+	l, err := net.Listen("tcp", addr)
+	if err != nil {
+		return err
+	}
+	return s.Serve(l)
 }
 
 // Shutdown stops accepting connections and waits for the ones in flight,
@@ -121,4 +144,25 @@ func (a *loggerAdapter) Printf(format string, v ...any) {
 
 func (a *loggerAdapter) Println(v ...any) {
 	a.logger.Error("smtp server", "message", fmt.Sprint(v...))
+}
+
+// acquireDataSlot waits for room to read and parse one message, and returns
+// what gives it back. A message that cannot get one within dataWait is
+// deferred with a temporary error the client retries, rather than held until
+// the client's own timeout fires.
+func (s *Server) acquireDataSlot() (func(), error) {
+	select {
+	case s.dataSlots <- struct{}{}:
+		return func() { <-s.dataSlots }, nil
+	default:
+	}
+	timer := time.NewTimer(s.dataWait)
+	defer timer.Stop()
+	select {
+	case s.dataSlots <- struct{}{}:
+		return func() { <-s.dataSlots }, nil
+	case <-timer.C:
+		return nil, temporaryError(codeTemporaryFailure, enhancedTempFailure,
+			"Too many messages are being received at once; try again shortly")
+	}
 }

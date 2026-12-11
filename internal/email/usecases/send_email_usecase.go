@@ -655,7 +655,9 @@ func (u *sendEmailUsecase) doSend(ctx context.Context, tenantID string, req *pan
 
 	recipients := uniqueRecipients(req.To, req.Cc, req.Bcc)
 
-	slog.Info("starting actual delivery", "id", messageID, "recipient_count", len(recipients), "provider_count", len(providers))
+	if debugLogging(ctx) {
+		slog.Debug("starting actual delivery", "id", messageID, "recipient_count", len(recipients), "provider_count", len(providers))
+	}
 
 	// Suppressions made since admission. Admission checked every recipient,
 	// but the message may have sat in the outbox since -- through a backlog,
@@ -680,12 +682,39 @@ func (u *sendEmailUsecase) doSend(ctx context.Context, tenantID string, req *pan
 		return nil, err
 	}
 
+	// Everything about the copy that is the same for every recipient is built
+	// once, here, rather than per recipient and again per provider tried.
+	//
+	// Outlook hardening in particular used to run on each recipient's tracked
+	// copy: 20us and 20KB per recipient for a newsletter-sized body, producing
+	// the same markup every time. It runs on the shared body now and tracking
+	// is added to the result. The two commute except for the open pixel,
+	// which now sits after the hardening's container table instead of inside
+	// it and does not get border="0" -- it is 1x1 and display:none either way.
+	hardenedHTML := hardenForOutlook(bodyHTML)
+	textBody := []byte(bodyText)
+	var attachments []gsmail.Attachment
+	if len(req.Attachments) > 0 {
+		attachments = make([]gsmail.Attachment, 0, len(req.Attachments))
+		for _, a := range req.Attachments {
+			attachments = append(attachments, gsmail.Attachment{
+				Filename:    a.Filename,
+				ContentType: a.ContentType,
+				ContentID:   a.ContentId,
+				Data:        a.Content,
+			})
+		}
+	}
+	tracked := hardenedHTML != "" && u.baseURL() != ""
+
 	// We iterate through recipients to support individual tracking and status
 	var failures []RecipientFailure
 	delivered := 0
 	for _, recipient := range recipients {
 		if deliveredMap[recipient] {
-			slog.Info("email already delivered to recipient, skipping", "id", messageID, "recipient", recipient)
+			if debugLogging(ctx) {
+				slog.Debug("email already delivered to recipient, skipping", "id", messageID, "recipient", recipient)
+			}
 			continue
 		}
 		if dropped[recipient] || settledMap[recipient] {
@@ -706,7 +735,17 @@ func (u *sendEmailUsecase) doSend(ctx context.Context, tenantID string, req *pan
 			continue
 		}
 
-		slog.Info("processing recipient", "id", messageID, "recipient", recipient)
+		if debugLogging(ctx) {
+			slog.Debug("processing recipient", "id", messageID, "recipient", recipient)
+		}
+
+		// The tracking pixel and the signed links are personal to this
+		// address, so this much is per recipient -- but not per provider.
+		currentBodyHTML := hardenedHTML
+		if tracked {
+			currentBodyHTML = u.injectTracking(tenantID, messageID, recipient, hardenedHTML)
+		}
+		htmlBody := []byte(currentBodyHTML)
 
 		sent := false
 		var recipientErr error
@@ -716,7 +755,9 @@ func (u *sendEmailUsecase) doSend(ctx context.Context, tenantID string, req *pan
 				continue
 			}
 
-			slog.Info("trying provider", "id", messageID, "provider", p.Name, "type", p.Type.String())
+			if debugLogging(ctx) {
+				slog.Debug("trying provider", "id", messageID, "provider", p.Name, "type", p.Type.String())
+			}
 
 			sender, err := u.providerFactory.CreateSender(p)
 			if err != nil {
@@ -724,13 +765,6 @@ func (u *sendEmailUsecase) doSend(ctx context.Context, tenantID string, req *pan
 				recipientErr = err
 				continue
 			}
-
-			// Inject tracking per recipient
-			currentBodyHTML := bodyHTML
-			if currentBodyHTML != "" && u.baseURL() != "" {
-				currentBodyHTML = u.injectTracking(tenantID, messageID, recipient, currentBodyHTML)
-			}
-			currentBodyHTML = hardenForOutlook(currentBodyHTML)
 
 			// One copy per recipient, because the tracking pixel and the signed
 			// links above are personal to this address. The headers still name
@@ -752,8 +786,10 @@ func (u *sendEmailUsecase) doSend(ctx context.Context, tenantID string, req *pan
 				Cc:       visibleCc,
 				Envelope: []string{recipient},
 				Subject:  subject,
-				Body:     []byte(bodyText),
-				HTMLBody: []byte(currentBodyHTML),
+				Body:     textBody,
+				HTMLBody: htmlBody,
+				// Shared by every copy; gsmail only reads them.
+				Attachments: attachments,
 			}
 
 			// Gmail and Yahoo have required the RFC 8058 header pair from bulk
@@ -773,15 +809,6 @@ func (u *sendEmailUsecase) doSend(ctx context.Context, tenantID string, req *pan
 
 			u.setBounceRef(&msg, tenantID, messageID, recipient)
 			applyReplyHeaders(&msg, req)
-
-			for _, a := range req.Attachments {
-				msg.Attachments = append(msg.Attachments, gsmail.Attachment{
-					Filename:    a.Filename,
-					ContentType: a.ContentType,
-					ContentID:   a.ContentId,
-					Data:        a.Content,
-				})
-			}
 
 			// SENT is recorded only once the provider has actually accepted the
 			// message. Recording it before the attempt counted failures as
@@ -943,15 +970,39 @@ func (u *sendEmailUsecase) injectPixel(htmlContent, tenantID, messageID, recipie
 		Recipient: recipient,
 	})
 
-	pixel := fmt.Sprintf(
-		`<img src="%s/track/open/%s/%s/%s?%s=%s" width="1" height="1" style="display:none">`,
-		u.baseURL(), tenantID, messageID, recipientEncoded, tracking.SignatureParam, signature,
+	// The body with the pixel spliced in, built once at its final size rather
+	// than formatted as a pixel and then concatenated into a third string:
+	// <img src="<base>/track/open/<tenant>/<message>/<recipient>?<sig>=<signature>" width="1" height="1" style="display:none">
+	const (
+		pixelOpen  = `<img src="`
+		pixelPath  = "/track/open/"
+		pixelClose = `" width="1" height="1" style="display:none">`
 	)
-
-	if idx := strings.LastIndex(htmlContent, "</body>"); idx != -1 {
-		return htmlContent[:idx] + pixel + htmlContent[idx:]
+	baseURL := u.baseURL()
+	at := strings.LastIndex(htmlContent, "</body>")
+	if at == -1 {
+		at = len(htmlContent)
 	}
-	return htmlContent + pixel
+	var out strings.Builder
+	out.Grow(len(htmlContent) + len(pixelOpen) + len(baseURL) + len(pixelPath) +
+		len(tenantID) + len(messageID) + len(recipientEncoded) + len(tracking.SignatureParam) +
+		len(signature) + len(pixelClose) + 4)
+	out.WriteString(htmlContent[:at])
+	out.WriteString(pixelOpen)
+	out.WriteString(baseURL)
+	out.WriteString(pixelPath)
+	out.WriteString(tenantID)
+	out.WriteByte('/')
+	out.WriteString(messageID)
+	out.WriteByte('/')
+	out.WriteString(recipientEncoded)
+	out.WriteByte('?')
+	out.WriteString(tracking.SignatureParam)
+	out.WriteByte('=')
+	out.WriteString(signature)
+	out.WriteString(pixelClose)
+	out.WriteString(htmlContent[at:])
+	return out.String()
 }
 
 // rewriteLinks routes every web link through the click endpoint.

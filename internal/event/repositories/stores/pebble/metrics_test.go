@@ -1,7 +1,6 @@
 package pebble
 
 import (
-	"os"
 	"testing"
 	"time"
 
@@ -10,9 +9,10 @@ import (
 )
 
 func TestMetricsRealtimeAccurate(t *testing.T) {
-	dir := "test_events.db"
-	_ = os.RemoveAll(dir)
-	defer os.RemoveAll(dir)
+	// A temporary directory, not one in the package: TestNoHandlerPublishes-
+	// AnInternalError walks the source tree while packages test in parallel,
+	// and a store created and removed under it failed that walk.
+	dir := t.TempDir()
 
 	store, err := NewStore(dir)
 	if err != nil {

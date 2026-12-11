@@ -100,7 +100,7 @@ func (s *pebbleStore) worker() {
 			// Commit if batch gets too big
 			if count >= 100 {
 				_ = batch.Commit(nil)
-				batch = s.db.NewBatch()
+				batch.Reset()
 				count = 0
 			}
 
@@ -108,7 +108,7 @@ func (s *pebbleStore) worker() {
 			// Commit periodically even if batch is small
 			if count > 0 {
 				_ = batch.Commit(nil)
-				batch = s.db.NewBatch()
+				batch.Reset()
 				count = 0
 			}
 
@@ -123,7 +123,7 @@ func (s *pebbleStore) worker() {
 					count++
 					if count >= 100 {
 						_ = batch.Commit(nil)
-						batch = s.db.NewBatch()
+						batch.Reset()
 						count = 0
 					}
 				default:
@@ -288,7 +288,7 @@ func (s *pebbleStore) TruncateBefore(ctx context.Context, before time.Time) (int
 			batch.Close()
 			return removed, err
 		}
-		batch = s.db.NewBatch()
+		batch.Reset()
 		pending = 0
 	}
 

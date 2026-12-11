@@ -217,7 +217,7 @@ func buildSMTPSender(p *entities.EmailProvider) (gsmail.Sender, error) {
 		sender.DKIMConfig = &gsmail.DKIMOptions{
 			Domain:     d.GetDomain(),
 			Selector:   d.GetSelector(),
-			PrivateKey: d.GetPrivateKey(),
+			PrivateKey: dkimSigningKey(d.GetPrivateKey()),
 		}
 	}
 

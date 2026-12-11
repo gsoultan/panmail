@@ -320,7 +320,7 @@ func (s *store) TruncateMessagesBefore(ctx context.Context, before time.Time) (i
 			batch.Close()
 			return removed, err
 		}
-		batch = s.db.NewBatch()
+		batch.Reset()
 		pending = 0
 	}
 

@@ -51,16 +51,24 @@ type heldLease struct {
 // another replica to claim it. A renewal that cannot be confirmed either way --
 // the database did not answer -- is treated as not ours: leaving the message
 // costs one lease period, sending it twice cannot be taken back.
+//
+// A claim younger than leaseRenewEvery is not confirmed: its lease has at
+// least two thirds of messageLease to run, so no other worker can have taken
+// it, and the first renewal is due before it could lapse. Most messages start
+// within milliseconds of the claim, and confirming them anyway was one UPDATE
+// per message -- 1 of the 7 statements a send cost, profiled end to end.
 func (w *queueWorker) holdLease(ctx context.Context, e *entities.OutboxEmail) (*heldLease, bool) {
-	ok, err := w.renewLease(ctx, e)
-	if err != nil {
-		slog.Warn("could not confirm the claim on an outbox message; leaving it for the lease",
-			"error", err, "id", e.ID)
-		return nil, false
-	}
-	if !ok {
-		slog.Info("outbox message was claimed elsewhere while it waited; not sending it here", "id", e.ID)
-		return nil, false
+	if !w.claimIsFresh(e) {
+		ok, err := w.renewLease(ctx, e)
+		if err != nil {
+			slog.Warn("could not confirm the claim on an outbox message; leaving it for the lease",
+				"error", err, "id", e.ID)
+			return nil, false
+		}
+		if !ok {
+			slog.Info("outbox message was claimed elsewhere while it waited; not sending it here", "id", e.ID)
+			return nil, false
+		}
 	}
 
 	l := &heldLease{done: make(chan struct{}), stopped: make(chan struct{})}
@@ -94,6 +102,17 @@ func (w *queueWorker) holdLease(ctx context.Context, e *entities.OutboxEmail) (*
 		}
 	}()
 	return l, true
+}
+
+// claimIsFresh reports whether e's claim is too young to have lapsed. The
+// lease ran from no earlier than ClaimedAt, and renewals come every
+// leaseRenewEvery, so a claim younger than that still has the rest of the
+// lease and a renewal will reach it in time.
+func (w *queueWorker) claimIsFresh(e *entities.OutboxEmail) bool {
+	if e.ClaimedAt.IsZero() || w.leaseRenewEvery <= 0 || w.leaseRenewEvery >= w.lease {
+		return false
+	}
+	return time.Since(e.ClaimedAt) < w.leaseRenewEvery
 }
 
 // renewLease extends e's lease by messageLease from now. Bounded like the rest

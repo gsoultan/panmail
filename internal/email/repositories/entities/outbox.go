@@ -42,4 +42,9 @@ type OutboxEmail struct {
 	// a renewal that no longer matches means another worker has since claimed
 	// the message.
 	ClaimToken string
+
+	// ClaimedAt is when the worker asked for the claim: taken before the
+	// claim statement, so the lease it was given runs at least that long from
+	// here. Set by the worker, not the store; zero when not known.
+	ClaimedAt time.Time
 }
