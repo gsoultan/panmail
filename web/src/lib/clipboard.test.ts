@@ -51,10 +51,14 @@ describe('copyText', () => {
       selected = active.value.slice(active.selectionStart, active.selectionEnd);
       return command === 'copy';
     });
+    // Other test files share this document, and an autosize textarea leaves
+    // its hidden measuring textarea in the body for good, so the check is
+    // that copyText removes its own, not that the page holds none.
+    const before = document.querySelectorAll('textarea').length;
 
     expect(await copyText('pm_live_secret')).toBe(true);
     expect(selected).toBe('pm_live_secret');
-    expect(document.querySelectorAll('textarea')).toHaveLength(0);
+    expect(document.querySelectorAll('textarea')).toHaveLength(before);
   });
 
   test('falls back when the Clipboard API rejects', async () => {
