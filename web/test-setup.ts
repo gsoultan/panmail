@@ -13,7 +13,24 @@
  * DOMPurify itself is tested against.
  */
 import { afterEach } from 'bun:test';
-import { JSDOM } from 'jsdom';
+import * as undici from 'undici';
+
+/**
+ * jsdom 31 appends undici's `interceptors.decompress` to every window's
+ * resource dispatcher. Under `bun test`, `require('undici')` resolves to Bun's
+ * built-in undici shim, which ships `redirect`, `retry` and `dump` but not
+ * `decompress`, so constructing a JSDOM throws before any test runs. Nothing
+ * here loads a subresource over the network, so a pass-through interceptor is
+ * enough. Only filled in when missing: once Bun adds the real one, it is used.
+ *
+ * jsdom is required after the patch rather than imported, because a static
+ * import would be hoisted above it.
+ */
+const interceptors = undici.interceptors as unknown as Record<string, unknown>;
+if (typeof interceptors.decompress !== 'function') {
+  interceptors.decompress = () => (dispatch: unknown) => dispatch;
+}
+const { JSDOM } = require('jsdom') as typeof import('jsdom');
 
 // pretendToBeVisual supplies requestAnimationFrame and its cancel, which
 // Mantine's Transition schedules against and clears on unmount.

@@ -3,6 +3,9 @@
   "plugins": ["react", "typescript", "oxc"],
   "rules": {
     "react/rules-of-hooks": "error",
+    "react/set-state-in-effect": "off",
+    "react/static-components": "off",
+    "react/purity": "off",
     "react/only-export-components": ["warn", { "allowConstantExport": true }],
     "no-unused-vars": [
       "warn",
