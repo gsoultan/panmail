@@ -45,6 +45,9 @@ const (
 	// EventServiceGetPerformanceMetricsProcedure is the fully-qualified name of the EventService's
 	// GetPerformanceMetrics RPC.
 	EventServiceGetPerformanceMetricsProcedure = "/panmail.v1.EventService/GetPerformanceMetrics"
+	// EventServiceStreamDashboardProcedure is the fully-qualified name of the EventService's
+	// StreamDashboard RPC.
+	EventServiceStreamDashboardProcedure = "/panmail.v1.EventService/StreamDashboard"
 	// EventServiceListArchivesProcedure is the fully-qualified name of the EventService's ListArchives
 	// RPC.
 	EventServiceListArchivesProcedure = "/panmail.v1.EventService/ListArchives"
@@ -60,6 +63,14 @@ type EventServiceClient interface {
 	GetTimeSeriesMetrics(context.Context, *connect.Request[v1.GetTimeSeriesMetricsRequest]) (*connect.Response[v1.GetTimeSeriesMetricsResponse], error)
 	GetEvent(context.Context, *connect.Request[v1.GetEventRequest]) (*connect.Response[v1.GetEventResponse], error)
 	GetPerformanceMetrics(context.Context, *connect.Request[v1.GetPerformanceMetricsRequest]) (*connect.Response[v1.GetPerformanceMetricsResponse], error)
+	// StreamDashboard pushes what the dashboard needs to stay current, in
+	// place of polling. Each message says whether the tenant's counts have
+	// moved (refetch them when activity_version changes) and, for a super
+	// administrator who asks, the host's figures with only the samples taken
+	// since the previous message. The server ends the stream after a minute or
+	// so; reconnect with the last sample times held, and nothing already
+	// received is sent again.
+	StreamDashboard(context.Context, *connect.Request[v1.StreamDashboardRequest]) (*connect.ServerStreamForClient[v1.DashboardUpdate], error)
 	// Archive management
 	ListArchives(context.Context, *connect.Request[v1.ListArchivesRequest]) (*connect.Response[v1.ListArchivesResponse], error)
 	DownloadArchive(context.Context, *connect.Request[v1.DownloadArchiveRequest]) (*connect.Response[v1.DownloadArchiveResponse], error)
@@ -106,6 +117,12 @@ func NewEventServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(eventServiceMethods.ByName("GetPerformanceMetrics")),
 			connect.WithClientOptions(opts...),
 		),
+		streamDashboard: connect.NewClient[v1.StreamDashboardRequest, v1.DashboardUpdate](
+			httpClient,
+			baseURL+EventServiceStreamDashboardProcedure,
+			connect.WithSchema(eventServiceMethods.ByName("StreamDashboard")),
+			connect.WithClientOptions(opts...),
+		),
 		listArchives: connect.NewClient[v1.ListArchivesRequest, v1.ListArchivesResponse](
 			httpClient,
 			baseURL+EventServiceListArchivesProcedure,
@@ -128,6 +145,7 @@ type eventServiceClient struct {
 	getTimeSeriesMetrics  *connect.Client[v1.GetTimeSeriesMetricsRequest, v1.GetTimeSeriesMetricsResponse]
 	getEvent              *connect.Client[v1.GetEventRequest, v1.GetEventResponse]
 	getPerformanceMetrics *connect.Client[v1.GetPerformanceMetricsRequest, v1.GetPerformanceMetricsResponse]
+	streamDashboard       *connect.Client[v1.StreamDashboardRequest, v1.DashboardUpdate]
 	listArchives          *connect.Client[v1.ListArchivesRequest, v1.ListArchivesResponse]
 	downloadArchive       *connect.Client[v1.DownloadArchiveRequest, v1.DownloadArchiveResponse]
 }
@@ -157,6 +175,11 @@ func (c *eventServiceClient) GetPerformanceMetrics(ctx context.Context, req *con
 	return c.getPerformanceMetrics.CallUnary(ctx, req)
 }
 
+// StreamDashboard calls panmail.v1.EventService.StreamDashboard.
+func (c *eventServiceClient) StreamDashboard(ctx context.Context, req *connect.Request[v1.StreamDashboardRequest]) (*connect.ServerStreamForClient[v1.DashboardUpdate], error) {
+	return c.streamDashboard.CallServerStream(ctx, req)
+}
+
 // ListArchives calls panmail.v1.EventService.ListArchives.
 func (c *eventServiceClient) ListArchives(ctx context.Context, req *connect.Request[v1.ListArchivesRequest]) (*connect.Response[v1.ListArchivesResponse], error) {
 	return c.listArchives.CallUnary(ctx, req)
@@ -174,6 +197,14 @@ type EventServiceHandler interface {
 	GetTimeSeriesMetrics(context.Context, *connect.Request[v1.GetTimeSeriesMetricsRequest]) (*connect.Response[v1.GetTimeSeriesMetricsResponse], error)
 	GetEvent(context.Context, *connect.Request[v1.GetEventRequest]) (*connect.Response[v1.GetEventResponse], error)
 	GetPerformanceMetrics(context.Context, *connect.Request[v1.GetPerformanceMetricsRequest]) (*connect.Response[v1.GetPerformanceMetricsResponse], error)
+	// StreamDashboard pushes what the dashboard needs to stay current, in
+	// place of polling. Each message says whether the tenant's counts have
+	// moved (refetch them when activity_version changes) and, for a super
+	// administrator who asks, the host's figures with only the samples taken
+	// since the previous message. The server ends the stream after a minute or
+	// so; reconnect with the last sample times held, and nothing already
+	// received is sent again.
+	StreamDashboard(context.Context, *connect.Request[v1.StreamDashboardRequest], *connect.ServerStream[v1.DashboardUpdate]) error
 	// Archive management
 	ListArchives(context.Context, *connect.Request[v1.ListArchivesRequest]) (*connect.Response[v1.ListArchivesResponse], error)
 	DownloadArchive(context.Context, *connect.Request[v1.DownloadArchiveRequest]) (*connect.Response[v1.DownloadArchiveResponse], error)
@@ -216,6 +247,12 @@ func NewEventServiceHandler(svc EventServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(eventServiceMethods.ByName("GetPerformanceMetrics")),
 		connect.WithHandlerOptions(opts...),
 	)
+	eventServiceStreamDashboardHandler := connect.NewServerStreamHandler(
+		EventServiceStreamDashboardProcedure,
+		svc.StreamDashboard,
+		connect.WithSchema(eventServiceMethods.ByName("StreamDashboard")),
+		connect.WithHandlerOptions(opts...),
+	)
 	eventServiceListArchivesHandler := connect.NewUnaryHandler(
 		EventServiceListArchivesProcedure,
 		svc.ListArchives,
@@ -240,6 +277,8 @@ func NewEventServiceHandler(svc EventServiceHandler, opts ...connect.HandlerOpti
 			eventServiceGetEventHandler.ServeHTTP(w, r)
 		case EventServiceGetPerformanceMetricsProcedure:
 			eventServiceGetPerformanceMetricsHandler.ServeHTTP(w, r)
+		case EventServiceStreamDashboardProcedure:
+			eventServiceStreamDashboardHandler.ServeHTTP(w, r)
 		case EventServiceListArchivesProcedure:
 			eventServiceListArchivesHandler.ServeHTTP(w, r)
 		case EventServiceDownloadArchiveProcedure:
@@ -271,6 +310,10 @@ func (UnimplementedEventServiceHandler) GetEvent(context.Context, *connect.Reque
 
 func (UnimplementedEventServiceHandler) GetPerformanceMetrics(context.Context, *connect.Request[v1.GetPerformanceMetricsRequest]) (*connect.Response[v1.GetPerformanceMetricsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("panmail.v1.EventService.GetPerformanceMetrics is not implemented"))
+}
+
+func (UnimplementedEventServiceHandler) StreamDashboard(context.Context, *connect.Request[v1.StreamDashboardRequest], *connect.ServerStream[v1.DashboardUpdate]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("panmail.v1.EventService.StreamDashboard is not implemented"))
 }
 
 func (UnimplementedEventServiceHandler) ListArchives(context.Context, *connect.Request[v1.ListArchivesRequest]) (*connect.Response[v1.ListArchivesResponse], error) {
