@@ -104,6 +104,38 @@ export function parseData(text: string): { data: Record<string, string> } | { er
   return { data };
 }
 
+/** The project and account a pasted key belongs to, so the form can say
+ *  which Firebase project it is about to talk to. Null when it does not parse. */
+export function describeServiceAccount(json: string): { projectId: string; clientEmail: string } | null {
+  try {
+    const v = JSON.parse(json) as { project_id?: unknown; client_email?: unknown };
+    if (typeof v.project_id !== 'string' || typeof v.client_email !== 'string') return null;
+    return { projectId: v.project_id, clientEmail: v.client_email };
+  } catch {
+    return null;
+  }
+}
+
+export interface DataRow {
+  key: string;
+  value: string;
+}
+
+/** The data payload from the editor's rows. Blank rows are skipped; a value
+ *  without a key, or a key twice, is named so the person can fix it. */
+export function rowsToData(rows: DataRow[]): { data: Record<string, string> } | { error: string } {
+  const data: Record<string, string> = {};
+  for (const r of rows) {
+    const key = r.key.trim();
+    const value = r.value.trim();
+    if (!key && !value) continue;
+    if (!key) return { error: `The value “${value}” needs a key.` };
+    if (key in data) return { error: `The key “${key}” is used twice.` };
+    data[key] = value;
+  }
+  return { data };
+}
+
 const csvCell = (v: string | number | boolean) => {
   const s = String(v);
   return /[",\n\r]/.test(s) || /^[=+\-@]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
