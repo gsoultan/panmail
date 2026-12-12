@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file panmail/v1/event_service.proto.
  */
 export const file_panmail_v1_event_service: GenFile = /*@__PURE__*/
-  fileDesc("Ch5wYW5tYWlsL3YxL2V2ZW50X3NlcnZpY2UucHJvdG8SCnBhbm1haWwudjEiPAoTTGlzdEFyY2hpdmVzUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCSJpCgtBcmNoaXZlSW5mbxIKCgJpZBgBIAEoCRIQCghmaWxlbmFtZRgCIAEoCRIMCgRzaXplGAMgASgDEi4KCmNyZWF0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIloKFExpc3RBcmNoaXZlc1Jlc3BvbnNlEikKCGFyY2hpdmVzGAEgAygLMhcucGFubWFpbC52MS5BcmNoaXZlSW5mbxIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiJAoWRG93bmxvYWRBcmNoaXZlUmVxdWVzdBIKCgJpZBgBIAEoCSI8ChdEb3dubG9hZEFyY2hpdmVSZXNwb25zZRIPCgdjb250ZW50GAEgASgMEhAKCGZpbGVuYW1lGAIgASgJIh4KHEdldFBlcmZvcm1hbmNlTWV0cmljc1JlcXVlc3QifwoNUmVzb3VyY2VQb2ludBItCgl0aW1lc3RhbXAYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhEKCWNwdV91c2FnZRgCIAEoARIUCgxtZW1vcnlfdXNhZ2UYAyABKAQSFgoOc3lzdGVtX2xvYWRfMTUYBCABKAEiqwIKHUdldFBlcmZvcm1hbmNlTWV0cmljc1Jlc3BvbnNlEhcKD3NlbnRfcGVyX3NlY29uZBgBIAEoARIRCgljcHVfdXNhZ2UYAiABKAESFAoMbWVtb3J5X3VzYWdlGAMgASgEEhYKDnVwdGltZV9zZWNvbmRzGAQgASgEEhIKCmdvcm91dGluZXMYBSABKA0SEgoKZGlza191c2FnZRgGIAEoBBISCgpvcGVuX2ZpbGVzGAcgASgNEhEKCWNwdV9jb3JlcxgIIAEoDRIUCgx0b3RhbF9tZW1vcnkYCSABKAQSFgoOc3lzdGVtX2xvYWRfMTUYCiABKAESMwoQcmVzb3VyY2VfaGlzdG9yeRgLIAMoCzIZLnBhbm1haWwudjEuUmVzb3VyY2VQb2ludCIdCg9HZXRFdmVudFJlcXVlc3QSCgoCaWQYASABKAkiZAoQR2V0RXZlbnRSZXNwb25zZRIlCgVldmVudBgBIAEoCzIWLnBhbm1haWwudjEuRW1haWxFdmVudBIpCgdtZXNzYWdlGAIgASgLMhgucGFubWFpbC52MS5FbWFpbE1lc3NhZ2UicQoRR2V0TWV0cmljc1JlcXVlc3QSLgoKc3RhcnRfdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLAoIZW5kX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIl4KCk1ldHJpY0luZm8SCwoDa2V5GAEgASgJEg0KBWxhYmVsGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEg0KBXZhbHVlGAQgASgDEhAKCGNhdGVnb3J5GAUgASgJIrQBChJHZXRNZXRyaWNzUmVzcG9uc2USPAoHbWV0cmljcxgBIAMoCzIrLnBhbm1haWwudjEuR2V0TWV0cmljc1Jlc3BvbnNlLk1ldHJpY3NFbnRyeRIwChBleHRlbmRlZF9tZXRyaWNzGAIgAygLMhYucGFubWFpbC52MS5NZXRyaWNJbmZvGi4KDE1ldHJpY3NFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAM6AjgBIpABChtHZXRUaW1lU2VyaWVzTWV0cmljc1JlcXVlc3QSLgoKc3RhcnRfdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLAoIZW5kX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhMKC2dyYW51bGFyaXR5GAMgASgJInoKDlRpbWVTZXJpZXNEYXRhEjgKB21ldHJpY3MYASADKAsyJy5wYW5tYWlsLnYxLlRpbWVTZXJpZXNEYXRhLk1ldHJpY3NFbnRyeRouCgxNZXRyaWNzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgDOgI4ASKpAQocR2V0VGltZVNlcmllc01ldHJpY3NSZXNwb25zZRJACgRkYXRhGAEgAygLMjIucGFubWFpbC52MS5HZXRUaW1lU2VyaWVzTWV0cmljc1Jlc3BvbnNlLkRhdGFFbnRyeRpHCglEYXRhRW50cnkSCwoDa2V5GAEgASgJEikKBXZhbHVlGAIgASgLMhoucGFubWFpbC52MS5UaW1lU2VyaWVzRGF0YToCOAEirgIKEUxpc3RFdmVudHNSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJEhEKCXJlY2lwaWVudBgDIAEoCRIuCgpldmVudF90eXBlGAQgASgOMhoucGFubWFpbC52MS5FbWFpbEV2ZW50VHlwZRIuCgpzdGFydF90aW1lGAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghlbmRfdGltZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKbWVzc2FnZV9pZBgHIAEoCRITCgtsYXRlc3Rfb25seRgIIAEoCBIXCg9yZWNpcGllbnRfZXhhY3QYCSABKAgSDwoHc3ViamVjdBgKIAEoCSJVChJMaXN0RXZlbnRzUmVzcG9uc2USJgoGZXZlbnRzGAEgAygLMhYucGFubWFpbC52MS5FbWFpbEV2ZW50EhcKD25leHRfcGFnZV90b2tlbhgCIAEoCTL3BAoMRXZlbnRTZXJ2aWNlEksKCkxpc3RFdmVudHMSHS5wYW5tYWlsLnYxLkxpc3RFdmVudHNSZXF1ZXN0Gh4ucGFubWFpbC52MS5MaXN0RXZlbnRzUmVzcG9uc2USSwoKR2V0TWV0cmljcxIdLnBhbm1haWwudjEuR2V0TWV0cmljc1JlcXVlc3QaHi5wYW5tYWlsLnYxLkdldE1ldHJpY3NSZXNwb25zZRJpChRHZXRUaW1lU2VyaWVzTWV0cmljcxInLnBhbm1haWwudjEuR2V0VGltZVNlcmllc01ldHJpY3NSZXF1ZXN0GigucGFubWFpbC52MS5HZXRUaW1lU2VyaWVzTWV0cmljc1Jlc3BvbnNlEkUKCEdldEV2ZW50EhsucGFubWFpbC52MS5HZXRFdmVudFJlcXVlc3QaHC5wYW5tYWlsLnYxLkdldEV2ZW50UmVzcG9uc2USbAoVR2V0UGVyZm9ybWFuY2VNZXRyaWNzEigucGFubWFpbC52MS5HZXRQZXJmb3JtYW5jZU1ldHJpY3NSZXF1ZXN0GikucGFubWFpbC52MS5HZXRQZXJmb3JtYW5jZU1ldHJpY3NSZXNwb25zZRJRCgxMaXN0QXJjaGl2ZXMSHy5wYW5tYWlsLnYxLkxpc3RBcmNoaXZlc1JlcXVlc3QaIC5wYW5tYWlsLnYxLkxpc3RBcmNoaXZlc1Jlc3BvbnNlEloKD0Rvd25sb2FkQXJjaGl2ZRIiLnBhbm1haWwudjEuRG93bmxvYWRBcmNoaXZlUmVxdWVzdBojLnBhbm1haWwudjEuRG93bmxvYWRBcmNoaXZlUmVzcG9uc2VCogEKDmNvbS5wYW5tYWlsLnYxQhFFdmVudFNlcnZpY2VQcm90b1ABWjRnaXRodWIuY29tL2dzb3VsdGFuL3Bhbm1haWwvYXBpL3Bhbm1haWwvdjE7cGFubWFpbHYxogIDUFhYqgIKUGFubWFpbC5WMcoCClBhbm1haWxcVjHiAhZQYW5tYWlsXFYxXEdQQk1ldGFkYXRh6gILUGFubWFpbDo6VjFiBnByb3RvMw", [file_panmail_v1_event, file_google_protobuf_timestamp]);
+  fileDesc("Ch5wYW5tYWlsL3YxL2V2ZW50X3NlcnZpY2UucHJvdG8SCnBhbm1haWwudjEiPAoTTGlzdEFyY2hpdmVzUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCSJpCgtBcmNoaXZlSW5mbxIKCgJpZBgBIAEoCRIQCghmaWxlbmFtZRgCIAEoCRIMCgRzaXplGAMgASgDEi4KCmNyZWF0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIloKFExpc3RBcmNoaXZlc1Jlc3BvbnNlEikKCGFyY2hpdmVzGAEgAygLMhcucGFubWFpbC52MS5BcmNoaXZlSW5mbxIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiJAoWRG93bmxvYWRBcmNoaXZlUmVxdWVzdBIKCgJpZBgBIAEoCSI8ChdEb3dubG9hZEFyY2hpdmVSZXNwb25zZRIPCgdjb250ZW50GAEgASgMEhAKCGZpbGVuYW1lGAIgASgJIh4KHEdldFBlcmZvcm1hbmNlTWV0cmljc1JlcXVlc3QifwoNUmVzb3VyY2VQb2ludBItCgl0aW1lc3RhbXAYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhEKCWNwdV91c2FnZRgCIAEoARIUCgxtZW1vcnlfdXNhZ2UYAyABKAQSFgoOc3lzdGVtX2xvYWRfMTUYBCABKAEiqwIKHUdldFBlcmZvcm1hbmNlTWV0cmljc1Jlc3BvbnNlEhcKD3NlbnRfcGVyX3NlY29uZBgBIAEoARIRCgljcHVfdXNhZ2UYAiABKAESFAoMbWVtb3J5X3VzYWdlGAMgASgEEhYKDnVwdGltZV9zZWNvbmRzGAQgASgEEhIKCmdvcm91dGluZXMYBSABKA0SEgoKZGlza191c2FnZRgGIAEoBBISCgpvcGVuX2ZpbGVzGAcgASgNEhEKCWNwdV9jb3JlcxgIIAEoDRIUCgx0b3RhbF9tZW1vcnkYCSABKAQSFgoOc3lzdGVtX2xvYWRfMTUYCiABKAESMwoQcmVzb3VyY2VfaGlzdG9yeRgLIAMoCzIZLnBhbm1haWwudjEuUmVzb3VyY2VQb2ludCJwChZTdHJlYW1EYXNoYm9hcmRSZXF1ZXN0EhsKE2luY2x1ZGVfcGVyZm9ybWFuY2UYASABKAgSGgoSbGl2ZV9hZnRlcl91bml4X21zGAIgASgDEh0KFWhpc3RvcnlfYWZ0ZXJfdW5peF9tcxgDIAEoAyJ+ChFQZXJmb3JtYW5jZVNhbXBsZRIPCgd1bml4X21zGAEgASgDEhEKCWNwdV91c2FnZRgCIAEoARIWCg5zeXN0ZW1fbG9hZF8xNRgDIAEoARIUCgxtZW1vcnlfdXNhZ2UYBCABKAQSFwoPc2VudF9wZXJfc2Vjb25kGAUgASgBItQCChFQZXJmb3JtYW5jZVVwZGF0ZRIuCgdjdXJyZW50GAEgASgLMh0ucGFubWFpbC52MS5QZXJmb3JtYW5jZVNhbXBsZRISCgpnb3JvdXRpbmVzGAIgASgNEhIKCm9wZW5fZmlsZXMYAyABKA0SEQoJY3B1X2NvcmVzGAQgASgNEhIKCmRpc2tfdXNhZ2UYBSABKAQSFAoMdG90YWxfbWVtb3J5GAYgASgEEhYKDnVwdGltZV9zZWNvbmRzGAcgASgEEisKBGxpdmUYCCADKAsyHS5wYW5tYWlsLnYxLlBlcmZvcm1hbmNlU2FtcGxlEi4KB2hpc3RvcnkYCSADKAsyHS5wYW5tYWlsLnYxLlBlcmZvcm1hbmNlU2FtcGxlEhgKEGxpdmVfaW50ZXJ2YWxfbXMYCiABKAMSGwoTaGlzdG9yeV9pbnRlcnZhbF9tcxgLIAEoAyJfCg9EYXNoYm9hcmRVcGRhdGUSGAoQYWN0aXZpdHlfdmVyc2lvbhgBIAEoBBIyCgtwZXJmb3JtYW5jZRgCIAEoCzIdLnBhbm1haWwudjEuUGVyZm9ybWFuY2VVcGRhdGUiHQoPR2V0RXZlbnRSZXF1ZXN0EgoKAmlkGAEgASgJImQKEEdldEV2ZW50UmVzcG9uc2USJQoFZXZlbnQYASABKAsyFi5wYW5tYWlsLnYxLkVtYWlsRXZlbnQSKQoHbWVzc2FnZRgCIAEoCzIYLnBhbm1haWwudjEuRW1haWxNZXNzYWdlInEKEUdldE1ldHJpY3NSZXF1ZXN0Ei4KCnN0YXJ0X3RpbWUYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKCGVuZF90aW1lGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJeCgpNZXRyaWNJbmZvEgsKA2tleRgBIAEoCRINCgVsYWJlbBgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCRINCgV2YWx1ZRgEIAEoAxIQCghjYXRlZ29yeRgFIAEoCSK0AQoSR2V0TWV0cmljc1Jlc3BvbnNlEjwKB21ldHJpY3MYASADKAsyKy5wYW5tYWlsLnYxLkdldE1ldHJpY3NSZXNwb25zZS5NZXRyaWNzRW50cnkSMAoQZXh0ZW5kZWRfbWV0cmljcxgCIAMoCzIWLnBhbm1haWwudjEuTWV0cmljSW5mbxouCgxNZXRyaWNzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgDOgI4ASKQAQobR2V0VGltZVNlcmllc01ldHJpY3NSZXF1ZXN0Ei4KCnN0YXJ0X3RpbWUYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKCGVuZF90aW1lGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBITCgtncmFudWxhcml0eRgDIAEoCSJ6Cg5UaW1lU2VyaWVzRGF0YRI4CgdtZXRyaWNzGAEgAygLMicucGFubWFpbC52MS5UaW1lU2VyaWVzRGF0YS5NZXRyaWNzRW50cnkaLgoMTWV0cmljc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoAzoCOAEiqQEKHEdldFRpbWVTZXJpZXNNZXRyaWNzUmVzcG9uc2USQAoEZGF0YRgBIAMoCzIyLnBhbm1haWwudjEuR2V0VGltZVNlcmllc01ldHJpY3NSZXNwb25zZS5EYXRhRW50cnkaRwoJRGF0YUVudHJ5EgsKA2tleRgBIAEoCRIpCgV2YWx1ZRgCIAEoCzIaLnBhbm1haWwudjEuVGltZVNlcmllc0RhdGE6AjgBIq4CChFMaXN0RXZlbnRzUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCRIRCglyZWNpcGllbnQYAyABKAkSLgoKZXZlbnRfdHlwZRgEIAEoDjIaLnBhbm1haWwudjEuRW1haWxFdmVudFR5cGUSLgoKc3RhcnRfdGltZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLAoIZW5kX3RpbWUYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCm1lc3NhZ2VfaWQYByABKAkSEwoLbGF0ZXN0X29ubHkYCCABKAgSFwoPcmVjaXBpZW50X2V4YWN0GAkgASgIEg8KB3N1YmplY3QYCiABKAkiVQoSTGlzdEV2ZW50c1Jlc3BvbnNlEiYKBmV2ZW50cxgBIAMoCzIWLnBhbm1haWwudjEuRW1haWxFdmVudBIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkyzQUKDEV2ZW50U2VydmljZRJLCgpMaXN0RXZlbnRzEh0ucGFubWFpbC52MS5MaXN0RXZlbnRzUmVxdWVzdBoeLnBhbm1haWwudjEuTGlzdEV2ZW50c1Jlc3BvbnNlEksKCkdldE1ldHJpY3MSHS5wYW5tYWlsLnYxLkdldE1ldHJpY3NSZXF1ZXN0Gh4ucGFubWFpbC52MS5HZXRNZXRyaWNzUmVzcG9uc2USaQoUR2V0VGltZVNlcmllc01ldHJpY3MSJy5wYW5tYWlsLnYxLkdldFRpbWVTZXJpZXNNZXRyaWNzUmVxdWVzdBooLnBhbm1haWwudjEuR2V0VGltZVNlcmllc01ldHJpY3NSZXNwb25zZRJFCghHZXRFdmVudBIbLnBhbm1haWwudjEuR2V0RXZlbnRSZXF1ZXN0GhwucGFubWFpbC52MS5HZXRFdmVudFJlc3BvbnNlEmwKFUdldFBlcmZvcm1hbmNlTWV0cmljcxIoLnBhbm1haWwudjEuR2V0UGVyZm9ybWFuY2VNZXRyaWNzUmVxdWVzdBopLnBhbm1haWwudjEuR2V0UGVyZm9ybWFuY2VNZXRyaWNzUmVzcG9uc2USVAoPU3RyZWFtRGFzaGJvYXJkEiIucGFubWFpbC52MS5TdHJlYW1EYXNoYm9hcmRSZXF1ZXN0GhsucGFubWFpbC52MS5EYXNoYm9hcmRVcGRhdGUwARJRCgxMaXN0QXJjaGl2ZXMSHy5wYW5tYWlsLnYxLkxpc3RBcmNoaXZlc1JlcXVlc3QaIC5wYW5tYWlsLnYxLkxpc3RBcmNoaXZlc1Jlc3BvbnNlEloKD0Rvd25sb2FkQXJjaGl2ZRIiLnBhbm1haWwudjEuRG93bmxvYWRBcmNoaXZlUmVxdWVzdBojLnBhbm1haWwudjEuRG93bmxvYWRBcmNoaXZlUmVzcG9uc2VCogEKDmNvbS5wYW5tYWlsLnYxQhFFdmVudFNlcnZpY2VQcm90b1ABWjRnaXRodWIuY29tL2dzb3VsdGFuL3Bhbm1haWwvYXBpL3Bhbm1haWwvdjE7cGFubWFpbHYxogIDUFhYqgIKUGFubWFpbC5WMcoCClBhbm1haWxcVjHiAhZQYW5tYWlsXFYxXEdQQk1ldGFkYXRh6gILUGFubWFpbDo6VjFiBnByb3RvMw", [file_panmail_v1_event, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message panmail.v1.ListArchivesRequest
@@ -244,6 +244,183 @@ export const GetPerformanceMetricsResponseSchema: GenMessage<GetPerformanceMetri
   messageDesc(file_panmail_v1_event_service, 7);
 
 /**
+ * @generated from message panmail.v1.StreamDashboardRequest
+ */
+export type StreamDashboardRequest = Message<"panmail.v1.StreamDashboardRequest"> & {
+  /**
+   * Include the host's performance figures. Only a super administrator may
+   * ask; anyone else is refused.
+   *
+   * @generated from field: bool include_performance = 1;
+   */
+  includePerformance: boolean;
+
+  /**
+   * The newest live sample and history point the client already holds, in
+   * Unix milliseconds. Zero sends everything held.
+   *
+   * @generated from field: int64 live_after_unix_ms = 2;
+   */
+  liveAfterUnixMs: bigint;
+
+  /**
+   * @generated from field: int64 history_after_unix_ms = 3;
+   */
+  historyAfterUnixMs: bigint;
+};
+
+/**
+ * Describes the message panmail.v1.StreamDashboardRequest.
+ * Use `create(StreamDashboardRequestSchema)` to create a new message.
+ */
+export const StreamDashboardRequestSchema: GenMessage<StreamDashboardRequest> = /*@__PURE__*/
+  messageDesc(file_panmail_v1_event_service, 8);
+
+/**
+ * PerformanceSample is one reading of the host: a live sample, or for
+ * history the mean of a period's samples. Flat and without a Timestamp
+ * message, so a day of them is a few kilobytes on the wire.
+ *
+ * @generated from message panmail.v1.PerformanceSample
+ */
+export type PerformanceSample = Message<"panmail.v1.PerformanceSample"> & {
+  /**
+   * @generated from field: int64 unix_ms = 1;
+   */
+  unixMs: bigint;
+
+  /**
+   * Percent of every core together.
+   *
+   * @generated from field: double cpu_usage = 2;
+   */
+  cpuUsage: number;
+
+  /**
+   * Fifteen-minute load average, not divided by cores.
+   *
+   * @generated from field: double system_load_15 = 3;
+   */
+  systemLoad15: number;
+
+  /**
+   * Bytes of live Go heap objects in the gateway process.
+   *
+   * @generated from field: uint64 memory_usage = 4;
+   */
+  memoryUsage: bigint;
+
+  /**
+   * @generated from field: double sent_per_second = 5;
+   */
+  sentPerSecond: number;
+};
+
+/**
+ * Describes the message panmail.v1.PerformanceSample.
+ * Use `create(PerformanceSampleSchema)` to create a new message.
+ */
+export const PerformanceSampleSchema: GenMessage<PerformanceSample> = /*@__PURE__*/
+  messageDesc(file_panmail_v1_event_service, 9);
+
+/**
+ * @generated from message panmail.v1.PerformanceUpdate
+ */
+export type PerformanceUpdate = Message<"panmail.v1.PerformanceUpdate"> & {
+  /**
+   * @generated from field: panmail.v1.PerformanceSample current = 1;
+   */
+  current?: PerformanceSample | undefined;
+
+  /**
+   * @generated from field: uint32 goroutines = 2;
+   */
+  goroutines: number;
+
+  /**
+   * @generated from field: uint32 open_files = 3;
+   */
+  openFiles: number;
+
+  /**
+   * @generated from field: uint32 cpu_cores = 4;
+   */
+  cpuCores: number;
+
+  /**
+   * @generated from field: uint64 disk_usage = 5;
+   */
+  diskUsage: bigint;
+
+  /**
+   * @generated from field: uint64 total_memory = 6;
+   */
+  totalMemory: bigint;
+
+  /**
+   * @generated from field: uint64 uptime_seconds = 7;
+   */
+  uptimeSeconds: bigint;
+
+  /**
+   * Samples taken since the previous message, oldest first.
+   *
+   * @generated from field: repeated panmail.v1.PerformanceSample live = 8;
+   */
+  live: PerformanceSample[];
+
+  /**
+   * @generated from field: repeated panmail.v1.PerformanceSample history = 9;
+   */
+  history: PerformanceSample[];
+
+  /**
+   * @generated from field: int64 live_interval_ms = 10;
+   */
+  liveIntervalMs: bigint;
+
+  /**
+   * @generated from field: int64 history_interval_ms = 11;
+   */
+  historyIntervalMs: bigint;
+};
+
+/**
+ * Describes the message panmail.v1.PerformanceUpdate.
+ * Use `create(PerformanceUpdateSchema)` to create a new message.
+ */
+export const PerformanceUpdateSchema: GenMessage<PerformanceUpdate> = /*@__PURE__*/
+  messageDesc(file_panmail_v1_event_service, 10);
+
+/**
+ * @generated from message panmail.v1.DashboardUpdate
+ */
+export type DashboardUpdate = Message<"panmail.v1.DashboardUpdate"> & {
+  /**
+   * Moves whenever an event or inbound message is recorded for the tenant
+   * in scope. It is a version, not a count: compare it, do not chart it.
+   *
+   * @generated from field: uint64 activity_version = 1;
+   */
+  activityVersion: bigint;
+
+  /**
+   * Set when the request asked for it and something changed since the
+   * previous message.
+   *
+   * @generated from field: panmail.v1.PerformanceUpdate performance = 2;
+   */
+  performance?: PerformanceUpdate | undefined;
+};
+
+/**
+ * Describes the message panmail.v1.DashboardUpdate.
+ * Use `create(DashboardUpdateSchema)` to create a new message.
+ */
+export const DashboardUpdateSchema: GenMessage<DashboardUpdate> = /*@__PURE__*/
+  messageDesc(file_panmail_v1_event_service, 11);
+
+/**
  * @generated from message panmail.v1.GetEventRequest
  */
 export type GetEventRequest = Message<"panmail.v1.GetEventRequest"> & {
@@ -258,7 +435,7 @@ export type GetEventRequest = Message<"panmail.v1.GetEventRequest"> & {
  * Use `create(GetEventRequestSchema)` to create a new message.
  */
 export const GetEventRequestSchema: GenMessage<GetEventRequest> = /*@__PURE__*/
-  messageDesc(file_panmail_v1_event_service, 8);
+  messageDesc(file_panmail_v1_event_service, 12);
 
 /**
  * @generated from message panmail.v1.GetEventResponse
@@ -280,7 +457,7 @@ export type GetEventResponse = Message<"panmail.v1.GetEventResponse"> & {
  * Use `create(GetEventResponseSchema)` to create a new message.
  */
 export const GetEventResponseSchema: GenMessage<GetEventResponse> = /*@__PURE__*/
-  messageDesc(file_panmail_v1_event_service, 9);
+  messageDesc(file_panmail_v1_event_service, 13);
 
 /**
  * @generated from message panmail.v1.GetMetricsRequest
@@ -302,7 +479,7 @@ export type GetMetricsRequest = Message<"panmail.v1.GetMetricsRequest"> & {
  * Use `create(GetMetricsRequestSchema)` to create a new message.
  */
 export const GetMetricsRequestSchema: GenMessage<GetMetricsRequest> = /*@__PURE__*/
-  messageDesc(file_panmail_v1_event_service, 10);
+  messageDesc(file_panmail_v1_event_service, 14);
 
 /**
  * @generated from message panmail.v1.MetricInfo
@@ -341,7 +518,7 @@ export type MetricInfo = Message<"panmail.v1.MetricInfo"> & {
  * Use `create(MetricInfoSchema)` to create a new message.
  */
 export const MetricInfoSchema: GenMessage<MetricInfo> = /*@__PURE__*/
-  messageDesc(file_panmail_v1_event_service, 11);
+  messageDesc(file_panmail_v1_event_service, 15);
 
 /**
  * @generated from message panmail.v1.GetMetricsResponse
@@ -363,7 +540,7 @@ export type GetMetricsResponse = Message<"panmail.v1.GetMetricsResponse"> & {
  * Use `create(GetMetricsResponseSchema)` to create a new message.
  */
 export const GetMetricsResponseSchema: GenMessage<GetMetricsResponse> = /*@__PURE__*/
-  messageDesc(file_panmail_v1_event_service, 12);
+  messageDesc(file_panmail_v1_event_service, 16);
 
 /**
  * @generated from message panmail.v1.GetTimeSeriesMetricsRequest
@@ -392,7 +569,7 @@ export type GetTimeSeriesMetricsRequest = Message<"panmail.v1.GetTimeSeriesMetri
  * Use `create(GetTimeSeriesMetricsRequestSchema)` to create a new message.
  */
 export const GetTimeSeriesMetricsRequestSchema: GenMessage<GetTimeSeriesMetricsRequest> = /*@__PURE__*/
-  messageDesc(file_panmail_v1_event_service, 13);
+  messageDesc(file_panmail_v1_event_service, 17);
 
 /**
  * @generated from message panmail.v1.TimeSeriesData
@@ -409,7 +586,7 @@ export type TimeSeriesData = Message<"panmail.v1.TimeSeriesData"> & {
  * Use `create(TimeSeriesDataSchema)` to create a new message.
  */
 export const TimeSeriesDataSchema: GenMessage<TimeSeriesData> = /*@__PURE__*/
-  messageDesc(file_panmail_v1_event_service, 14);
+  messageDesc(file_panmail_v1_event_service, 18);
 
 /**
  * @generated from message panmail.v1.GetTimeSeriesMetricsResponse
@@ -426,7 +603,7 @@ export type GetTimeSeriesMetricsResponse = Message<"panmail.v1.GetTimeSeriesMetr
  * Use `create(GetTimeSeriesMetricsResponseSchema)` to create a new message.
  */
 export const GetTimeSeriesMetricsResponseSchema: GenMessage<GetTimeSeriesMetricsResponse> = /*@__PURE__*/
-  messageDesc(file_panmail_v1_event_service, 15);
+  messageDesc(file_panmail_v1_event_service, 19);
 
 /**
  * @generated from message panmail.v1.ListEventsRequest
@@ -488,7 +665,7 @@ export type ListEventsRequest = Message<"panmail.v1.ListEventsRequest"> & {
  * Use `create(ListEventsRequestSchema)` to create a new message.
  */
 export const ListEventsRequestSchema: GenMessage<ListEventsRequest> = /*@__PURE__*/
-  messageDesc(file_panmail_v1_event_service, 16);
+  messageDesc(file_panmail_v1_event_service, 20);
 
 /**
  * @generated from message panmail.v1.ListEventsResponse
@@ -510,7 +687,7 @@ export type ListEventsResponse = Message<"panmail.v1.ListEventsResponse"> & {
  * Use `create(ListEventsResponseSchema)` to create a new message.
  */
 export const ListEventsResponseSchema: GenMessage<ListEventsResponse> = /*@__PURE__*/
-  messageDesc(file_panmail_v1_event_service, 17);
+  messageDesc(file_panmail_v1_event_service, 21);
 
 /**
  * @generated from service panmail.v1.EventService
@@ -555,6 +732,22 @@ export const EventService: GenService<{
     methodKind: "unary";
     input: typeof GetPerformanceMetricsRequestSchema;
     output: typeof GetPerformanceMetricsResponseSchema;
+  },
+  /**
+   * StreamDashboard pushes what the dashboard needs to stay current, in
+   * place of polling. Each message says whether the tenant's counts have
+   * moved (refetch them when activity_version changes) and, for a super
+   * administrator who asks, the host's figures with only the samples taken
+   * since the previous message. The server ends the stream after a minute or
+   * so; reconnect with the last sample times held, and nothing already
+   * received is sent again.
+   *
+   * @generated from rpc panmail.v1.EventService.StreamDashboard
+   */
+  streamDashboard: {
+    methodKind: "server_streaming";
+    input: typeof StreamDashboardRequestSchema;
+    output: typeof DashboardUpdateSchema;
   },
   /**
    * Archive management

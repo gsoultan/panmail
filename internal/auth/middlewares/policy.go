@@ -208,9 +208,14 @@ var procedurePolicy = map[string]access{
 	panmailv1connect.EventServiceGetEventProcedure:                  {minRole: RoleViewer, scope: entities.ScopeEventsRead},
 	panmailv1connect.EventServiceGetMetricsProcedure:                {minRole: RoleViewer, scope: entities.ScopeEventsRead},
 	panmailv1connect.EventServiceGetTimeSeriesMetricsProcedure:      {minRole: RoleViewer, scope: entities.ScopeEventsRead},
-	panmailv1connect.InboundServiceListInboundEmailsProcedure:       {minRole: RoleViewer, scope: entities.ScopeInboundRead},
-	panmailv1connect.InboundServiceGetInboundEmailProcedure:         {minRole: RoleViewer, scope: entities.ScopeInboundRead},
-	panmailv1connect.SystemSettingsServiceGetSettingsProcedure:      {minRole: RoleViewer},
+	// The stream tells a reader of the counts above when to read them again.
+	// Its host figures are a super administrator's alone, as
+	// GetPerformanceMetrics is; the handler refuses anyone else who asks for
+	// them, since this table cannot express "depends on the argument".
+	panmailv1connect.EventServiceStreamDashboardProcedure:      {minRole: RoleViewer, scope: entities.ScopeEventsRead},
+	panmailv1connect.InboundServiceListInboundEmailsProcedure:  {minRole: RoleViewer, scope: entities.ScopeInboundRead},
+	panmailv1connect.InboundServiceGetInboundEmailProcedure:    {minRole: RoleViewer, scope: entities.ScopeInboundRead},
+	panmailv1connect.SystemSettingsServiceGetSettingsProcedure: {minRole: RoleViewer},
 	// The About page: version, description and copyright. Nothing secret.
 	panmailv1connect.SystemServiceGetAboutProcedure: {minRole: RoleViewer},
 

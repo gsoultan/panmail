@@ -52,6 +52,15 @@ func (u *inboundUsecase) WithBounceSigner(s *tracking.Signer) InboundUsecase {
 	return u
 }
 
+// noteActivity tells the dashboard stream the tenant's inbound count moved.
+// Asserted, so an event usecase that does not count activity, such as a test
+// double, is simply not told.
+func (u *inboundUsecase) noteActivity(tenantID string) {
+	if n, ok := u.eventUsecase.(eventusecases.ActivityNoter); ok {
+		n.NoteActivity(tenantID)
+	}
+}
+
 func (u *inboundUsecase) Process(ctx context.Context, email *panmailv1.InboundEmail, report *DeliveryReport) error {
 	ts := time.Now()
 	if email.Timestamp != nil {
@@ -144,6 +153,7 @@ func (u *inboundUsecase) Process(ctx context.Context, email *panmailv1.InboundEm
 				if writeErr := u.repo.Write(ctx, e); writeErr != nil {
 					return writeErr
 				}
+				u.noteActivity(email.TenantId)
 				if err := u.screener.Record(ctx, &record); err != nil {
 					slog.Error("failed to record a held inbound message", "error", err, "id", email.Id)
 				}
@@ -160,6 +170,9 @@ func (u *inboundUsecase) Process(ctx context.Context, email *panmailv1.InboundEm
 	}
 
 	err := u.repo.Write(ctx, e)
+	if err == nil {
+		u.noteActivity(email.TenantId)
+	}
 	if err == nil && u.webhookTrigger != nil {
 		u.webhookTrigger.Enqueue(email.TenantId, panmailv1.WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_MAIL_INBOUND, email)
 	}

@@ -3,8 +3,6 @@ package usecases
 import (
 	"context"
 	"log/slog"
-	"os"
-	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -20,7 +18,6 @@ import (
 	"github.com/gsoultan/panmail/internal/redact"
 	"github.com/gsoultan/panmail/pkg/emailutil"
 	"github.com/shirou/gopsutil/v4/cpu"
-	"github.com/shirou/gopsutil/v4/load"
 	"github.com/shirou/gopsutil/v4/mem"
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -36,12 +33,14 @@ type processEventUsecase struct {
 	suppressions   Suppressor
 
 	sentCounter atomic.Uint64
-	sentPerSec  atomic.Pointer[float64]
 	startTime   time.Time
-	cpuUsage    atomic.Pointer[float64]
 	cpuCores    atomic.Uint32
 	totalMemory atomic.Uint64
-	load15      atomic.Pointer[float64]
+
+	// live is what the performance tracker last saw, and activity counts
+	// what has been recorded per tenant; the dashboard stream reads both.
+	live     *liveState
+	activity activityFeed
 
 	providerNames sync.Map // cache: tenantID+providerID -> providerName
 
@@ -98,11 +97,8 @@ func NewProcessEventUsecase(
 		providerRepo:   providerRepo,
 		webhookTrigger: webhookTrigger,
 		startTime:      time.Now(),
+		live:           newLiveState(),
 	}
-	zero := 0.0
-	u.sentPerSec.Store(&zero)
-	u.cpuUsage.Store(&zero)
-	u.load15.Store(&zero)
 
 	// Initial collection for static metrics
 	if cores, err := cpu.Counts(true); err == nil {
@@ -149,86 +145,6 @@ func (u *processEventUsecase) Close() error {
 		<-u.trackerDone
 	})
 	return nil
-}
-
-func (u *processEventUsecase) startPerformanceTracker(ctx context.Context, perf, resource time.Duration) {
-	defer close(u.trackerDone)
-
-	ticker := time.NewTicker(perf)
-	defer ticker.Stop()
-
-	// Record resource metrics every 5 minutes for history
-	resourceTicker := time.NewTicker(resource)
-	defer resourceTicker.Stop()
-
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			count := u.sentCounter.Swap(0)
-			rate := float64(count) / perf.Seconds()
-			u.sentPerSec.Store(&rate)
-
-			// CPU Usage
-			if percentages, err := cpu.Percent(0, false); err == nil && len(percentages) > 0 {
-				u.cpuUsage.Store(&percentages[0])
-			}
-
-			// System Load
-			if l, err := load.Avg(); err == nil {
-				u.load15.Store(&l.Load15)
-			}
-
-		case <-resourceTicker.C:
-			var m runtime.MemStats
-			runtime.ReadMemStats(&m)
-			cpuVal := *u.cpuUsage.Load()
-			loadVal := *u.load15.Load()
-			_ = u.repo.WriteResourceMetric(ctx, cpuVal, m.Alloc, loadVal)
-		}
-	}
-}
-
-func (u *processEventUsecase) GetPerformanceMetrics(ctx context.Context) (PerformanceMetrics, error) {
-	var m runtime.MemStats
-	runtime.ReadMemStats(&m)
-
-	diskUsage := u.diskUsage()
-
-	// Try to get open files count
-	var openFiles uint32
-	if entries, err := os.ReadDir("/dev/fd"); err == nil {
-		openFiles = uint32(len(entries))
-	} else if entries, err := os.ReadDir("/proc/self/fd"); err == nil {
-		openFiles = uint32(len(entries))
-	}
-
-	// Get history for the last 24 hours
-	history, _ := u.repo.GetResourceHistory(ctx, time.Now().Add(-24*time.Hour))
-	historyPoints := make([]ResourcePoint, len(history))
-	for i, p := range history {
-		historyPoints[i] = ResourcePoint{
-			Timestamp:    p.Timestamp,
-			CPUUsage:     p.CPUUsage,
-			MemoryUsage:  p.MemoryUsage,
-			SystemLoad15: p.SystemLoad15,
-		}
-	}
-
-	return PerformanceMetrics{
-		SentPerSecond:   *u.sentPerSec.Load(),
-		CPUUsage:        *u.cpuUsage.Load(),
-		MemoryUsage:     m.Alloc,
-		UptimeSeconds:   uint64(time.Since(u.startTime).Seconds()),
-		Goroutines:      uint32(runtime.NumGoroutine()),
-		DiskUsage:       diskUsage,
-		OpenFiles:       openFiles,
-		CPUCores:        u.cpuCores.Load(),
-		TotalMemory:     u.totalMemory.Load(),
-		SystemLoad15:    *u.load15.Load(),
-		ResourceHistory: historyPoints,
-	}, nil
 }
 
 // diskUsage totals what the stores report about themselves.
@@ -344,6 +260,8 @@ func (u *processEventUsecase) RecordEvent(ctx context.Context, tenantID, provide
 	err := u.repo.Write(ctx, e)
 	if err != nil {
 		slog.Error("failed to write event to repository", "error", err, "id", e.ID, "type", e.Type.String())
+	} else {
+		u.activity.note(tenantID)
 	}
 
 	// If it's a DELIVERED event, update the message with the provider used if not already set
