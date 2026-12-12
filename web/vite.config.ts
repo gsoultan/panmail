@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { execFileSync } from 'node:child_process'
+import { pwa } from './scripts/pwa.ts'
 
 // In development Vite serves the app and forwards the gateway's own routes to
 // the Go process, which is what lets the UI keep HMR while still talking to a
@@ -49,7 +50,11 @@ const appVersion = process.env.VITE_APP_VERSION?.trim() || gitVersion()
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    // Writes dist/sw.js and the precompressed .br/.gz copies the gateway serves.
+    pwa({ swSource: 'sw/sw.js', version: appVersion }),
+  ],
   define: appVersion
     ? { 'import.meta.env.VITE_APP_VERSION': JSON.stringify(appVersion) }
     : {},
@@ -66,26 +71,28 @@ export default defineConfig({
     },
   },
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks(id) {
-          if (id.includes('node_modules')) {
-            if (id.includes('@mantine')) {
-              return 'mantine';
-            }
-            if (id.includes('@tabler/icons-react')) {
-              return 'icons';
-            }
-            if (id.includes('recharts') || id.includes('d3')) {
-              return 'charts';
-            }
-            if (id.includes('react') || id.includes('@tanstack') || id.includes('zustand')) {
-              return 'vendor';
-            }
-            return 'others';
-          }
-        }
-      }
+        // Long-lived groups for the libraries every page uses, so a release
+        // that only touches app code leaves these cached in every browser.
+        // Everything else (recharts and d3 included) is split by the bundler
+        // along the lazy routes in App.tsx, so a library only some pages use
+        // loads with those pages and not in front of the first paint. The old
+        // manualChunks setup put shared helpers in the charts chunk, which
+        // made every page load all of recharts.
+        codeSplitting: {
+          groups: [
+            // @mantine/charts stays out: it is recharts underneath and only the
+            // chart pages need it.
+            { name: 'mantine', test: /node_modules[\\/]@mantine[\\/](?!charts[\\/])/ },
+            { name: 'icons', test: /node_modules[\\/]@tabler[\\/]icons-react[\\/]/ },
+            {
+              name: 'vendor',
+              test: /node_modules[\\/](react|react-dom|scheduler|@tanstack|zustand)[\\/]/,
+            },
+          ],
+        },
+      },
     },
     chunkSizeWarningLimit: 600, // Optional: slightly increase warning limit if needed, but aim for < 500kb
   }

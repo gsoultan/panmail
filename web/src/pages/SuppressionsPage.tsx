@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Container, Title, Button, Group, Stack, Modal, Box, Text, rem, ThemeIcon, Table, ActionIcon, TextInput, Textarea, Select, FileButton, Alert, Code, List } from '@mantine/core';
-import { describeImport, parseSuppressionList, type ImportTotals, type ParsedEntry } from '../features/suppressions/suppressionImport';
+import { describeImport, type ImportTotals, type ParsedEntry } from '../features/suppressions/suppressionImport';
+import { parseSuppressionFile } from '../features/suppressions/parseSuppressionFile';
 import { notifications } from '@mantine/notifications';
 import { IconShieldCancel, IconPlus, IconTrash, IconSearch, IconChevronLeft, IconChevronRight, IconUpload } from '@tabler/icons-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -63,7 +64,11 @@ export const SuppressionsPage: React.FC = () => {
   const handleFile = async (file: File | null) => {
     if (!file) return;
     setImportResult(null);
-    setPending(parseSuppressionList(await file.text()));
+    try {
+      setPending(await parseSuppressionFile(file));
+    } catch (error: any) {
+      notifications.show({ title: 'Error', message: error.message || 'Could not read the file', color: 'red' });
+    }
   };
 
   const addMutation = useMutation({
