@@ -6,6 +6,7 @@ import { notifications } from '@mantine/notifications';
 import { IconShieldCancel, IconPlus, IconTrash, IconSearch, IconChevronLeft, IconChevronRight, IconUpload } from '@tabler/icons-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAdaptedForm } from '../lib/form/useAdaptedForm';
+import { ChannelScope } from '../features/channels/ChannelScope';
 import { suppressionService } from '../features/suppressions/services/suppression';
 
 export const SuppressionsPage: React.FC = () => {
@@ -120,7 +121,8 @@ export const SuppressionsPage: React.FC = () => {
               </ThemeIcon>
               <Title order={2} style={{ fontWeight: 800, letterSpacing: rem(-0.5) }}>Suppressions</Title>
             </Group>
-            <Text c="light-dark(var(--mantine-color-gray-7), var(--mantine-color-dark-1))" fw={500}>Manage your global "Do Not Send" list to protect your sender reputation.</Text>
+            <Text c="light-dark(var(--mantine-color-gray-7), var(--mantine-color-dark-1))" fw={500}>Recipients Panmail will not send to, to protect your sender reputation.</Text>
+            <Box mt={8}><ChannelScope channels={['email']} note="Dead push tokens are kept under Push, Invalid tokens." /></Box>
           </Box>
           <Group gap="md">
             <Select

@@ -16,10 +16,11 @@ import (
 
 // What the About page says about Panmail.
 const (
-	Description = "Panmail is a high-performance, self-hosted email gateway. It sits between your " +
-		"applications and your mail servers and providers, giving them one API for sending " +
-		"with templates, automatic retries and failover, suppression lists, inbound mail, " +
-		"webhooks, push notifications and delivery analytics, across multiple tenants."
+	Description = "Panmail is a high-performance, self-hosted messaging gateway. It sits between your " +
+		"applications and the services that deliver their messages (mail servers and email " +
+		"providers, Firebase Cloud Messaging for push) and gives them one API for sending, with " +
+		"templates, automatic retries and failover, suppression lists, inbound mail, webhooks " +
+		"and delivery analytics on every channel, across multiple tenants."
 	Copyright = "Copyright © 2026 Gembit Soultan Shirazi <gembit.soultan@gmail.com>"
 	License   = "MIT License"
 	Homepage  = "https://github.com/" + update.DefaultRepository

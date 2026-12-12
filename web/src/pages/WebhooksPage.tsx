@@ -5,7 +5,7 @@ import { IconWebhook, IconPlus, IconEdit, IconTrash, IconChevronLeft, IconChevro
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAdaptedForm } from '../lib/form/useAdaptedForm';
 import { webhookService } from '../features/webhooks/services/webhook';
-import { triggerEventLabels, triggerEventOptions } from '../features/webhooks/events';
+import { groupedTriggerEventOptions, triggerEventLabels } from '../features/webhooks/events';
 import { TestWebhookModal } from '../features/webhooks/components/TestWebhookModal';
 import { EventSamplesModal } from '../features/webhooks/components/EventSamplesModal';
 import { Webhook } from '../api/panmail/v1/webhook_pb';
@@ -142,7 +142,7 @@ export const WebhooksPage: React.FC = () => {
               </ThemeIcon>
               <Title order={2} style={{ fontWeight: 800, letterSpacing: rem(-0.5) }}>Webhooks</Title>
             </Group>
-            <Text c="light-dark(var(--mantine-color-gray-7), var(--mantine-color-dark-1))" fw={500}>Configure outbound webhooks to receive real-time notifications for mail events.</Text>
+            <Text c="light-dark(var(--mantine-color-gray-7), var(--mantine-color-dark-1))" fw={500}>Get a POST the moment something happens on any channel: email sent or bounced, push accepted or failed, a provider down.</Text>
           </Box>
           <Group gap="md">
             <Select
@@ -302,7 +302,8 @@ export const WebhooksPage: React.FC = () => {
             <MultiSelect
               label="Events"
               placeholder="Select trigger events"
-              data={triggerEventOptions}
+              data={groupedTriggerEventOptions}
+              searchable
               required
               {...form.getInputProps('events')}
             />

@@ -7,6 +7,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { templateService } from '../features/templates/services/template';
 import { SendEmailModal } from '../features/email-providers/components/SendEmailModal';
 import { emailProviderService } from '../features/email-providers/services/emailProvider';
+import { ChannelScope } from '../features/channels/ChannelScope';
 import type { Template } from '../api/panmail/v1/template_pb';
 
 export const TemplatesPage: React.FC = () => {
@@ -91,9 +92,10 @@ export const TemplatesPage: React.FC = () => {
               <ThemeIcon variant="light" color="brand" size="md">
                 <IconTemplate size={18} />
               </ThemeIcon>
-              <Title order={2} style={{ fontWeight: 800, letterSpacing: rem(-0.5) }}>Email Templates</Title>
+              <Title order={2} style={{ fontWeight: 800, letterSpacing: rem(-0.5) }}>Templates</Title>
             </Group>
-            <Text c="light-dark(var(--mantine-color-gray-7), var(--mantine-color-dark-1))" fw={500}>Design and manage reusable email templates with Handlebars support.</Text>
+            <Text c="light-dark(var(--mantine-color-gray-7), var(--mantine-color-dark-1))" fw={500}>Reusable message content with Handlebars variables.</Text>
+            <Box mt={8}><ChannelScope channels={['email']} note="Push sends set their title and body per message." /></Box>
           </Box>
           <Group gap="md">
             <Select

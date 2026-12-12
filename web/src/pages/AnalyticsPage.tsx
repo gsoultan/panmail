@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Container, Title, Group, Stack, Box, Text, rem, ThemeIcon, Table, Badge, Paper, TextInput, Select, ActionIcon, Button } from '@mantine/core';
+import { Container, Title, Group, Stack, Box, Text, rem, ThemeIcon, Table, Badge, Paper, TextInput, Select, ActionIcon, Button, SegmentedControl } from '@mantine/core';
 import { DatePickerInput } from '@mantine/dates';
 import { IconChartBar, IconMail, IconClick, IconEye, IconBan, IconAlertCircle, IconSend, IconCornerUpLeft, IconX, IconClock, IconSearch, IconFilter, IconCalendar, IconRotate, IconExternalLink, IconArchive, IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
@@ -8,6 +8,9 @@ import { useNavigate } from '@tanstack/react-router';
 import { analyticsService } from '../features/analytics/services/analytics';
 import { EmailEventType } from '../api/panmail/v1/event_pb';
 import { EventDetailModal } from '../features/analytics/components/EventDetailModal';
+import { ReportPanel } from '../features/push/components/ReportPanel';
+import { MessageDrawer } from '../features/push/components/MessageDrawer';
+import { CHANNELS, type ChannelKey } from '../features/channels/channels';
 
 const eventTypeConfig: Record<EmailEventType, { label: string, color: string, icon: any }> = {
   [EmailEventType.UNSPECIFIED]: { label: 'Unknown', color: 'gray', icon: IconAlertCircle },
@@ -41,6 +44,8 @@ const eventTypeOptions = [
 ];
 
 export const AnalyticsPage: React.FC = () => {
+  const [channel, setChannel] = useState<ChannelKey>('email');
+  const [pushMessageId, setPushMessageId] = useState<string | null>(null);
   const [recipient, setRecipient] = useState('');
   const [debouncedRecipient] = useDebouncedValue(recipient, 300);
   const [subject, setSubject] = useState('');
@@ -130,9 +135,21 @@ export const AnalyticsPage: React.FC = () => {
               View Archives
             </Button>
           </Group>
-          <Text c="light-dark(var(--mantine-color-gray-7), var(--mantine-color-dark-1))" fw={500}>Unified tracking of email events across all your providers.</Text>
+          <Text c="light-dark(var(--mantine-color-gray-7), var(--mantine-color-dark-1))" fw={500}>What happened to every message, channel by channel, across all your providers.</Text>
         </Box>
 
+        <SegmentedControl
+          aria-label="Channel"
+          radius="md"
+          style={{ alignSelf: 'flex-start' }}
+          value={channel}
+          onChange={(v) => setChannel(v as ChannelKey)}
+          data={CHANNELS.map(c => ({ value: c.key, label: c.label }))}
+        />
+
+        {channel === 'push' && <ReportPanel onOpenMessage={setPushMessageId} />}
+
+        {channel === 'email' && (<>
         <Paper p="md" withBorder radius="md">
           <Group align="flex-end" gap="md">
             <TextInput
@@ -318,8 +335,10 @@ export const AnalyticsPage: React.FC = () => {
             </Group>
           </Group>
         )}
+        </>)}
       </Stack>
 
+      <MessageDrawer messageId={pushMessageId} onClose={() => setPushMessageId(null)} />
       <EventDetailModal
         eventId={selectedEventId}
         opened={detailOpened}

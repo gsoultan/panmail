@@ -52,3 +52,10 @@ export const triggerEventLabels: Record<number, string> = {
   [WebhookTriggerEvent.PROVIDER_UNHEALTHY]: 'Provider Unhealthy',
   [WebhookTriggerEvent.PROVIDER_RECOVERED]: 'Provider Recovered',
 };
+
+/** The trigger events grouped by the channel they come from, for pickers. */
+export const groupedTriggerEventOptions = [
+  { group: 'Email', items: triggerEventOptions.filter((o) => o.label.startsWith('Mail')) },
+  { group: 'Push', items: triggerEventOptions.filter((o) => o.label.startsWith('Push')) },
+  { group: 'Providers, every channel', items: triggerEventOptions.filter((o) => !o.label.startsWith('Mail') && !o.label.startsWith('Push')) },
+].filter((g) => g.items.length > 0);

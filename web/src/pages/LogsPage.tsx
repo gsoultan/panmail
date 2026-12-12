@@ -93,7 +93,7 @@ export const LogsPage: React.FC = () => {
               </ThemeIcon>
               <Title order={2} style={{ fontWeight: 800, letterSpacing: rem(-0.5) }}>Activity Logs</Title>
             </Group>
-            <Text c="light-dark(var(--mantine-color-gray-7), var(--mantine-color-dark-1))" fw={500}>Monitor system events and email delivery status in real-time.</Text>
+            <Text c="light-dark(var(--mantine-color-gray-7), var(--mantine-color-dark-1))" fw={500}>Monitor system events and message delivery on every channel in real time.</Text>
           </Box>
           <Group align="flex-end" gap="sm">
             {!isLive && (
