@@ -1,28 +1,15 @@
 import { MantineProvider, createTheme } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { RouterProvider, createRouter, createRoute, createRootRoute, Outlet, redirect } from '@tanstack/react-router';
-import { EmailProvidersPage } from './pages/EmailProvidersPage';
-import { SignInPage } from './pages/SignInPage';
-import { SetupPage } from './pages/SetupPage';
-import { LogsPage } from './pages/LogsPage';
-import { ProfilePage } from './pages/ProfilePage';
-import { TemplatesPage } from './pages/TemplatesPage';
-import { TemplateEditorPage } from './pages/TemplateEditorPage';
-import { DashboardPage } from './pages/DashboardPage';
-import { AnalyticsPage } from './pages/AnalyticsPage';
-import { SuppressionsPage } from './pages/SuppressionsPage';
-import { WebhooksPage } from './pages/WebhooksPage';
-import { InboundEmailsPage } from './pages/InboundEmailsPage';
-import { ApiKeysPage } from './pages/ApiKeysPage';
-import { UsersPage } from './pages/UsersPage';
-import { TenantsPage } from './pages/TenantsPage';
-import { ArchivesPage } from './pages/ArchivesPage';
-import { SettingsPage } from './pages/SettingsPage';
-import { TestDeliveryPage } from './pages/TestDeliveryPage';
-import { FiltersPage } from './pages/FiltersPage';
-import { PushPage } from './pages/PushPage';
-import { AboutPage } from './pages/AboutPage';
+import {
+  RouterProvider,
+  createRouter,
+  createRoute,
+  createRootRoute,
+  lazyRouteComponent,
+  Outlet,
+  redirect,
+} from '@tanstack/react-router';
 import { AppLayout } from './layouts/AppLayout';
 import { useAuthStore } from './store/authStore';
 import { setupClient } from './services/client';
@@ -32,6 +19,33 @@ import '@mantine/notifications/styles.css';
 import '@mantine/charts/styles.css';
 import '@mantine/dates/styles.css';
 
+// Every page is its own chunk, so the first load carries only the shell and the
+// page being opened; the rest load on hover (defaultPreload) or from the
+// service worker's precache.
+const EmailProvidersPage = lazyRouteComponent(() => import('./pages/EmailProvidersPage'), 'EmailProvidersPage');
+const SignInPage = lazyRouteComponent(() => import('./pages/SignInPage'), 'SignInPage');
+const SetupPage = lazyRouteComponent(() => import('./pages/SetupPage'), 'SetupPage');
+const LogsPage = lazyRouteComponent(() => import('./pages/LogsPage'), 'LogsPage');
+const ProfilePage = lazyRouteComponent(() => import('./pages/ProfilePage'), 'ProfilePage');
+const TemplatesPage = lazyRouteComponent(() => import('./pages/TemplatesPage'), 'TemplatesPage');
+const TemplateEditorPage = lazyRouteComponent(() => import('./pages/TemplateEditorPage'), 'TemplateEditorPage');
+const DashboardPage = lazyRouteComponent(() => import('./pages/DashboardPage'), 'DashboardPage');
+const AnalyticsPage = lazyRouteComponent(() => import('./pages/AnalyticsPage'), 'AnalyticsPage');
+const SuppressionsPage = lazyRouteComponent(() => import('./pages/SuppressionsPage'), 'SuppressionsPage');
+const WebhooksPage = lazyRouteComponent(() => import('./pages/WebhooksPage'), 'WebhooksPage');
+const InboundEmailsPage = lazyRouteComponent(() => import('./pages/InboundEmailsPage'), 'InboundEmailsPage');
+const ApiKeysPage = lazyRouteComponent(() => import('./pages/ApiKeysPage'), 'ApiKeysPage');
+const UsersPage = lazyRouteComponent(() => import('./pages/UsersPage'), 'UsersPage');
+const TenantsPage = lazyRouteComponent(() => import('./pages/TenantsPage'), 'TenantsPage');
+const ArchivesPage = lazyRouteComponent(() => import('./pages/ArchivesPage'), 'ArchivesPage');
+const SettingsPage = lazyRouteComponent(() => import('./pages/SettingsPage'), 'SettingsPage');
+const TestDeliveryPage = lazyRouteComponent(() => import('./pages/TestDeliveryPage'), 'TestDeliveryPage');
+const FiltersPage = lazyRouteComponent(() => import('./pages/FiltersPage'), 'FiltersPage');
+const PushPage = lazyRouteComponent(() => import('./pages/PushPage'), 'PushPage');
+const AboutPage = lazyRouteComponent(() => import('./pages/AboutPage'), 'AboutPage');
+
+let setupKnownDone = false;
+
 const rootRoute = createRootRoute({
   component: () => (
     <>
@@ -39,10 +53,18 @@ const rootRoute = createRootRoute({
       <Notifications />
     </>
   ),
-  beforeLoad: async ({ location }) => {
-    // Check setup status
+  beforeLoad: async ({ location, preload }) => {
+    // A hover preload is not a navigation; the real one runs this check.
+    if (preload) return;
+    // Setup is one-way: once the gateway has said it is done, asking again on
+    // every click only adds a round trip in front of each page.
+    if (setupKnownDone) {
+      if (location.pathname === '/setup') throw redirect({ to: '/' });
+      return;
+    }
     try {
       const { isSetup } = await setupClient.getSetupStatus({});
+      setupKnownDone = isSetup;
       if (!isSetup && location.pathname !== '/setup') {
         throw redirect({ to: '/setup' });
       }
@@ -227,7 +249,20 @@ const routeTree = rootRoute.addChildren([
   setupRoute,
 ]);
 
-const router = createRouter({ routeTree });
+const router = createRouter({
+  routeTree,
+  // Hovering or focusing a link fetches that page's chunk and data, so the
+  // click itself rarely waits on the network.
+  defaultPreload: 'intent',
+});
+
+if (import.meta.env.PROD) {
+  // After first paint: nothing about the service worker should compete with
+  // the page that is loading.
+  window.addEventListener('load', () => {
+    void import('./pwa/serviceWorker').then(({ startServiceWorker }) => startServiceWorker(router));
+  });
+}
 
 declare module '@tanstack/react-router' {
   interface Register {

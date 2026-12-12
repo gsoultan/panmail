@@ -91,6 +91,7 @@ import (
 	tenantservices "github.com/gsoultan/panmail/internal/tenant/services"
 	tenantusecases "github.com/gsoultan/panmail/internal/tenant/usecases"
 	"github.com/gsoultan/panmail/internal/update"
+	"github.com/gsoultan/panmail/internal/webui"
 	updateservices "github.com/gsoultan/panmail/internal/update/services"
 	webhookstores "github.com/gsoultan/panmail/internal/webhook/repositories/stores/postgres"
 	webhookservices "github.com/gsoultan/panmail/internal/webhook/services"
@@ -1216,42 +1217,10 @@ func main() {
 		}
 
 		if uiFS != nil {
-			fileServer := http.FileServer(http.FS(uiFS))
-			mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-				// Check setup status
-				isSetup, _ := setupUsecase.IsSetup(r.Context())
-
-				// If it's the root path and not setup, redirect to /setup
-				if r.URL.Path == "/" && !isSetup {
-					slog.Info("redirecting to setup")
-					http.Redirect(w, r, "/setup", http.StatusTemporaryRedirect)
-					return
-				}
-
-				// If it's the setup path and already setup, redirect to root
-				if r.URL.Path == "/setup" && isSetup {
-					slog.Info("already setup, redirecting to root")
-					http.Redirect(w, r, "/", http.StatusTemporaryRedirect)
-					return
-				}
-
-				// Check if file exists in the UI FS
-				f, err := uiFS.Open(strings.TrimPrefix(r.URL.Path, "/"))
-				if err == nil {
-					f.Close()
-					fileServer.ServeHTTP(w, r)
-					return
-				}
-
-				// Fallback to index.html for SPA
-				indexHTML, err := fs.ReadFile(uiFS, "index.html")
-				if err != nil {
-					http.Error(w, "index.html not found", http.StatusInternalServerError)
-					return
-				}
-				w.Header().Set("Content-Type", "text/html; charset=utf-8")
-				w.Write(indexHTML)
-			})
+			mux.Handle("/", webui.New(uiFS, webui.Options{
+				Immutable: web.IsBuiltUI,
+				IsSetup:   setupUsecase.IsSetup,
+			}))
 		}
 	} else {
 		slog.Info("UI not embedded in this build and --built-ui flag not provided")
