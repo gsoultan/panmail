@@ -19,8 +19,8 @@ export const ChannelHeader: React.FC<ChannelHeaderProps> = ({ channel, descripti
   const c = channelByKey(channel);
   const Icon = c.icon;
   return (
-    <Group justify="space-between" align="flex-end" wrap="wrap" gap="md">
-      <Box>
+    <Group justify="space-between" align="flex-end" wrap="nowrap" gap="md">
+      <Box style={{ flex: 1, minWidth: 0 }}>
         <Breadcrumbs separatorMargin={6} mb={6}>
           <Text size="xs" fw={600} c="dimmed">Channels</Text>
           <Text size="xs" fw={600} c="dimmed">{c.label}</Text>

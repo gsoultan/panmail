@@ -1,11 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { Container, Title, Button, Group, Stack, Modal, Box, Text, rem, ThemeIcon, Select, TextInput } from '@mantine/core';
+import { Container, Button, Group, Stack, Modal, Box, Text, Select, TextInput, Tabs, Paper } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconMail, IconPlus, IconChevronLeft, IconChevronRight, IconSearch, IconFilter } from '@tabler/icons-react';
+import { IconChartBar, IconKey, IconSend, IconPlus, IconChevronLeft, IconChevronRight, IconSearch, IconFilter } from '@tabler/icons-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ProviderList } from '../features/email-providers/components/ProviderList';
 import { ProviderForm } from '../features/email-providers/components/ProviderForm';
 import { SendEmailModal } from '../features/email-providers/components/SendEmailModal';
+import { SendEmailForm } from '../features/email-providers/components/SendEmailForm';
+import { EmailOverview } from '../features/email-providers/components/EmailOverview';
+import { ChannelHeader } from '../features/channels/ChannelHeader';
 import { emailProviderService } from '../features/email-providers/services/emailProvider';
 import { ProviderType } from '../api/panmail/v1/provider_type_pb';
 import type { EmailProvider } from '../api/panmail/v1/email_provider_pb';
@@ -22,6 +25,7 @@ export const EmailProvidersPage: React.FC = () => {
   const [pageSize, setPageSize] = useState<string | null>('10');
   const [nameSearch, setNameSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<string | null>(null);
+  const [tab, setTab] = useState<string | null>('providers');
 
   useEffect(() => {
     setPageToken(undefined);
@@ -157,59 +161,74 @@ export const EmailProvidersPage: React.FC = () => {
   return (
     <Container size="xl" py="xl">
       <Stack gap="xl">
-        <Group justify="space-between" align="flex-end">
-          <Box>
-            <Group gap="xs" mb={4}>
-              <ThemeIcon variant="light" color="brand" size="md">
-                <IconMail size={18} />
-              </ThemeIcon>
-              <Title order={2} style={{ fontWeight: 800, letterSpacing: rem(-0.5) }}>Email Providers</Title>
-            </Group>
-            <Text c="light-dark(var(--mantine-color-gray-7), var(--mantine-color-dark-1))" fw={500}>Manage and test your email delivery infrastructure.</Text>
-          </Box>
-          <Group gap="md">
+        <ChannelHeader
+          channel="email"
+          description="Send and receive email through SMTP, SendGrid, Amazon SES, Postmark and Mailgun, and read mailboxes over IMAP or POP3."
+          actions={
+            <Button onClick={handleCreate} leftSection={<IconPlus size={18} />} color="brand" radius="md">
+              Add provider
+            </Button>
+          }
+        />
+
+        <Tabs value={tab} onChange={setTab} keepMounted={false}>
+          <Tabs.List>
+            <Tabs.Tab value="overview" leftSection={<IconChartBar size={16} />}>Overview</Tabs.Tab>
+            <Tabs.Tab value="providers" leftSection={<IconKey size={16} />}>Providers</Tabs.Tab>
+            <Tabs.Tab value="send" leftSection={<IconSend size={16} />}>Send</Tabs.Tab>
+          </Tabs.List>
+
+          <Box pt="lg">
+          <Tabs.Panel value="overview"><EmailOverview /></Tabs.Panel>
+
+          <Tabs.Panel value="send">
+            <Paper withBorder radius="md" p="xl">
+              <SendEmailForm onSubmit={(values) => sendMutation.mutate(values)} loading={sendMutation.isPending} />
+            </Paper>
+          </Tabs.Panel>
+
+          <Tabs.Panel value="providers">
+          <Stack gap="md">
+          <Group gap="sm" wrap="wrap">
             <TextInput
-              placeholder="Search by name..."
-              size="xs"
+              aria-label="Search providers"
+              placeholder="Search by name"
               leftSection={<IconSearch size={14} />}
               value={nameSearch}
               onChange={(e) => setNameSearch(e.currentTarget.value)}
-              style={{ width: rem(200) }}
+              style={{ flex: '1 1 220px' }}
             />
             <Select
-              placeholder="Filter by type"
-              size="xs"
+              aria-label="Service"
+              placeholder="Any service"
               leftSection={<IconFilter size={14} />}
               clearable
               data={[
-                { label: 'SMTP', value: ProviderType.SMTP.toString() },
-                { label: 'IMAP', value: ProviderType.IMAP.toString() },
-                { label: 'POP3', value: ProviderType.POP3.toString() },
+                { group: 'Send', items: [
+                  { label: 'SMTP', value: ProviderType.SMTP.toString() },
+                  { label: 'SendGrid', value: ProviderType.SENDGRID.toString() },
+                  { label: 'Amazon SES', value: ProviderType.SES.toString() },
+                  { label: 'Postmark', value: ProviderType.POSTMARK.toString() },
+                  { label: 'Mailgun', value: ProviderType.MAILGUN.toString() },
+                ] },
+                { group: 'Receive', items: [
+                  { label: 'IMAP', value: ProviderType.IMAP.toString() },
+                  { label: 'POP3', value: ProviderType.POP3.toString() },
+                ] },
               ]}
               value={typeFilter}
               onChange={setTypeFilter}
-              style={{ width: rem(150) }}
+              w={180}
             />
             <Select
-              label="Page Size"
-              size="xs"
-              data={['10', '20', '50', '100']}
+              aria-label="Rows per page"
+              data={['10', '20', '50', '100'].map(v => ({ value: v, label: `${v} per page` }))}
               value={pageSize}
               onChange={setPageSize}
-              style={{ width: rem(80) }}
+              allowDeselect={false}
+              w={140}
             />
-            <Button
-              onClick={handleCreate}
-              leftSection={<IconPlus size={18} />}
-              color="brand"
-              radius="md"
-              size="sm"
-            >
-              Add Provider
-            </Button>
           </Group>
-        </Group>
-
         <Box pos="relative">
           <ProviderList
             providers={providers}
@@ -249,6 +268,10 @@ export const EmailProvidersPage: React.FC = () => {
             </Group>
           )}
         </Box>
+          </Stack>
+          </Tabs.Panel>
+          </Box>
+        </Tabs>
       </Stack>
 
       <Modal
