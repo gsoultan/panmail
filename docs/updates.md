@@ -62,6 +62,19 @@ sudo systemctl disable --now panmail-update.path
 Checks and the About page keep working, and the page says why there is no
 button.
 
+## Upgrading the package by hand
+
+`sudo apt install ./panmail_X_amd64.deb`, `sudo dpkg -i ...` and
+`sudo rpm -U ...` restart a running `panmail` onto the new version; a gateway
+you stopped stays stopped. Packages up to 2.2.6 stopped and disabled `panmail`
+on every upgrade, so the upgrade away from one of them enables and starts it
+again. If an older upgrade already left it disabled (`systemctl status panmail`
+says `disabled`), turn it back on once:
+
+```sh
+sudo systemctl enable --now panmail
+```
+
 ## Other installs
 
 | Installed as | Update with |
