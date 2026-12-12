@@ -55,6 +55,11 @@ nfpms:
         dst: /usr/share/doc/panmail/README.md
       - src: LICENSE
         dst: /usr/share/doc/panmail/LICENSE
+      # Run by the package scripts to bring panmail back up after an upgrade.
+      - src: scripts/restart-after-upgrade.sh
+        dst: /usr/lib/panmail/restart-after-upgrade
+        file_info:
+          mode: 0755
     overrides:
       deb:
         contents:
@@ -76,6 +81,11 @@ nfpms:
       postinstall: scripts/postinstall.sh
       preremove: scripts/prerm.sh
       postremove: scripts/postremove.sh
+    rpm:
+      scripts:
+        # After the old package's %preun, which runs after the new %post on
+        # an upgrade and, in 2.2.6 and older, stops and disables panmail.
+        posttrans: scripts/posttrans.sh
 
 archives:
   - name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
