@@ -16,6 +16,7 @@ const MAX_BACKOFF_MS = 30_000;
 
 export interface HostStatus {
   sentPerSecond: number;
+  pushPerSecond: number;
   cpuUsage: number;
   systemLoad15: number;
   memoryUsage: number;
@@ -58,6 +59,7 @@ function apply(prev: DashboardStreamState, msg: DashboardUpdate): DashboardStrea
   const cur = p.current;
   const host: HostStatus = {
     sentPerSecond: cur?.sentPerSecond ?? 0,
+    pushPerSecond: cur?.pushPerSecond ?? 0,
     cpuUsage: cur?.cpuUsage ?? 0,
     systemLoad15: cur?.systemLoad15 ?? 0,
     memoryUsage: Number(cur?.memoryUsage ?? 0n),

@@ -1,13 +1,12 @@
 import type React from 'react';
+import { CHANNELS as DELIVERY_CHANNELS } from '../features/channels/channels';
 import {
   IconArchive,
-  IconBellRinging,
   IconChartBar,
   IconFilter,
   IconHistory,
   IconInbox,
   IconLayoutDashboard,
-  IconMail,
   IconSend,
   IconShieldCancel,
   IconTemplate,
@@ -25,16 +24,8 @@ export interface NavSectionDef {
   links: NavLinkDef[];
 }
 
-/**
- * Every way Panmail can deliver a message. Each channel owns its providers
- * and its own console page; everything else in the sidebar is shared by all
- * of them. A new channel (WhatsApp, Telegram, SMS…) is one entry here plus its
- * route under /channels.
- */
-export const CHANNELS: NavLinkDef[] = [
-  { icon: IconMail, label: 'Email', to: '/channels/email' },
-  { icon: IconBellRinging, label: 'Push', to: '/channels/push' },
-];
+/** One sidebar entry per delivery channel; see features/channels. */
+export const CHANNELS: NavLinkDef[] = DELIVERY_CHANNELS.map(c => ({ icon: c.icon, label: c.label, to: c.to }));
 
 /**
  * The tenant-level sidebar, top to bottom. Administration and Help depend on

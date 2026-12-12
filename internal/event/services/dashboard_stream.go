@@ -192,4 +192,5 @@ func setSample(dst *panmailv1.PerformanceSample, s usecases.LiveSample) {
 	dst.SystemLoad_15 = s.SystemLoad15
 	dst.MemoryUsage = s.MemoryUsage
 	dst.SentPerSecond = s.SentPerSecond
+	dst.PushPerSecond = s.PushPerSecond
 }

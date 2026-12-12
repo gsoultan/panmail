@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { fillBuckets, mergeSamples, niceMax, parseBucketKey, toHostSample, type HostSample } from './series';
 
-const s = (t: number): HostSample => ({ t, cpu: 0, load: 0, heapMiB: 0 });
+const s = (t: number): HostSample => ({ t, cpu: 0, load: 0, heapMiB: 0, email: 0, push: 0 });
 
 describe('mergeSamples', () => {
   test('appends only samples newer than the last held', () => {
@@ -22,7 +22,12 @@ describe('mergeSamples', () => {
 describe('toHostSample', () => {
   test('reports load as a percent of cores and heap in MiB', () => {
     const h = toHostSample({ unixMs: 1000n, cpuUsage: 0.4567, systemLoad15: 0.5, memoryUsage: 75n * 1024n * 1024n }, 4);
-    expect(h).toEqual({ t: 1000, cpu: 0.46, load: 12.5, heapMiB: 75 });
+    expect(h).toEqual({ t: 1000, cpu: 0.46, load: 12.5, heapMiB: 75, email: 0, push: 0 });
+  });
+
+  test('carries each channel\'s send rate', () => {
+    const h = toHostSample({ unixMs: 1n, cpuUsage: 0, systemLoad15: 0, memoryUsage: 0n, sentPerSecond: 4.256, pushPerSecond: 1.5 }, 1);
+    expect([h.email, h.push]).toEqual([4.26, 1.5]);
   });
 });
 

@@ -633,6 +633,10 @@ func main() {
 	pushService := pushservices.NewPushService(
 		pushusecases.NewProviders(pushRepo, pushWorker, pushGateway, keyring != nil),
 		pushusecases.NewPushes(pushRepo, pushWorker, pushGateway))
+	if lifecycle, ok := processEventUsecase.(eventusecases.Lifecycle); ok {
+		// The dashboard's live rate counts push sends beside email.
+		lifecycle.SetPushAttemptsSource(pushWorker.Counters().TakeAttempts)
+	}
 	runWorker(&workers, workerCtx, "push", func() { pushWorker.Start(workerCtx) })
 
 	sendEmailUsecase := emailusecases.NewSendEmailUsecase(emailusecases.SendEmailDeps{

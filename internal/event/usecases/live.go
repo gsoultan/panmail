@@ -23,7 +23,8 @@ type LiveSample struct {
 	CPUUsage      float64 // percent of every core together
 	SystemLoad15  float64 // fifteen-minute load average, not divided by cores
 	MemoryUsage   uint64  // bytes of live Go heap objects
-	SentPerSecond float64
+	SentPerSecond float64 // emails handed to a provider
+	PushPerSecond float64 // push sends FCM answered or timed out on
 }
 
 // LiveStatus is the latest of everything the System Health tab shows.

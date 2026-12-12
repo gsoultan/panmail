@@ -1,8 +1,13 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Container, Grid, Paper, Text, Group, ThemeIcon, Title, Stack, rem, Box, Tabs, Tooltip, SimpleGrid, RingProgress, ActionIcon, Badge, Select, Modal, Button, SegmentedControl } from '@mantine/core';
 import { DatePickerInput } from '@mantine/dates';
-import { IconSend, IconMail, IconBan, IconClick, IconEye, IconClock, IconActivity, IconCpu, IconServer, IconInfoCircle, IconCalendar, IconDatabase, IconChartBar, IconDownload, IconChevronDown } from '@tabler/icons-react';
+import { IconSend, IconMail, IconBan, IconAlertTriangle, IconPercentage, IconBellRinging, IconKeyOff, IconClick, IconEye, IconClock, IconActivity, IconCpu, IconServer, IconInfoCircle, IconCalendar, IconDatabase, IconChartBar, IconDownload, IconChevronDown } from '@tabler/icons-react';
 import { BarChart } from '@mantine/charts';
+import { timestampFromDate } from '@bufbuild/protobuf/wkt';
+import { pushService } from '../features/push/services/push';
+import { CHANNEL_FILTER_OPTIONS, type ChannelFilter } from '../features/channels/channels';
+import { combine, emailTotals, failureReasons, percent, pushTotals } from '../features/analytics/channels/summary';
+import { ChannelCard, FailureReasons, MoreChannelsCard } from '../features/analytics/channels/ChannelPanels';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { analyticsService } from '../features/analytics/services/analytics';
 import { EmailEventType } from '../api/panmail/v1/event_pb';
@@ -106,6 +111,7 @@ export const DashboardPage: React.FC = () => {
   const [customRange, setCustomRange] = useState<[Date | null, Date | null]>([null, null]);
   const [customModalOpened, setCustomModalOpened] = useState(false);
   const [hostWindow, setHostWindow] = useState<'live' | 'day'>('live');
+  const [channel, setChannel] = useState<ChannelFilter>('all');
   // Performance metrics describe the host and every tenant's send rate, so
   // the server answers them for a super admin only. Nobody else is asked for
   // them, and nobody else is shown the tab or the throughput card.
@@ -198,6 +204,20 @@ export const DashboardPage: React.FC = () => {
     return () => clearInterval(id);
   }, [timeRange, granularity, queryClient]);
 
+  // Push keeps its own daily counts. They do not move the stream's activity
+  // version, so they refresh on a slow poll like the Push report does.
+  const { data: pushReportData } = useQuery({
+    queryKey: ['dashboard', 'push', ...rangeKey],
+    queryFn: () => {
+      const w = windowNow();
+      const to = w.end ?? new Date();
+      const from = w.start ?? new Date(to.getTime() - 365 * 24 * 3_600_000);
+      return pushService.getReport({ from: timestampFromDate(from), to: timestampFromDate(to) });
+    },
+    refetchInterval: 30_000,
+  });
+  const pushReport = pushReportData?.report;
+
   const metrics = metricsData?.metrics || {};
   const extendedMetrics = metricsData?.extendedMetrics || [];
 
@@ -226,6 +246,24 @@ export const DashboardPage: React.FC = () => {
 
   const hostSeries = hostWindow === 'live' ? streamState.live : streamState.history;
 
+  const emailSummary = emailTotals(metrics);
+  const pushSummary = pushTotals(pushReport);
+  const allSummary = combine([emailSummary, pushSummary]);
+  const reasons = failureReasons(
+    channel === 'push' ? undefined : metrics,
+    channel === 'email' ? undefined : pushReport,
+  );
+  const liveRate = (perfData?.sentPerSecond ?? 0) + (perfData?.pushPerSecond ?? 0);
+  const rateSeries = useMemo(() => [
+    { name: 'email', label: 'Email', color: 'blue.6' },
+    { name: 'push', label: 'Push', color: 'orange.6' },
+  ], []);
+  const pushDays = useMemo(() => (pushReport?.days ?? []).map(d => ({
+    day: d.day.slice(5),
+    Accepted: Number(d.accepted), 'Invalid token': Number(d.invalidTokens),
+    Failed: Number(d.failed), Retrying: Number(d.retrying),
+  })), [pushReport]);
+
   const outboundMetrics = extendedMetrics.filter(m => m.category === 'outbound');
 
   return (
@@ -234,9 +272,19 @@ export const DashboardPage: React.FC = () => {
         <Group justify="space-between" align="flex-end">
           <Box>
             <Title order={2} style={{ fontWeight: 800, letterSpacing: rem(-0.5) }}>Dashboard</Title>
-            <Text c="dimmed" size="sm" fw={500}>Real-time monitoring of your email gateway performance.</Text>
+            <Text c="dimmed" size="sm" fw={500}>Every message Panmail handles, on every channel, as it happens.</Text>
           </Box>
           {activeTab !== 'system' && (
+          <Group gap="sm" wrap="wrap">
+          {activeTab === 'delivery' && (
+            <SegmentedControl
+              aria-label="Channel"
+              radius="md"
+              value={channel}
+              onChange={(v) => setChannel(v as ChannelFilter)}
+              data={CHANNEL_FILTER_OPTIONS}
+            />
+          )}
           <Paper withBorder p={4} radius="md">
             <Group gap="xs">
               <IconCalendar size={16} color="var(--mantine-color-dimmed)" />
@@ -256,6 +304,7 @@ export const DashboardPage: React.FC = () => {
               />
             </Group>
           </Paper>
+          </Group>
           )}
         </Group>
 
@@ -279,7 +328,7 @@ export const DashboardPage: React.FC = () => {
 
         <Tabs value={activeTab} onChange={setActiveTab} variant="pills" radius="md">
           <Tabs.List mb="md">
-            <Tabs.Tab value="delivery" leftSection={<IconSend size={16} />}>Delivery</Tabs.Tab>
+            <Tabs.Tab value="delivery" leftSection={<IconSend size={16} />}>Outbound</Tabs.Tab>
             <Tabs.Tab value="inbound" leftSection={<IconDownload size={16} />}>Inbound</Tabs.Tab>
             {viewHostMetrics && (
               <Tabs.Tab value="system" leftSection={<IconActivity size={16} />}>System Health</Tabs.Tab>
@@ -287,6 +336,61 @@ export const DashboardPage: React.FC = () => {
           </Tabs.List>
 
           <Tabs.Panel value="delivery">
+            {channel === 'all' && (
+            <Stack gap="md">
+              <SimpleGrid cols={{ base: 1, sm: 2, md: viewHostMetrics ? 5 : 4 }} spacing="md">
+                <StatCard title="Sent" value={allSummary.sent.toLocaleString()} icon={IconSend} color="blue"
+                  description="Messages handed to a provider, on every channel." />
+                <StatCard title="Delivered" value={allSummary.delivered.toLocaleString()} icon={IconMail} color="green"
+                  description="Messages the receiving side accepted: a mailbox for email, FCM for push." />
+                <StatCard title="Failed" value={allSummary.failed.toLocaleString()} icon={IconAlertTriangle} color="red"
+                  description="Bounces, rejects, invalid device tokens and sends that ran out of retries." />
+                <StatCard title="Delivery rate" value={`${percent(allSummary.delivered, allSummary.sent).toFixed(1)}%`} icon={IconPercentage} color="teal"
+                  description="Delivered as a share of sent, across every channel." />
+                {viewHostMetrics && (
+                  <StatCard title="Messages / sec" value={`${liveRate.toFixed(2)} /s`} icon={IconActivity} color="indigo"
+                    description="Live send rate of every channel together." />
+                )}
+              </SimpleGrid>
+
+              <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing="md">
+                <ChannelCard totals={emailSummary} />
+                <ChannelCard totals={pushSummary} />
+                <MoreChannelsCard />
+              </SimpleGrid>
+
+              <Grid>
+                {viewHostMetrics && (
+                <Grid.Col span={{ base: 12, md: 7 }}>
+                  <Paper p="xl" radius="md" withBorder h="100%">
+                    <Group justify="space-between" mb="md">
+                      <Title order={4} fw={700}>Messages per second</Title>
+                      <Badge variant="dot" color={streamState.connected ? 'green' : 'gray'} styles={{ root: { textTransform: 'none' } }}>
+                        {streamState.connected ? 'Live' : 'Reconnecting…'}
+                      </Badge>
+                    </Group>
+                    {streamState.live.length > 1 ? (
+                      <TimeAreaChart h={240} data={streamState.live} series={rateSeries} yFloor={1} unit=" /s"
+                        valueFormatter={(v) => v.toFixed(2)} withLegend />
+                    ) : (
+                      <Box h={240} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <Text c="dimmed" size="sm">Collecting live samples…</Text>
+                      </Box>
+                    )}
+                  </Paper>
+                </Grid.Col>
+                )}
+                <Grid.Col span={{ base: 12, md: viewHostMetrics ? 5 : 12 }}>
+                  <Paper p="xl" radius="md" withBorder h="100%">
+                    <Title order={4} mb="md" fw={700}>Why messages did not go</Title>
+                    <FailureReasons reasons={reasons} showChannel />
+                  </Paper>
+                </Grid.Col>
+              </Grid>
+            </Stack>
+            )}
+
+            {channel === 'email' && (
             <Stack gap="md">
               <SimpleGrid cols={{ base: 1, sm: 2, md: viewHostMetrics ? 5 : 4 }} spacing="md">
                 {outboundMetrics.slice(0, 4).map(m => (
@@ -301,11 +405,11 @@ export const DashboardPage: React.FC = () => {
                 ))}
                 {viewHostMetrics && (
                   <StatCard
-                    title="Throughput"
+                    title="Emails / sec"
                     value={`${perfData?.sentPerSecond?.toFixed(2) || '0.00'} /s`}
                     icon={IconActivity}
                     color="indigo"
-                    description="Real-time emails sent per second."
+                    description="Emails handed to a provider per second, live."
                   />
                 )}
               </SimpleGrid>
@@ -374,6 +478,51 @@ export const DashboardPage: React.FC = () => {
                 </Grid.Col>
               </Grid>
             </Stack>
+            )}
+
+            {channel === 'push' && (
+            <Stack gap="md">
+              <SimpleGrid cols={{ base: 1, sm: 2, md: viewHostMetrics ? 5 : 4 }} spacing="md">
+                <StatCard title="Attempts" value={pushSummary.sent.toLocaleString()} icon={IconBellRinging} color="orange"
+                  description="Every push FCM answered, or that timed out." />
+                <StatCard title="Accepted" value={pushSummary.delivered.toLocaleString()} icon={IconMail} color="green"
+                  description="FCM accepted it. FCM does not confirm the device showed it." />
+                <StatCard title="Invalid tokens" value={Number(pushReport?.invalidTokens ?? 0).toLocaleString()} icon={IconKeyOff} color="yellow"
+                  description="The app was uninstalled or the token rotated. Not sent to again." />
+                <StatCard title="Failed" value={Number(pushReport?.failed ?? 0).toLocaleString()} icon={IconAlertTriangle} color="red"
+                  description="Rejected by FCM, failed after retries, or a provider error." />
+                {viewHostMetrics && (
+                  <StatCard title="Pushes / sec" value={`${perfData?.pushPerSecond?.toFixed(2) || '0.00'} /s`} icon={IconActivity} color="indigo"
+                    description="Push sends per second, live." />
+                )}
+              </SimpleGrid>
+              <Grid>
+                <Grid.Col span={{ base: 12, md: 8 }}>
+                  <Paper p="xl" radius="md" withBorder h="100%">
+                    <Title order={4} mb="md" fw={700}>Pushes per day</Title>
+                    {pushDays.length > 0 ? (
+                      <BarChart h={280} type="stacked" dataKey="day" data={pushDays} withLegend
+                        barProps={{ isAnimationActive: false }}
+                        series={[
+                          { name: 'Accepted', color: 'green.6' }, { name: 'Invalid token', color: 'orange.6' },
+                          { name: 'Failed', color: 'red.6' }, { name: 'Retrying', color: 'yellow.6' },
+                        ]} />
+                    ) : (
+                      <Box h={280} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <Text c="dimmed">No pushes in this period.</Text>
+                      </Box>
+                    )}
+                  </Paper>
+                </Grid.Col>
+                <Grid.Col span={{ base: 12, md: 4 }}>
+                  <Paper p="xl" radius="md" withBorder h="100%">
+                    <Title order={4} mb="md" fw={700}>Why pushes did not go</Title>
+                    <FailureReasons reasons={reasons} showChannel={false} />
+                  </Paper>
+                </Grid.Col>
+              </Grid>
+            </Stack>
+            )}
           </Tabs.Panel>
 
           <Tabs.Panel value="inbound">
@@ -461,11 +610,11 @@ export const DashboardPage: React.FC = () => {
 
                 <SimpleGrid cols={{ base: 1, sm: 2, md: 4 }} spacing="md">
                     <StatCard
-                      title="Emails / Sec"
-                      value={perfData?.sentPerSecond?.toFixed(2) || '0.00'}
+                      title="Messages / Sec"
+                      value={liveRate.toFixed(2)}
                       icon={IconSend}
                       color="indigo"
-                      description="Real-time outbound throughput."
+                      description={`Live outbound rate of every channel: email ${(perfData?.sentPerSecond ?? 0).toFixed(2)}/s, push ${(perfData?.pushPerSecond ?? 0).toFixed(2)}/s.`}
                     />
                     <StatCard
                       title="CPU Cores"
