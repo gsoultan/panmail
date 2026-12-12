@@ -1,13 +1,16 @@
-import React, { useState, useMemo } from 'react';
-import { Container, Grid, Paper, Text, Group, ThemeIcon, Title, Stack, rem, Box, Tabs, Tooltip, SimpleGrid, RingProgress, ActionIcon, Badge, Select, Modal, Button } from '@mantine/core';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { Container, Grid, Paper, Text, Group, ThemeIcon, Title, Stack, rem, Box, Tabs, Tooltip, SimpleGrid, RingProgress, ActionIcon, Badge, Select, Modal, Button, SegmentedControl } from '@mantine/core';
 import { DatePickerInput } from '@mantine/dates';
 import { IconSend, IconMail, IconBan, IconClick, IconEye, IconClock, IconActivity, IconCpu, IconServer, IconInfoCircle, IconCalendar, IconDatabase, IconChartBar, IconDownload, IconChevronDown } from '@tabler/icons-react';
-import { AreaChart, BarChart } from '@mantine/charts';
-import { useQuery } from '@tanstack/react-query';
+import { BarChart } from '@mantine/charts';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { analyticsService } from '../features/analytics/services/analytics';
 import { EmailEventType } from '../api/panmail/v1/event_pb';
 import { useAuthStore } from '../store/authStore';
 import { accessFor } from '../lib/access';
+import { useDashboardStream } from '../features/analytics/live/useDashboardStream';
+import { TimeAreaChart } from '../features/analytics/live/TimeAreaChart';
+import { fillBuckets, formatInstant, formatTick, type Granularity, type HostSample } from '../features/analytics/live/series';
 
 interface StatCardProps {
   title: string;
@@ -42,6 +45,44 @@ const StatCard = ({ title, value, icon: Icon, color, description }: StatCardProp
   </Paper>
 );
 
+interface HostChartProps {
+  title: string;
+  unit: string;
+  data: HostSample[];
+  name: 'cpu' | 'load' | 'heapMiB';
+  color: string;
+  yFloor: number;
+  yCap?: number;
+  digits: number;
+}
+
+/**
+ * One measure, one axis. CPU percent, load and megabytes on a shared axis
+ * meant whichever was largest flattened the other two; each gets its own
+ * chart and its own scale, with the latest value beside the title.
+ */
+const HostChart = ({ title, unit, data, name, color, yFloor, yCap, digits }: HostChartProps) => {
+  const latest = data.length > 0 ? data[data.length - 1][name] : 0;
+  const series = useMemo(() => [{ name, color, label: title }], [name, color, title]);
+  return (
+    <Box>
+      <Group justify="space-between" align="baseline" mb={4}>
+        <Text size="sm" fw={600}>{title}</Text>
+        <Text size="sm" fw={700} c="dimmed">{latest.toFixed(digits)}{unit}</Text>
+      </Group>
+      <TimeAreaChart
+        h={160}
+        data={data}
+        series={series}
+        yFloor={yFloor}
+        yCap={yCap}
+        unit={unit}
+        valueFormatter={(v) => v.toFixed(digits)}
+      />
+    </Box>
+  );
+};
+
 const timeRangeOptions = [
   { label: 'Last 30m', value: '30m', minutes: 30, granularity: 'minute' },
   { label: 'Last 1h', value: '1h', minutes: 60, granularity: 'minute' },
@@ -64,47 +105,98 @@ export const DashboardPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<string | null>('delivery');
   const [customRange, setCustomRange] = useState<[Date | null, Date | null]>([null, null]);
   const [customModalOpened, setCustomModalOpened] = useState(false);
+  const [hostWindow, setHostWindow] = useState<'live' | 'day'>('live');
   // Performance metrics describe the host and every tenant's send rate, so
   // the server answers them for a super admin only. Nobody else is asked for
   // them, and nobody else is shown the tab or the throughput card.
   const { user } = useAuthStore();
   const viewHostMetrics = accessFor(user?.role).viewHostMetrics;
 
-  const { startTime, endTime, granularity } = useMemo(() => {
+  const selectedTenantID = useAuthStore((st) => st.selectedTenantID);
+  const queryClient = useQueryClient();
+
+  // One stream carries everything that changes: when the tenant's counts
+  // move, and for a super admin the host's figures. It replaces three
+  // queries that each polled every two seconds whether or not anything had
+  // happened, and whether or not their tab was on screen.
+  const streamState = useDashboardStream({
+    enabled: true,
+    includePerformance: viewHostMetrics,
+    scope: `${selectedTenantID ?? ''}:${user?.role ?? ''}`,
+  });
+  const perfData = streamState.host;
+
+  const granularity: Granularity = timeRange === 'custom'
+    ? 'day'
+    : ((timeRangeOptions.find(o => o.value === timeRange)?.granularity ?? 'day') as Granularity);
+
+  // The window is worked out when a query runs, not when the range was
+  // picked: "last 30 minutes" has to mean the last 30 minutes at every
+  // refresh, not the 30 minutes before the picker was last touched.
+  const windowNow = (): { start?: Date; end?: Date } => {
     if (timeRange === 'custom') {
-      return {
-        startTime: customRange[0] || undefined,
-        endTime: customRange[1] || undefined,
-        granularity: 'day'
-      };
+      return { start: customRange[0] || undefined, end: customRange[1] || undefined };
     }
     const option = timeRangeOptions.find(o => o.value === timeRange);
-    if (!option || option.value === 'all') {
-      return { startTime: undefined, endTime: undefined, granularity: 'day' };
-    }
+    if (!option || option.value === 'all') return {};
     const end = new Date();
-    const start = new Date(end.getTime() - option.minutes * 60 * 1000);
-    return { startTime: start, endTime: end, granularity: option.granularity };
-  }, [timeRange, customRange]);
+    return { start: new Date(end.getTime() - option.minutes * 60_000), end };
+  };
+  const rangeKey = [timeRange, customRange[0]?.getTime(), customRange[1]?.getTime()];
+
+  // Without the stream (reconnecting, or a proxy that will not pass it) the
+  // counts fall back to a slow poll rather than freezing.
+  const fallbackPoll = streamState.connected ? false : 15_000;
 
   const { data: metricsData } = useQuery({
-    queryKey: ['dashboardMetrics', startTime?.getTime(), endTime?.getTime()],
-    queryFn: () => analyticsService.getMetrics(startTime, endTime),
-    refetchInterval: 2000,
+    queryKey: ['dashboard', 'metrics', ...rangeKey],
+    queryFn: () => { const w = windowNow(); return analyticsService.getMetrics(w.start, w.end); },
+    refetchInterval: fallbackPoll,
   });
 
   const { data: tsData } = useQuery({
-    queryKey: ['timeSeriesMetrics', startTime?.getTime(), endTime?.getTime(), granularity],
-    queryFn: () => analyticsService.getTimeSeriesMetrics(startTime, endTime, granularity),
-    refetchInterval: 2000,
+    queryKey: ['dashboard', 'timeseries', granularity, ...rangeKey],
+    queryFn: async () => {
+      const w = windowNow();
+      const res = await analyticsService.getTimeSeriesMetrics(w.start, w.end, granularity);
+      return { res, start: w.start?.getTime(), end: (w.end ?? new Date()).getTime() };
+    },
+    refetchInterval: fallbackPoll,
   });
 
-  const { data: perfData } = useQuery({
-    queryKey: ['performanceMetrics'],
-    queryFn: () => analyticsService.getPerformanceMetrics(),
-    enabled: viewHostMetrics,
-    refetchInterval: 2000,
-  });
+  // Refetch the counts when the stream says they moved: at once, then at
+  // most every two seconds while activity continues, and once more after it
+  // settles so the last writes are counted.
+  const lastRefetch = useRef(0);
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const seenVersion = useRef<bigint | null>(null);
+  useEffect(() => {
+    const v = streamState.activityVersion;
+    if (v === null) return;
+    const previous = seenVersion.current;
+    seenVersion.current = v;
+    if (previous === null || previous === v) return;
+    const refetch = () => {
+      lastRefetch.current = Date.now();
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    };
+    const wait = lastRefetch.current + 2_000 - Date.now();
+    if (wait <= 0) refetch();
+    clearTimeout(settleTimer.current);
+    settleTimer.current = setTimeout(refetch, Math.max(wait, 1_500));
+  }, [streamState.activityVersion, queryClient]);
+  useEffect(() => () => clearTimeout(settleTimer.current), []);
+
+  // A sliding window also has to slide when nothing happens, or a quiet
+  // dashboard keeps showing a window that ended long ago.
+  useEffect(() => {
+    if (timeRange === 'custom' || timeRange === 'all') return;
+    const every = granularity === 'minute' ? 60_000 : granularity === 'hour' ? 5 * 60_000 : 30 * 60_000;
+    const id = setInterval(() => {
+      if (!document.hidden) void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    }, every);
+    return () => clearInterval(id);
+  }, [timeRange, granularity, queryClient]);
 
   const metrics = metricsData?.metrics || {};
   const extendedMetrics = metricsData?.extendedMetrics || [];
@@ -125,27 +217,14 @@ export const DashboardPage: React.FC = () => {
   const openRate = delivered > 0 ? (opened / delivered) * 100 : 0;
   const clickRate = opened > 0 ? (clicked / opened) * 100 : 0;
 
-  const chartData = Object.entries(tsData?.data || {})
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([date, values]) => ({
-      date: granularity === 'minute' ? date.split(' ')[1] : date,
-      Sent: Number(values.metrics['SENT'] || 0),
-      Delivered: Number(values.metrics['DELIVERED'] || 0),
-      Opened: Number(values.metrics['OPENED'] || 0),
-      Inbound: Number(values.metrics['INBOUND_RECEIVED'] || 0),
-    }));
+  const chartData = useMemo(
+    () => (tsData ? fillBuckets(tsData.res.data, granularity, tsData.start, tsData.end) : []),
+    [tsData, granularity],
+  );
+  const hasDelivery = chartData.some(d => d.Sent || d.Delivered || d.Opened);
+  const hasInbound = chartData.some(d => d.Inbound);
 
-  const resourceChartData = useMemo(() => {
-    return (perfData?.resourceHistory || [])
-      .map(p => ({
-        time: p.timestamp ? new Date(Number(p.timestamp.seconds) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '',
-        CPU: Number(p.cpuUsage.toFixed(1)),
-        Memory: Number((Number(p.memoryUsage) / 1024 / 1024 / 1024).toFixed(2)), // GB
-        Load: Number(p.systemLoad15.toFixed(2)),
-        timestamp: Number(p.timestamp?.seconds || 0)
-      }))
-      .sort((a, b) => a.timestamp - b.timestamp);
-  }, [perfData?.resourceHistory]);
+  const hostSeries = hostWindow === 'live' ? streamState.live : streamState.history;
 
   const outboundMetrics = extendedMetrics.filter(m => m.category === 'outbound');
 
@@ -157,6 +236,7 @@ export const DashboardPage: React.FC = () => {
             <Title order={2} style={{ fontWeight: 800, letterSpacing: rem(-0.5) }}>Dashboard</Title>
             <Text c="dimmed" size="sm" fw={500}>Real-time monitoring of your email gateway performance.</Text>
           </Box>
+          {activeTab !== 'system' && (
           <Paper withBorder p={4} radius="md">
             <Group gap="xs">
               <IconCalendar size={16} color="var(--mantine-color-dimmed)" />
@@ -176,6 +256,7 @@ export const DashboardPage: React.FC = () => {
               />
             </Group>
           </Paper>
+          )}
         </Group>
 
         <Modal
@@ -233,19 +314,16 @@ export const DashboardPage: React.FC = () => {
                 <Grid.Col span={{ base: 12, md: 8 }}>
                   <Paper p="xl" radius="md" withBorder h={400}>
                     <Title order={4} mb="xl" fw={700}>Delivery Trends</Title>
-                    {chartData.length > 0 ? (
-                      <AreaChart
+                    {hasDelivery ? (
+                      <TimeAreaChart
                         h={300}
                         data={chartData}
-                        dataKey="date"
+                        granularity={granularity}
                         series={[
                           { name: 'Sent', color: 'blue.6' },
                           { name: 'Delivered', color: 'green.6' },
                           { name: 'Opened', color: 'grape.6' },
                         ]}
-                        curveType="monotone"
-                        tickLine="none"
-                        gridAxis="xy"
                         withLegend
                       />
                     ) : (
@@ -325,14 +403,18 @@ export const DashboardPage: React.FC = () => {
                 </SimpleGrid>
                 <Paper p="xl" radius="md" withBorder h={400}>
                    <Title order={4} mb="xl" fw={700}>Inbound Activity</Title>
-                   {chartData.length > 0 ? (
+                   {hasInbound ? (
                       <BarChart
                         h={300}
                         data={chartData}
-                        dataKey="date"
+                        dataKey="t"
                         series={[{ name: 'Inbound', color: 'indigo.6' }]}
                         tickLine="none"
-                        gridAxis="xy"
+                        gridAxis="y"
+                        barProps={{ isAnimationActive: false }}
+                        xAxisProps={{ tickFormatter: (v: number) => formatTick(v, chartData.length > 1 ? chartData[chartData.length - 1].t - chartData[0].t : 0), minTickGap: 48 }}
+                        tooltipProps={{ labelFormatter: (label: unknown) => formatInstant(Number(label), granularity) }}
+                        tooltipAnimationDuration={0}
                       />
                    ) : (
                       <Box h={300} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -362,11 +444,11 @@ export const DashboardPage: React.FC = () => {
                      description="System load average (15m) relative to available CPU cores."
                    />
                    <StatCard
-                     title="Memory Usage"
-                     value={perfData?.memoryUsage ? `${(Number(perfData.memoryUsage) / 1024 / 1024 / 1024).toFixed(2)} GB` : '0 GB'}
+                     title="Heap In Use"
+                     value={perfData?.memoryUsage ? `${(perfData.memoryUsage / 1024 / 1024).toFixed(1)} MB` : '0 MB'}
                      icon={IconServer}
                      color="teal"
-                     description="Current physical memory in use by the system."
+                     description="Memory held by live objects in the gateway process (Go heap). Total Memory is the host's."
                    />
                    <StatCard
                      title="Total Memory"
@@ -409,30 +491,38 @@ export const DashboardPage: React.FC = () => {
                 </SimpleGrid>
                 
                 <Paper p="xl" radius="md" withBorder>
-                   <Title order={4} mb="xl" fw={700}>Resource Consumption Trends (24h)</Title>
-                   {resourceChartData.length > 0 ? (
-                      <AreaChart
-                        h={300}
-                        data={resourceChartData}
-                        dataKey="time"
-                        series={[
-                          { name: 'CPU', color: 'red.6', label: 'CPU Usage (%)' },
-                          { name: 'Load', color: 'orange.6', label: 'System Load (%)' },
-                          { name: 'Memory', color: 'blue.6', label: 'Memory (GB)' },
+                   <Group justify="space-between" mb="lg" wrap="wrap" gap="sm">
+                      <Group gap="xs">
+                         <Title order={4} fw={700}>Resource Consumption</Title>
+                         <Badge variant="dot" color={streamState.connected ? 'green' : 'gray'} styles={{ root: { textTransform: 'none' } }}>
+                            {streamState.connected ? 'Live' : 'Reconnecting…'}
+                         </Badge>
+                      </Group>
+                      <SegmentedControl
+                        size="xs"
+                        value={hostWindow}
+                        onChange={(v) => setHostWindow(v as 'live' | 'day')}
+                        data={[
+                          { label: 'Last 10 min · every 5s', value: 'live' },
+                          { label: 'Last 24 h · 5-min average', value: 'day' },
                         ]}
-                        curveType="monotone"
-                        tickLine="none"
-                        gridAxis="xy"
-                        withLegend
-                        valueFormatter={(value) => value.toString()}
                       />
+                   </Group>
+                   {hostSeries.length > 1 ? (
+                      <SimpleGrid cols={{ base: 1, md: 3 }} spacing="lg">
+                         <HostChart title="CPU usage" unit="%" data={hostSeries} name="cpu" color="red.6" yFloor={5} yCap={100} digits={2} />
+                         <HostChart title="System load (15m, % of cores)" unit="%" data={hostSeries} name="load" color="orange.6" yFloor={5} digits={1} />
+                         <HostChart title="Go heap in use" unit=" MiB" data={hostSeries} name="heapMiB" color="teal.6" yFloor={16} digits={1} />
+                      </SimpleGrid>
                    ) : (
-                      <Box h={300} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <Box h={180} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                          <Stack align="center" gap="xs">
                             <ThemeIcon size="xl" radius="xl" color="gray" variant="light">
                                <IconChartBar size={24} />
                             </ThemeIcon>
-                            <Text c="dimmed" size="sm">Collecting historical performance data points...</Text>
+                            <Text c="dimmed" size="sm">
+                               {hostWindow === 'live' ? 'Collecting live samples…' : 'The day’s history fills in one point every five minutes.'}
+                            </Text>
                          </Stack>
                       </Box>
                    )}

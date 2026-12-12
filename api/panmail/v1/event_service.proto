@@ -14,6 +14,15 @@ service EventService {
   rpc GetEvent(GetEventRequest) returns (GetEventResponse);
   rpc GetPerformanceMetrics(GetPerformanceMetricsRequest) returns (GetPerformanceMetricsResponse);
 
+  // StreamDashboard pushes what the dashboard needs to stay current, in
+  // place of polling. Each message says whether the tenant's counts have
+  // moved (refetch them when activity_version changes) and, for a super
+  // administrator who asks, the host's figures with only the samples taken
+  // since the previous message. The server ends the stream after a minute or
+  // so; reconnect with the last sample times held, and nothing already
+  // received is sent again.
+  rpc StreamDashboard(StreamDashboardRequest) returns (stream DashboardUpdate);
+
   // Archive management
   rpc ListArchives(ListArchivesRequest) returns (ListArchivesResponse);
   rpc DownloadArchive(DownloadArchiveRequest) returns (DownloadArchiveResponse);
@@ -66,6 +75,54 @@ message GetPerformanceMetricsResponse {
   uint64 total_memory = 9;
   double system_load_15 = 10;
   repeated ResourcePoint resource_history = 11;
+}
+
+message StreamDashboardRequest {
+  // Include the host's performance figures. Only a super administrator may
+  // ask; anyone else is refused.
+  bool include_performance = 1;
+  // The newest live sample and history point the client already holds, in
+  // Unix milliseconds. Zero sends everything held.
+  int64 live_after_unix_ms = 2;
+  int64 history_after_unix_ms = 3;
+}
+
+// PerformanceSample is one reading of the host: a live sample, or for
+// history the mean of a period's samples. Flat and without a Timestamp
+// message, so a day of them is a few kilobytes on the wire.
+message PerformanceSample {
+  int64 unix_ms = 1;
+  // Percent of every core together.
+  double cpu_usage = 2;
+  // Fifteen-minute load average, not divided by cores.
+  double system_load_15 = 3;
+  // Bytes of live Go heap objects in the gateway process.
+  uint64 memory_usage = 4;
+  double sent_per_second = 5;
+}
+
+message PerformanceUpdate {
+  PerformanceSample current = 1;
+  uint32 goroutines = 2;
+  uint32 open_files = 3;
+  uint32 cpu_cores = 4;
+  uint64 disk_usage = 5;
+  uint64 total_memory = 6;
+  uint64 uptime_seconds = 7;
+  // Samples taken since the previous message, oldest first.
+  repeated PerformanceSample live = 8;
+  repeated PerformanceSample history = 9;
+  int64 live_interval_ms = 10;
+  int64 history_interval_ms = 11;
+}
+
+message DashboardUpdate {
+  // Moves whenever an event or inbound message is recorded for the tenant
+  // in scope. It is a version, not a count: compare it, do not chart it.
+  uint64 activity_version = 1;
+  // Set when the request asked for it and something changed since the
+  // previous message.
+  PerformanceUpdate performance = 2;
 }
 
 message GetEventRequest {
