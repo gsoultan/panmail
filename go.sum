@@ -118,8 +118,8 @@ github.com/gsoultan/gsmail v0.11.1 h1:PpQC/0NnjJIdonRqiZTfNVo0wIZSE1ZYGraCdlXAig
 github.com/gsoultan/gsmail v0.11.1/go.mod h1:fdw2SfBWolZaYruyYmnR9WObmjX74nZRY1qhs1bhUMM=
 github.com/gsoultan/panmail-sdk v0.1.0-rc.2 h1:+p1JsHQEUJb6pygHPKXH/9e11zTD6qcUmxuczMrW9ms=
 github.com/gsoultan/panmail-sdk v0.1.0-rc.2/go.mod h1:nyPtNdRsP3kg4Vlk+3LJ2r3fBzwj1cahRpHGlcNMEaQ=
-github.com/gsoultan/qontak-sdk v0.0.0-20261212223718-2a37abcbe593 h1:/6L5MPUcIgSoLzfvYv8L1o+88npz1cRakf+hO7nnVCE=
-github.com/gsoultan/qontak-sdk v0.0.0-20261212223718-2a37abcbe593/go.mod h1:VwnIN4c8WIIMGUb0Qufi8RUy9pVrH4rQguHusk3lfbY=
+github.com/gsoultan/qontak-sdk v0.0.0-20261212230134-7a77187b468c h1:bdt/FlpUg66gAVTh1Um7ZlSPOxZ2irjVP9SpLQMxlyk=
+github.com/gsoultan/qontak-sdk v0.0.0-20261212230134-7a77187b468c/go.mod h1:VwnIN4c8WIIMGUb0Qufi8RUy9pVrH4rQguHusk3lfbY=
 github.com/gsoultan/storm/v2 v2.1.7 h1:p1oA8Kfz2zst5gNJvS6czrvKkEv+JDuMn5AD4PITcoY=
 github.com/gsoultan/storm/v2 v2.1.7/go.mod h1:/WW4kLNmV6/q02+v2H4ttowBRzWxVhsRcVa+TUonfSA=
 github.com/hashicorp/golang-lru/v2 v2.0.7 h1:a+bsQ5rvGLjzHuww6tVxozPZFVghXaHOwFs4luLUK2k=
