@@ -593,8 +593,11 @@ type PerformanceSample struct {
 	// Fifteen-minute load average, not divided by cores.
 	SystemLoad_15 float64 `protobuf:"fixed64,3,opt,name=system_load_15,json=systemLoad15,proto3" json:"system_load_15,omitempty"`
 	// Bytes of live Go heap objects in the gateway process.
-	MemoryUsage   uint64  `protobuf:"varint,4,opt,name=memory_usage,json=memoryUsage,proto3" json:"memory_usage,omitempty"`
+	MemoryUsage uint64 `protobuf:"varint,4,opt,name=memory_usage,json=memoryUsage,proto3" json:"memory_usage,omitempty"`
+	// Emails handed to a provider per second.
 	SentPerSecond float64 `protobuf:"fixed64,5,opt,name=sent_per_second,json=sentPerSecond,proto3" json:"sent_per_second,omitempty"`
+	// Push sends FCM answered (or timed out on) per second.
+	PushPerSecond float64 `protobuf:"fixed64,6,opt,name=push_per_second,json=pushPerSecond,proto3" json:"push_per_second,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -660,6 +663,13 @@ func (x *PerformanceSample) GetMemoryUsage() uint64 {
 func (x *PerformanceSample) GetSentPerSecond() float64 {
 	if x != nil {
 		return x.SentPerSecond
+	}
+	return 0
+}
+
+func (x *PerformanceSample) GetPushPerSecond() float64 {
+	if x != nil {
+		return x.PushPerSecond
 	}
 	return 0
 }
@@ -1487,13 +1497,14 @@ const file_panmail_v1_event_service_proto_rawDesc = "" +
 	"\x16StreamDashboardRequest\x12/\n" +
 	"\x13include_performance\x18\x01 \x01(\bR\x12includePerformance\x12+\n" +
 	"\x12live_after_unix_ms\x18\x02 \x01(\x03R\x0fliveAfterUnixMs\x121\n" +
-	"\x15history_after_unix_ms\x18\x03 \x01(\x03R\x12historyAfterUnixMs\"\xba\x01\n" +
+	"\x15history_after_unix_ms\x18\x03 \x01(\x03R\x12historyAfterUnixMs\"\xe2\x01\n" +
 	"\x11PerformanceSample\x12\x17\n" +
 	"\aunix_ms\x18\x01 \x01(\x03R\x06unixMs\x12\x1b\n" +
 	"\tcpu_usage\x18\x02 \x01(\x01R\bcpuUsage\x12$\n" +
 	"\x0esystem_load_15\x18\x03 \x01(\x01R\fsystemLoad15\x12!\n" +
 	"\fmemory_usage\x18\x04 \x01(\x04R\vmemoryUsage\x12&\n" +
-	"\x0fsent_per_second\x18\x05 \x01(\x01R\rsentPerSecond\"\xd7\x03\n" +
+	"\x0fsent_per_second\x18\x05 \x01(\x01R\rsentPerSecond\x12&\n" +
+	"\x0fpush_per_second\x18\x06 \x01(\x01R\rpushPerSecond\"\xd7\x03\n" +
 	"\x11PerformanceUpdate\x127\n" +
 	"\acurrent\x18\x01 \x01(\v2\x1d.panmail.v1.PerformanceSampleR\acurrent\x12\x1e\n" +
 	"\n" +

@@ -12,6 +12,10 @@ export interface HostSample {
   load: number;
   /** Go heap in use, in MiB. */
   heapMiB: number;
+  /** Emails handed to a provider per second. */
+  email: number;
+  /** Push sends per second. */
+  push: number;
 }
 
 export interface RawSample {
@@ -19,6 +23,8 @@ export interface RawSample {
   cpuUsage: number;
   systemLoad15: number;
   memoryUsage: bigint;
+  sentPerSecond?: number;
+  pushPerSecond?: number;
 }
 
 const MiB = 1024 * 1024;
@@ -29,6 +35,8 @@ export function toHostSample(s: RawSample, cores: number): HostSample {
     cpu: round(s.cpuUsage, 2),
     load: cores > 0 ? round((s.systemLoad15 / cores) * 100, 1) : 0,
     heapMiB: round(Number(s.memoryUsage) / MiB, 1),
+    email: round(s.sentPerSecond ?? 0, 2),
+    push: round(s.pushPerSecond ?? 0, 2),
   };
 }
 

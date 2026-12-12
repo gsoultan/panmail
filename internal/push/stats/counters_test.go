@@ -55,3 +55,15 @@ func TestAddDoesNotAllocate(t *testing.T) {
 		t.Errorf("Add allocates %v times", n)
 	}
 }
+
+func TestTakeAttemptsCountsEveryOutcomeOnce(t *testing.T) {
+	c := New()
+	c.Add("t1", "p1", entities.OutcomeAccepted, 0, 0)
+	c.Add("t1", "p2", entities.OutcomeFailed, 0, 0)
+	if got := c.TakeAttempts(); got != 2 {
+		t.Fatalf("TakeAttempts() = %d, want 2", got)
+	}
+	if got := c.TakeAttempts(); got != 0 {
+		t.Fatalf("second TakeAttempts() = %d, want 0", got)
+	}
+}

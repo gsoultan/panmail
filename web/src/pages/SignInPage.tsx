@@ -191,7 +191,7 @@ export const SignInPage: React.FC = () => {
 
               <Box>
                 <Title order={2} fw={800} style={{ fontSize: rem(32), lineHeight: 1.2 }}>
-                  The world's best email gateway
+                  One gateway for every message channel
                 </Title>
                 <Text size="lg" c="light-dark(var(--mantine-color-gray-8), var(--mantine-color-dark-1))" fw={500} mt="md">
                   Professional infrastructure designed for performance, security, and simplicity.
@@ -313,7 +313,7 @@ export const SignInPage: React.FC = () => {
               </form>
 
               <Text ta="center" c="light-dark(var(--mantine-color-gray-8), var(--mantine-color-dark-2))" size="xs" mt={60} fw={600}>
-                © 2026 Panmail Email Gateway. Professional Grade Infrastructure.
+                © 2026 Panmail Gateway. Email, push and more, self-hosted.
               </Text>
             </motion.div>
           </Container>

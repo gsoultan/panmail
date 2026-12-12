@@ -90,9 +90,21 @@ const appLayoutRoute = createRoute({
   },
 });
 
+// Panmail delivers over more than one channel, so each channel's console lives
+// under /channels. The paths it had before still work: bookmarks, sign-in and
+// setup all land on '/', which keeps opening the email providers as it always
+// has.
 const indexRoute = createRoute({
   getParentRoute: () => appLayoutRoute,
   path: '/',
+  beforeLoad: () => {
+    throw redirect({ to: '/channels/email', replace: true });
+  },
+});
+
+const emailChannelRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: '/channels/email',
   component: EmailProvidersPage,
 });
 
@@ -146,8 +158,16 @@ const inboundRoute = createRoute({
 
 const pushRoute = createRoute({
   getParentRoute: () => appLayoutRoute,
-  path: '/push',
+  path: '/channels/push',
   component: PushPage,
+});
+
+const legacyPushRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: '/push',
+  beforeLoad: () => {
+    throw redirect({ to: '/channels/push', replace: true });
+  },
 });
 
 const webhooksRoute = createRoute({
@@ -225,6 +245,7 @@ const testDeliveryRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   appLayoutRoute.addChildren([
     indexRoute, 
+    emailChannelRoute,
     dashboardRoute, 
     templatesRoute, 
     templateNewRoute,
@@ -241,6 +262,7 @@ const routeTree = rootRoute.addChildren([
     tenantsRoute, 
     webhooksRoute, 
     pushRoute,
+    legacyPushRoute,
     settingsRoute,
     profileRoute,
     aboutRoute

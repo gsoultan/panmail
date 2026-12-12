@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { create } from '@bufbuild/protobuf';
 import { PushDeliverySchema, PushOutcome } from '../../api/panmail/v1/push_pb';
-import { canRetry, deliveriesCsv, OUTCOMES, parseData, parseTokens, percent } from './labels';
+import { canRetry, deliveriesCsv, OUTCOMES, parseData, parseTokens, percent, rowsToData, describeServiceAccount } from './labels';
 
 describe('push labels', () => {
   test('every outcome has a label', () => {
@@ -12,6 +12,18 @@ describe('push labels', () => {
 
   test('parseTokens drops blanks and duplicates', () => {
     expect(parseTokens('a\n\n b \na,c')).toEqual(['a', 'b', 'c']);
+  });
+
+  test('describeServiceAccount names the project of a key, and nothing for anything else', () => {
+    expect(describeServiceAccount('{"project_id":"demo","client_email":"push@demo.iam"}')).toEqual({ projectId: 'demo', clientEmail: 'push@demo.iam' });
+    expect(describeServiceAccount('{"project_id":"demo"}')).toBeNull();
+    expect(describeServiceAccount('not json')).toBeNull();
+  });
+
+  test('rowsToData skips blank rows and names a bad one', () => {
+    expect(rowsToData([{ key: ' order ', value: '42' }, { key: '', value: '' }])).toEqual({ data: { order: '42' } });
+    expect(rowsToData([{ key: '', value: 'x' }])).toEqual({ error: 'The value “x” needs a key.' });
+    expect(rowsToData([{ key: 'a', value: '1' }, { key: 'a', value: '2' }])).toEqual({ error: 'The key “a” is used twice.' });
   });
 
   test('parseData reads key=value lines and names a bad one', () => {

@@ -3,6 +3,7 @@ import { Container, Title, Group, Stack, Box, Text, rem, ThemeIcon, Table, Modal
 import { IconDownload, IconEye, IconInbox, IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { inboundService } from '../features/inbound/services/inbound';
+import { ChannelScope } from '../features/channels/ChannelScope';
 import { InboundEmail } from '../api/panmail/v1/inbound_pb';
 
 export const InboundEmailsPage: React.FC = () => {
@@ -47,9 +48,10 @@ export const InboundEmailsPage: React.FC = () => {
               <ThemeIcon variant="light" color="brand" size="md">
                 <IconDownload size={18} />
               </ThemeIcon>
-              <Title order={2} style={{ fontWeight: 800, letterSpacing: rem(-0.5) }}>Inbound Processing</Title>
+              <Title order={2} style={{ fontWeight: 800, letterSpacing: rem(-0.5) }}>Inbound</Title>
             </Group>
-            <Text c="light-dark(var(--mantine-color-gray-7), var(--mantine-color-dark-1))" fw={500}>View and process incoming emails synced from your IMAP/POP3 servers or received via inbound parsing.</Text>
+            <Text c="light-dark(var(--mantine-color-gray-7), var(--mantine-color-dark-1))" fw={500}>Messages that come back in: mail synced from IMAP or POP3 mailboxes, or posted to an inbound webhook.</Text>
+            <Box mt={8}><ChannelScope channels={['email']} /></Box>
           </Box>
           <Select
             label="Page Size"

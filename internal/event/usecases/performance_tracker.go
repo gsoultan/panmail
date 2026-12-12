@@ -121,6 +121,9 @@ func (u *processEventUsecase) sample(now time.Time, perf time.Duration, host *ho
 		UnixMilli:     now.UnixMilli(),
 		SentPerSecond: float64(u.sentCounter.Swap(0)) / perf.Seconds(),
 	}
+	if take := u.pushAttempts.Load(); take != nil {
+		s.PushPerSecond = float64((*take)()) / perf.Seconds()
+	}
 
 	metrics.Read(rt)
 	s.MemoryUsage = sampleUint64(rt[rtHeapObjects])
@@ -254,6 +257,7 @@ func (u *processEventUsecase) GetPerformanceMetrics(ctx context.Context) (Perfor
 
 	return PerformanceMetrics{
 		SentPerSecond:   st.Current.SentPerSecond,
+		PushPerSecond:   st.Current.PushPerSecond,
 		CPUUsage:        st.Current.CPUUsage,
 		MemoryUsage:     memory,
 		UptimeSeconds:   uint64(time.Since(u.startTime).Seconds()),

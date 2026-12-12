@@ -22,6 +22,10 @@ type block struct {
 type Counters struct {
 	mu     sync.RWMutex
 	blocks map[string]*block
+
+	// attempts counts every outcome added since the last TakeAttempts, for
+	// the dashboard's live rate. One add beside the per-provider one.
+	attempts atomic.Uint64
 }
 
 // New builds an empty set of counters.
@@ -54,6 +58,14 @@ func (c *Counters) Add(tenantID, providerID string, o entities.Outcome, code ent
 		c.mu.Unlock()
 	}
 	b.counts[o][code][p].Add(1)
+	c.attempts.Add(1)
+}
+
+// TakeAttempts returns how many outcomes were added since the previous call,
+// and starts counting again from zero. The dashboard's tracker calls it once a
+// sample to turn the count into a rate.
+func (c *Counters) TakeAttempts() uint64 {
+	return c.attempts.Swap(0)
 }
 
 // Drain takes every count, leaving zero behind, and returns the non-zero

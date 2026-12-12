@@ -33,9 +33,12 @@ type processEventUsecase struct {
 	suppressions   Suppressor
 
 	sentCounter atomic.Uint64
-	startTime   time.Time
-	cpuCores    atomic.Uint32
-	totalMemory atomic.Uint64
+	// pushAttempts reports the push sends since it was last asked. Set
+	// once at wiring; nil until then, and in builds without push.
+	pushAttempts atomic.Pointer[func() uint64]
+	startTime    time.Time
+	cpuCores     atomic.Uint32
+	totalMemory  atomic.Uint64
 
 	// live is what the performance tracker last saw, and activity counts
 	// what has been recorded per tenant; the dashboard stream reads both.
@@ -132,6 +135,16 @@ func (u *processEventUsecase) AddDiskUsageSource(src DiskUsageSource) {
 	u.diskMu.Lock()
 	defer u.diskMu.Unlock()
 	u.diskSources = append(u.diskSources, src)
+}
+
+// SetPushAttemptsSource gives the tracker the push channel's count of sends,
+// so the live rate covers push as well as email.
+func (u *processEventUsecase) SetPushAttemptsSource(take func() uint64) {
+	if take == nil {
+		u.pushAttempts.Store(nil)
+		return
+	}
+	u.pushAttempts.Store(&take)
 }
 
 // Close stops the performance tracker and waits for it to finish.

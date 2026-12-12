@@ -24,23 +24,12 @@ import {
   IconLogout,
   IconUser,
   IconSettings,
-  IconHistory,
-  IconArchive,
   IconSun,
   IconMoon,
-  IconLayoutDashboard,
   IconChevronRight,
-  IconTemplate,
-  IconChartBar,
-  IconShieldCancel,
-  IconDownload,
   IconKey,
-  IconWebhook,
-  IconBellRinging,
   IconBuildingCommunity,
   IconUsers,
-  IconSend,
-  IconFilter,
   IconInfoCircle
 } from '@tabler/icons-react';
 import { Outlet, useNavigate, Link, useLocation } from '@tanstack/react-router';
@@ -54,6 +43,7 @@ import { userService } from '../services/user';
 import { UserRole } from '../api/panmail/v1/auth_pb';
 import { accessFor } from '../lib/access';
 import classes from './AppLayout.module.css';
+import { NAV_SECTIONS, isActivePath } from './navigation';
 
 interface NavItemProps {
   icon: React.FC<any>;
@@ -117,6 +107,13 @@ export const AppLayout: React.FC = () => {
   };
 
   const userInitials = user?.name ? user.name.split(' ').map(n => n[0]).join('').toUpperCase() : 'AD';
+
+  const SectionLabel = ({ children, first }: { children: React.ReactNode; first?: boolean }) =>
+    collapsed ? null : (
+      <Text size="xs" fw={700} c="light-dark(var(--mantine-color-gray-8), var(--mantine-color-dark-2))" tt="uppercase" px="md" mb={4} mt={first ? undefined : 'md'}>
+        {children}
+      </Text>
+    );
 
   const NavItem = ({ icon: Icon, label, to, active }: NavItemProps) => {
     const content = (
@@ -258,126 +255,35 @@ export const AppLayout: React.FC = () => {
         <AppShell.Section grow style={{ overflow: 'hidden' }}>
           <ScrollArea h="100%" offsetScrollbars scrollbarSize={4}>
             <Stack gap="xs" p="md">
-              {!collapsed && (
-                <Text size="xs" fw={700} c="light-dark(var(--mantine-color-gray-8), var(--mantine-color-dark-2))" tt="uppercase" px="md" mb={4}>
-                  General
-                </Text>
-              )}
-              <NavItem
-                icon={IconLayoutDashboard}
-                label="Dashboard"
-                to="/dashboard"
-                active={location.pathname === '/dashboard'}
-              />
-              <NavItem
-                icon={IconChartBar}
-                label="Analytics"
-                to="/analytics"
-                active={location.pathname === '/analytics'}
-              />
-              <NavItem
-                icon={IconArchive}
-                label="Archives"
-                to="/archives"
-                active={location.pathname === '/archives'}
-              />
-
-              {!collapsed && (
-                <Text size="xs" fw={700} c="light-dark(var(--mantine-color-gray-8), var(--mantine-color-dark-2))" tt="uppercase" px="md" mb={4} mt="md">
-                  Email Gateway
-                </Text>
-              )}
-              <NavItem
-                icon={IconMail}
-                label="Providers"
-                to="/"
-                active={location.pathname === '/'}
-              />
-              <NavItem
-                icon={IconTemplate}
-                label="Templates"
-                to="/templates"
-                active={location.pathname === '/templates'}
-              />
-              <NavItem
-                icon={IconDownload}
-                label="Inbound"
-                to="/inbound"
-                active={location.pathname === '/inbound'}
-              />
-              {/* Beside Suppressions, and for the same reason: both are why a
-                  message did not go where it was addressed. Filtering screens
-                  mail in both directions and holds what it stops for review,
-                  so it belongs in the pipeline between what receives mail and
-                  what blocks it — not under Test, where it sat because it was
-                  added after the test-delivery item without its own heading. */}
-              <NavItem
-                icon={IconBellRinging}
-                label="Push"
-                to="/push"
-                active={location.pathname === '/push'}
-              />
-              <NavItem
-                icon={IconFilter}
-                label="Filtering"
-                to="/filters"
-                active={location.pathname === '/filters'}
-              />
-              <NavItem
-                icon={IconShieldCancel}
-                label="Suppressions"
-                to="/suppressions"
-                active={location.pathname === '/suppressions'}
-              />
-              <NavItem
-                icon={IconHistory}
-                label="Activity Logs"
-                to="/logs"
-                active={location.pathname === '/logs'}
-              />
-
-              {!collapsed && (
-                <Text size="xs" fw={700} c="light-dark(var(--mantine-color-gray-8), var(--mantine-color-dark-2))" tt="uppercase" px="md" mb={4} mt="md">
-                  Automation
-                </Text>
-              )}
-              <NavItem
-                icon={IconWebhook}
-                label="Webhooks"
-                to="/webhooks"
-                active={location.pathname === '/webhooks'}
-              />
-
-              {!collapsed && (
-                <Text size="xs" fw={700} c="light-dark(var(--mantine-color-gray-8), var(--mantine-color-dark-2))" tt="uppercase" px="md" mb={4} mt="md">
-                  Test
-                </Text>
-              )}
-              <NavItem
-                icon={IconSend}
-                label="Delivery"
-                to="/test-delivery"
-                active={location.pathname === '/test-delivery'}
-              />
+              {NAV_SECTIONS.map((section, i) => (
+                <React.Fragment key={section.title}>
+                  <SectionLabel first={i === 0}>{section.title}</SectionLabel>
+                  {section.links.map(link => (
+                    <NavItem
+                      key={link.to}
+                      icon={link.icon}
+                      label={link.label}
+                      to={link.to}
+                      active={isActivePath(location.pathname, link.to)}
+                    />
+                  ))}
+                </React.Fragment>
+              ))}
 
               {access.administerTenant && (
                 <>
-                  {!collapsed && (
-                    <Text size="xs" fw={700} c="light-dark(var(--mantine-color-gray-8), var(--mantine-color-dark-2))" tt="uppercase" px="md" mb={4} mt="md">
-                      Administration
-                    </Text>
-                  )}
+                  <SectionLabel>Administration</SectionLabel>
                   <NavItem
                     icon={IconKey}
                     label="API Keys"
                     to="/api-keys"
-                    active={location.pathname === '/api-keys'}
+                    active={isActivePath(location.pathname, '/api-keys')}
                   />
                   <NavItem
                     icon={IconUsers}
                     label="Users"
                     to="/users"
-                    active={location.pathname === '/users'}
+                    active={isActivePath(location.pathname, '/users')}
                   />
                   {/* Deployment-wide, so super admin only: see lib/access. */}
                   {access.configureDeployment && (
@@ -385,7 +291,7 @@ export const AppLayout: React.FC = () => {
                       icon={IconSettings}
                       label="Settings"
                       to="/settings"
-                      active={location.pathname === '/settings'}
+                      active={isActivePath(location.pathname, '/settings')}
                     />
                   )}
                 </>
@@ -396,20 +302,16 @@ export const AppLayout: React.FC = () => {
                   icon={IconBuildingCommunity}
                   label="Tenants"
                   to="/tenants"
-                  active={location.pathname === '/tenants'}
+                  active={isActivePath(location.pathname, '/tenants')}
                 />
               )}
 
-              {!collapsed && (
-                <Text size="xs" fw={700} c="light-dark(var(--mantine-color-gray-8), var(--mantine-color-dark-2))" tt="uppercase" px="md" mb={4} mt="md">
-                  Help
-                </Text>
-              )}
+              <SectionLabel>Help</SectionLabel>
               <NavItem
                 icon={IconInfoCircle}
                 label="About"
                 to="/about"
-                active={location.pathname === '/about'}
+                active={isActivePath(location.pathname, '/about')}
               />
             </Stack>
           </ScrollArea>

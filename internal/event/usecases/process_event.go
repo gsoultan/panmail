@@ -30,6 +30,7 @@ type ResourcePoint struct {
 
 type PerformanceMetrics struct {
 	SentPerSecond   float64
+	PushPerSecond   float64
 	CPUUsage        float64
 	MemoryUsage     uint64
 	UptimeSeconds   uint64
@@ -76,6 +77,10 @@ type Lifecycle interface {
 	// performance page reports. The event and inbound stores the usecase is
 	// built with are counted already.
 	AddDiskUsageSource(src DiskUsageSource)
+
+	// SetPushAttemptsSource gives the live rate the push channel's sends:
+	// take returns how many happened since it was last called.
+	SetPushAttemptsSource(take func() uint64)
 
 	// Close stops the background performance tracker. Called on shutdown,
 	// before the stores it samples into are closed.

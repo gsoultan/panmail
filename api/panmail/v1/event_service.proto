@@ -98,7 +98,10 @@ message PerformanceSample {
   double system_load_15 = 3;
   // Bytes of live Go heap objects in the gateway process.
   uint64 memory_usage = 4;
+  // Emails handed to a provider per second.
   double sent_per_second = 5;
+  // Push sends FCM answered (or timed out on) per second.
+  double push_per_second = 6;
 }
 
 message PerformanceUpdate {

@@ -1,14 +1,17 @@
 import React, { useState } from 'react';
 import {
-  ActionIcon, Alert, Badge, Button, Group, Modal, NumberInput, Select, Stack, Table, Text,
-  Textarea, TextInput, Tooltip,
+  ActionIcon, Alert, Badge, Button, Card, Divider, FileButton, Group, Input, Modal, NumberInput, SegmentedControl, SimpleGrid,
+  Stack, Table, Text, Textarea, TextInput, ThemeIcon, Tooltip,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconCheck, IconEdit, IconPlugConnected, IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconBellRinging, IconCheck, IconEdit, IconFileUpload, IconPlugConnected, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PushProviderHealth, type PushProvider } from '../../../api/panmail/v1/push_pb';
 import { pushService, type ProviderInit } from '../services/push';
-import { formatTime } from '../labels';
+import { describeServiceAccount, formatTime } from '../labels';
+
+const formatTtl = (s: number) =>
+  s % 86400 === 0 ? `${s / 86400}d` : s % 3600 === 0 ? `${s / 3600}h` : s % 60 === 0 ? `${s / 60}m` : `${s}s`;
 
 interface FormState {
   id?: string;
@@ -18,6 +21,16 @@ interface FormState {
   ttlSeconds: number;
   rateLimitPerSecond: number;
 }
+
+const Section: React.FC<{ title: string; hint: string; children: React.ReactNode }> = ({ title, hint, children }) => (
+  <Stack gap="sm">
+    <div>
+      <Text fw={700} size="sm">{title}</Text>
+      <Text size="xs" c="dimmed">{hint}</Text>
+    </div>
+    {children}
+  </Stack>
+);
 
 const empty: FormState = { name: '', serviceAccountJson: '', androidPriority: 'high', ttlSeconds: 0, rateLimitPerSecond: 0 };
 
@@ -98,6 +111,7 @@ export const ProvidersPanel: React.FC = () => {
             <Table.Th>Name</Table.Th>
             <Table.Th>Firebase project</Table.Th>
             <Table.Th>Service account</Table.Th>
+            <Table.Th>Defaults</Table.Th>
             <Table.Th>Health</Table.Th>
             <Table.Th />
           </Table.Tr>
@@ -105,8 +119,18 @@ export const ProvidersPanel: React.FC = () => {
         <Table.Tbody>
           {!isLoading && providers.length === 0 && (
             <Table.Tr>
-              <Table.Td colSpan={5}>
-                <Text c="dimmed" ta="center" py="md">No push providers yet.</Text>
+              <Table.Td colSpan={6}>
+                <Stack align="center" gap="xs" py="xl">
+                  <ThemeIcon variant="light" color="orange" size={44} radius="xl"><IconBellRinging size={22} /></ThemeIcon>
+                  <Text fw={700}>No push providers yet</Text>
+                  <Text size="sm" c="dimmed" ta="center" maw={420}>
+                    Add a Firebase service account to send to Android, iOS and web apps in that project.
+                  </Text>
+                  <Button size="xs" mt="xs" leftSection={<IconPlus size={14} />}
+                    onClick={() => { setVerdict(null); setForm({ ...empty }); }}>
+                    Add FCM provider
+                  </Button>
+                </Stack>
               </Table.Td>
             </Table.Tr>
           )}
@@ -117,6 +141,13 @@ export const ProvidersPanel: React.FC = () => {
                 <Table.Td fw={600}>{p.name}</Table.Td>
                 <Table.Td>{p.projectId}</Table.Td>
                 <Table.Td><Text size="xs" c="dimmed">{p.clientEmail}</Text></Table.Td>
+                <Table.Td>
+                  <Text size="xs" c="dimmed">
+                    {(p.androidPriority || 'high') === 'high' ? 'High' : 'Normal'} priority
+                    {' · '}{p.ttlSeconds ? `TTL ${formatTtl(p.ttlSeconds)}` : 'FCM TTL'}
+                    {' · '}{p.rateLimitPerSecond || 500}/s
+                  </Text>
+                </Table.Td>
                 <Table.Td>
                   <Tooltip label={p.healthNote || `Since ${formatTime(p.healthSince)}`} disabled={!p.healthNote && healthy}>
                     <Badge color={healthy ? 'green' : 'red'} variant="light">
@@ -148,42 +179,89 @@ export const ProvidersPanel: React.FC = () => {
       </Table>
 
       <Modal opened={form !== null} onClose={() => setForm(null)} title={form?.id ? 'Edit FCM provider' : 'Add FCM provider'} size="lg">
-        {form && (
-          <Stack>
-            <TextInput label="Name" required value={form.name}
+        {form && (() => {
+          const account = describeServiceAccount(form.serviceAccountJson);
+          const pasted = form.serviceAccountJson.trim().length > 0;
+          return (
+          <Stack gap="lg">
+            <TextInput label="Name" description="How this provider appears when sending, e.g. the app it reaches."
+              placeholder="Mobile app" required data-autofocus value={form.name}
               onChange={(e) => setForm({ ...form, name: e.currentTarget.value })} />
-            <Textarea
-              label="Service account JSON"
-              description={form.id
-                ? 'Leave empty to keep the stored key.'
-                : 'Firebase console → Project settings → Service accounts → Generate new private key.'}
-              required={!form.id}
-              autosize minRows={4} maxRows={10}
-              styles={{ input: { fontFamily: 'monospace', fontSize: 12 } }}
-              value={form.serviceAccountJson}
-              onChange={(e) => setForm({ ...form, serviceAccountJson: e.currentTarget.value })}
-            />
-            <Group grow>
-              <Select label="Android priority" data={[{ value: 'high', label: 'High' }, { value: 'normal', label: 'Normal' }]}
-                value={form.androidPriority} allowDeselect={false}
-                onChange={(v) => setForm({ ...form, androidPriority: v ?? 'high' })} />
-              <NumberInput label="Default TTL (seconds)" description="0 = FCM default (4 weeks)" min={0} max={2419200}
-                value={form.ttlSeconds} onChange={(v) => setForm({ ...form, ttlSeconds: Number(v) || 0 })} />
-              <NumberInput label="Rate limit (per second)" description="0 = 500" min={0} max={100000}
-                value={form.rateLimitPerSecond} onChange={(v) => setForm({ ...form, rateLimitPerSecond: Number(v) || 0 })} />
-            </Group>
+
+            <Divider />
+
+            <Section title="Firebase credentials"
+              hint="Firebase console → Project settings → Service accounts → Generate new private key.">
+              <Group justify="space-between" align="center">
+                <Text size="sm" c="dimmed">
+                  {form.id && !pasted ? 'The stored key is kept unless you add a new one.' : 'Upload the downloaded file or paste its contents.'}
+                </Text>
+                <FileButton accept="application/json,.json" onChange={async (file) => {
+                  if (file) setForm({ ...form, serviceAccountJson: await file.text() });
+                }}>
+                  {(props) => (
+                    <Button {...props} size="xs" variant="light" leftSection={<IconFileUpload size={14} />}>Upload .json</Button>
+                  )}
+                </FileButton>
+              </Group>
+              <Textarea
+                aria-label="Service account JSON"
+                placeholder='{ "type": "service_account", "project_id": "…", … }'
+                required={!form.id}
+                autosize minRows={4} maxRows={8}
+                styles={{ input: { fontFamily: 'monospace', fontSize: 12 } }}
+                error={pasted && !account ? 'This is not a service account key: it needs project_id and client_email.' : null}
+                value={form.serviceAccountJson}
+                onChange={(e) => setForm({ ...form, serviceAccountJson: e.currentTarget.value })}
+              />
+              {account && (
+                <Card withBorder radius="md" padding="sm" bg="light-dark(var(--mantine-color-green-0), var(--mantine-color-dark-6))">
+                  <Group gap="xs" wrap="nowrap">
+                    <IconCheck size={16} color="var(--mantine-color-green-7)" />
+                    <Text size="sm">Project <b>{account.projectId}</b> as <Text span ff="monospace" size="xs">{account.clientEmail}</Text></Text>
+                  </Group>
+                </Card>
+              )}
+            </Section>
+
+            <Divider />
+
+            <Section title="Delivery defaults" hint="Used when a send does not set its own. The defaults suit most apps.">
+              <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md">
+                <Input.Wrapper label="Android priority" description="High wakes the device.">
+                  <SegmentedControl fullWidth mt={4} value={form.androidPriority}
+                    onChange={(v) => setForm({ ...form, androidPriority: v })}
+                    data={[{ value: 'high', label: 'High' }, { value: 'normal', label: 'Normal' }]} />
+                </Input.Wrapper>
+                <NumberInput label="Time to live" description="Seconds. 0 is FCM's 4 weeks." min={0} max={2419200}
+                  suffix=" s" thousandSeparator="," value={form.ttlSeconds}
+                  onChange={(v) => setForm({ ...form, ttlSeconds: Number(v) || 0 })} />
+                <NumberInput label="Rate limit" description="Pushes a second. 0 is 500." min={0} max={100000}
+                  suffix=" /s" thousandSeparator="," value={form.rateLimitPerSecond}
+                  onChange={(v) => setForm({ ...form, rateLimitPerSecond: Number(v) || 0 })} />
+              </SimpleGrid>
+            </Section>
+
+            {verdict && <Alert color={verdict.ok ? 'green' : 'red'}>{verdict.message}</Alert>}
+
             <Group justify="space-between">
-              <Button variant="default" leftSection={<IconCheck size={16} />}
-                disabled={!form.serviceAccountJson.trim() && !form.id}
+              <Button variant="default" leftSection={<IconPlugConnected size={16} />}
+                disabled={!pasted && !form.id}
                 loading={verify.isPending}
-                onClick={() => verify.mutate(form.serviceAccountJson.trim() ? { draft: form } : { id: form.id! })}>
+                onClick={() => verify.mutate(pasted ? { draft: form } : { id: form.id! })}>
                 Check with FCM
               </Button>
-              <Button loading={save.isPending} onClick={() => save.mutate(form)}>Save</Button>
+              <Group gap="sm">
+                <Button variant="subtle" color="gray" onClick={() => setForm(null)}>Cancel</Button>
+                <Button loading={save.isPending} disabled={!form.name.trim() || (!form.id && !account)}
+                  onClick={() => save.mutate(form)}>
+                  {form.id ? 'Save changes' : 'Add provider'}
+                </Button>
+              </Group>
             </Group>
-            {verdict && <Alert color={verdict.ok ? 'green' : 'red'}>{verdict.message}</Alert>}
           </Stack>
-        )}
+          );
+        })()}
       </Modal>
     </Stack>
   );

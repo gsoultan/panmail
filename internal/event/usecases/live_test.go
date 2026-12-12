@@ -212,3 +212,23 @@ func BenchmarkLiveRead(b *testing.B) {
 	}
 	runtime.KeepAlive(dst)
 }
+
+func TestSampleCountsPushBesideEmail(t *testing.T) {
+	uc := newTestUsecaseWithoutTracker()
+	host := newHostSampler()
+	t.Cleanup(host.close)
+	rt := newRuntimeSamples()
+
+	uc.sentCounter.Add(10)
+	pushed := uint64(25)
+	uc.SetPushAttemptsSource(func() uint64 { n := pushed; pushed = 0; return n })
+
+	s := uc.sample(time.Now(), 5*time.Second, host, rt, 1)
+	if s.SentPerSecond != 2 || s.PushPerSecond != 5 {
+		t.Fatalf("sample = %v email/s, %v push/s; want 2 and 5", s.SentPerSecond, s.PushPerSecond)
+	}
+	s = uc.sample(time.Now(), 5*time.Second, host, rt, 2)
+	if s.PushPerSecond != 0 {
+		t.Fatalf("push rate did not reset: %v", s.PushPerSecond)
+	}
+}

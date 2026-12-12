@@ -85,7 +85,7 @@ export const ArchivesPage: React.FC = () => {
             <ThemeIcon variant="light" color="indigo" size="md">
               <IconArchive size={18} />
             </ThemeIcon>
-            <Title order={2} style={{ fontWeight: 800, letterSpacing: rem(-0.5) }}>Event Log Archives</Title>
+            <Title order={2} style={{ fontWeight: 800, letterSpacing: rem(-0.5) }}>Archives</Title>
           </Group>
           <Text c="light-dark(var(--mantine-color-gray-7), var(--mantine-color-dark-1))" fw={500}>
             Access historical delivery event logs that have been moved out of the main database.
