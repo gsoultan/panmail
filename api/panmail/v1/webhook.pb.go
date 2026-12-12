@@ -78,6 +78,18 @@ const (
 	WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_PROVIDER_UNHEALTHY WebhookTriggerEvent = 17
 	// A paused provider passed a check and its sends resumed.
 	WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_PROVIDER_RECOVERED WebhookTriggerEvent = 18
+	// Qontak accepted a WhatsApp send: one event per recipient of a direct
+	// send, one for the whole of a bulk send.
+	WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_WHATSAPP_ACCEPTED WebhookTriggerEvent = 19
+	// A WhatsApp send will not go: Qontak refused it, retries ran out, or a
+	// bulk send's contact list failed.
+	WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_WHATSAPP_FAILED WebhookTriggerEvent = 20
+	// WhatsApp reported a recipient's message sent, delivered, read or failed.
+	WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_WHATSAPP_STATUS WebhookTriggerEvent = 21
+	// A customer wrote to one of the tenant's WhatsApp numbers.
+	WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_WHATSAPP_MESSAGE_RECEIVED WebhookTriggerEvent = 22
+	// Meta approved, rejected or paused a WhatsApp template.
+	WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_WHATSAPP_TEMPLATE_STATUS WebhookTriggerEvent = 23
 )
 
 // Enum value maps for WebhookTriggerEvent.
@@ -102,27 +114,37 @@ var (
 		16: "WEBHOOK_TRIGGER_EVENT_PUSH_TOKEN_INVALID",
 		17: "WEBHOOK_TRIGGER_EVENT_PROVIDER_UNHEALTHY",
 		18: "WEBHOOK_TRIGGER_EVENT_PROVIDER_RECOVERED",
+		19: "WEBHOOK_TRIGGER_EVENT_WHATSAPP_ACCEPTED",
+		20: "WEBHOOK_TRIGGER_EVENT_WHATSAPP_FAILED",
+		21: "WEBHOOK_TRIGGER_EVENT_WHATSAPP_STATUS",
+		22: "WEBHOOK_TRIGGER_EVENT_WHATSAPP_MESSAGE_RECEIVED",
+		23: "WEBHOOK_TRIGGER_EVENT_WHATSAPP_TEMPLATE_STATUS",
 	}
 	WebhookTriggerEvent_value = map[string]int32{
-		"WEBHOOK_TRIGGER_EVENT_UNSPECIFIED":              0,
-		"WEBHOOK_TRIGGER_EVENT_MAIL_SENT":                1,
-		"WEBHOOK_TRIGGER_EVENT_MAIL_DELIVERED":           2,
-		"WEBHOOK_TRIGGER_EVENT_MAIL_OPENED":              3,
-		"WEBHOOK_TRIGGER_EVENT_MAIL_CLICKED":             4,
-		"WEBHOOK_TRIGGER_EVENT_MAIL_BOUNCED":             5,
-		"WEBHOOK_TRIGGER_EVENT_MAIL_REJECTED":            6,
-		"WEBHOOK_TRIGGER_EVENT_MAIL_INBOUND":             7,
-		"WEBHOOK_TRIGGER_EVENT_MAIL_HELD":                8,
-		"WEBHOOK_TRIGGER_EVENT_MAIL_RELEASED":            9,
-		"WEBHOOK_TRIGGER_EVENT_MAIL_QUARANTINE_REJECTED": 10,
-		"WEBHOOK_TRIGGER_EVENT_MAIL_EXPIRED":             11,
-		"WEBHOOK_TRIGGER_EVENT_PUSH_ACCEPTED":            12,
-		"WEBHOOK_TRIGGER_EVENT_PUSH_DELIVERED":           13,
-		"WEBHOOK_TRIGGER_EVENT_PUSH_RETRYING":            14,
-		"WEBHOOK_TRIGGER_EVENT_PUSH_FAILED":              15,
-		"WEBHOOK_TRIGGER_EVENT_PUSH_TOKEN_INVALID":       16,
-		"WEBHOOK_TRIGGER_EVENT_PROVIDER_UNHEALTHY":       17,
-		"WEBHOOK_TRIGGER_EVENT_PROVIDER_RECOVERED":       18,
+		"WEBHOOK_TRIGGER_EVENT_UNSPECIFIED":               0,
+		"WEBHOOK_TRIGGER_EVENT_MAIL_SENT":                 1,
+		"WEBHOOK_TRIGGER_EVENT_MAIL_DELIVERED":            2,
+		"WEBHOOK_TRIGGER_EVENT_MAIL_OPENED":               3,
+		"WEBHOOK_TRIGGER_EVENT_MAIL_CLICKED":              4,
+		"WEBHOOK_TRIGGER_EVENT_MAIL_BOUNCED":              5,
+		"WEBHOOK_TRIGGER_EVENT_MAIL_REJECTED":             6,
+		"WEBHOOK_TRIGGER_EVENT_MAIL_INBOUND":              7,
+		"WEBHOOK_TRIGGER_EVENT_MAIL_HELD":                 8,
+		"WEBHOOK_TRIGGER_EVENT_MAIL_RELEASED":             9,
+		"WEBHOOK_TRIGGER_EVENT_MAIL_QUARANTINE_REJECTED":  10,
+		"WEBHOOK_TRIGGER_EVENT_MAIL_EXPIRED":              11,
+		"WEBHOOK_TRIGGER_EVENT_PUSH_ACCEPTED":             12,
+		"WEBHOOK_TRIGGER_EVENT_PUSH_DELIVERED":            13,
+		"WEBHOOK_TRIGGER_EVENT_PUSH_RETRYING":             14,
+		"WEBHOOK_TRIGGER_EVENT_PUSH_FAILED":               15,
+		"WEBHOOK_TRIGGER_EVENT_PUSH_TOKEN_INVALID":        16,
+		"WEBHOOK_TRIGGER_EVENT_PROVIDER_UNHEALTHY":        17,
+		"WEBHOOK_TRIGGER_EVENT_PROVIDER_RECOVERED":        18,
+		"WEBHOOK_TRIGGER_EVENT_WHATSAPP_ACCEPTED":         19,
+		"WEBHOOK_TRIGGER_EVENT_WHATSAPP_FAILED":           20,
+		"WEBHOOK_TRIGGER_EVENT_WHATSAPP_STATUS":           21,
+		"WEBHOOK_TRIGGER_EVENT_WHATSAPP_MESSAGE_RECEIVED": 22,
+		"WEBHOOK_TRIGGER_EVENT_WHATSAPP_TEMPLATE_STATUS":  23,
 	}
 )
 
@@ -276,7 +298,7 @@ const file_panmail_v1_webhook_proto_rawDesc = "" +
 	"\x06active\x18\x06 \x01(\bR\x06active\x129\n" +
 	"\n" +
 	"created_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x16\n" +
-	"\x06secret\x18\b \x01(\tR\x06secret*\xaa\x06\n" +
+	"\x06secret\x18\b \x01(\tR\x06secret*\x96\b\n" +
 	"\x13WebhookTriggerEvent\x12%\n" +
 	"!WEBHOOK_TRIGGER_EVENT_UNSPECIFIED\x10\x00\x12#\n" +
 	"\x1fWEBHOOK_TRIGGER_EVENT_MAIL_SENT\x10\x01\x12(\n" +
@@ -297,7 +319,12 @@ const file_panmail_v1_webhook_proto_rawDesc = "" +
 	"!WEBHOOK_TRIGGER_EVENT_PUSH_FAILED\x10\x0f\x12,\n" +
 	"(WEBHOOK_TRIGGER_EVENT_PUSH_TOKEN_INVALID\x10\x10\x12,\n" +
 	"(WEBHOOK_TRIGGER_EVENT_PROVIDER_UNHEALTHY\x10\x11\x12,\n" +
-	"(WEBHOOK_TRIGGER_EVENT_PROVIDER_RECOVERED\x10\x12B\x9d\x01\n" +
+	"(WEBHOOK_TRIGGER_EVENT_PROVIDER_RECOVERED\x10\x12\x12+\n" +
+	"'WEBHOOK_TRIGGER_EVENT_WHATSAPP_ACCEPTED\x10\x13\x12)\n" +
+	"%WEBHOOK_TRIGGER_EVENT_WHATSAPP_FAILED\x10\x14\x12)\n" +
+	"%WEBHOOK_TRIGGER_EVENT_WHATSAPP_STATUS\x10\x15\x123\n" +
+	"/WEBHOOK_TRIGGER_EVENT_WHATSAPP_MESSAGE_RECEIVED\x10\x16\x122\n" +
+	".WEBHOOK_TRIGGER_EVENT_WHATSAPP_TEMPLATE_STATUS\x10\x17B\x9d\x01\n" +
 	"\x0ecom.panmail.v1B\fWebhookProtoP\x01Z4github.com/gsoultan/panmail/api/panmail/v1;panmailv1\xa2\x02\x03PXX\xaa\x02\n" +
 	"Panmail.V1\xca\x02\n" +
 	"Panmail\\V1\xe2\x02\x16Panmail\\V1\\GPBMetadata\xea\x02\vPanmail::V1b\x06proto3"

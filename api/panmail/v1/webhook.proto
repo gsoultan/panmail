@@ -74,6 +74,21 @@ enum WebhookTriggerEvent {
   WEBHOOK_TRIGGER_EVENT_PROVIDER_UNHEALTHY = 17;
   // A paused provider passed a check and its sends resumed.
   WEBHOOK_TRIGGER_EVENT_PROVIDER_RECOVERED = 18;
+
+  // WhatsApp through Qontak, numbered straight on.
+
+  // Qontak accepted a WhatsApp send: one event per recipient of a direct
+  // send, one for the whole of a bulk send.
+  WEBHOOK_TRIGGER_EVENT_WHATSAPP_ACCEPTED = 19;
+  // A WhatsApp send will not go: Qontak refused it, retries ran out, or a
+  // bulk send's contact list failed.
+  WEBHOOK_TRIGGER_EVENT_WHATSAPP_FAILED = 20;
+  // WhatsApp reported a recipient's message sent, delivered, read or failed.
+  WEBHOOK_TRIGGER_EVENT_WHATSAPP_STATUS = 21;
+  // A customer wrote to one of the tenant's WhatsApp numbers.
+  WEBHOOK_TRIGGER_EVENT_WHATSAPP_MESSAGE_RECEIVED = 22;
+  // Meta approved, rejected or paused a WhatsApp template.
+  WEBHOOK_TRIGGER_EVENT_WHATSAPP_TEMPLATE_STATUS = 23;
 }
 
 message Webhook {

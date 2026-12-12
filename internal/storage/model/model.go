@@ -725,3 +725,220 @@ func (m *PushDailyStat) Schema(t *storm.Table) {
 	t.PrimaryKey(&m.TenantID, &m.ProviderID, &m.Day, &m.Outcome, &m.ErrorCode, &m.Platform)
 	t.Col(&m.Count).Default("0")
 }
+
+// WhatsappProvider is table whatsapp_providers.
+type WhatsappProvider struct {
+	ID                   [16]byte
+	TenantID             [16]byte
+	Name                 string
+	ClientID             string
+	Credentials          string
+	BaseURL              string
+	ChannelIntegrationID string
+	PhoneNumber          string
+	AccountName          string
+	Cloud                bool
+	RateLimitPerMinute   int32
+	WebhookSecretHash    string
+	WebhookBaseURL       string
+	WebhookConnectedAt   int64
+	Health               int16
+	HealthSince          int64
+	HealthNote           string
+	CreatedAt            int64
+	UpdatedAt            int64
+}
+
+func (m *WhatsappProvider) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.ID)
+	t.Col(&m.BaseURL).Default("''::text")
+	t.Col(&m.PhoneNumber).Default("''::text")
+	t.Col(&m.AccountName).Default("''::text")
+	t.Col(&m.Cloud).Default("false")
+	t.Col(&m.RateLimitPerMinute).Default("0")
+	t.Col(&m.WebhookSecretHash).Default("''::text")
+	t.Col(&m.WebhookBaseURL).Default("''::text")
+	t.Col(&m.WebhookConnectedAt).Default("0")
+	t.Col(&m.Health).Default("1")
+	t.Col(&m.HealthSince).Default("0")
+	t.Col(&m.HealthNote).Default("''::text")
+	t.UniqueNamed("whatsapp_providers_tenant_id_name_key", &m.TenantID, &m.Name)
+}
+
+// WhatsappTemplate is table whatsapp_templates.
+type WhatsappTemplate struct {
+	ProviderID [16]byte
+	ID         string
+	TenantID   [16]byte
+	Name       string
+	Language   string
+	Category   string
+	Status     string
+	Body       string
+	Header     string
+	Footer     string
+	Buttons    string
+	Variables  int16
+	UpdatedAt  int64
+}
+
+func (m *WhatsappTemplate) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.ProviderID, &m.ID)
+	t.Col(&m.Language).Default("''::text")
+	t.Col(&m.Category).Default("''::text")
+	t.Col(&m.Status).Default("''::text")
+	t.Col(&m.Body).Default("''::text")
+	t.Col(&m.Header).Default("''::text")
+	t.Col(&m.Footer).Default("''::text")
+	t.Col(&m.Buttons).Default("''::text")
+	t.Col(&m.Variables).Default("0")
+}
+
+// WhatsappMessage is table whatsapp_messages.
+type WhatsappMessage struct {
+	ID             [16]byte
+	TenantID       [16]byte
+	ProviderID     [16]byte
+	IdempotencyKey string
+	RequestHash    string
+	Name           string
+	Mode           int16
+	TemplateID     string
+	TemplateName   string
+	Language       string
+	Recipients     int32
+	BroadcastID    string
+	ContactListID  string
+	BulkState      int16
+	BulkError      string
+	BulkParams     string
+	SendAt         int64
+	NextCheckAt    int64
+	ClaimToken     string
+	ClaimedAt      int64
+	Metadata       string
+	CreatedAt      int64
+	UpdatedAt      int64
+}
+
+func (m *WhatsappMessage) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.ID)
+	t.Col(&m.Name).Default("''::text")
+	t.Col(&m.TemplateName).Default("''::text")
+	t.Col(&m.Recipients).Default("0")
+	t.Col(&m.BroadcastID).Default("''::text")
+	t.Col(&m.ContactListID).Default("''::text")
+	t.Col(&m.BulkState).Default("0")
+	t.Col(&m.BulkError).Default("''::text")
+	t.Col(&m.BulkParams).Default("''::text")
+	t.Col(&m.SendAt).Default("0")
+	t.Col(&m.NextCheckAt).Default("0")
+	t.Col(&m.ClaimToken).Default("''::text")
+	t.Col(&m.ClaimedAt).Default("0")
+	t.Col(&m.Metadata).Default("''::text")
+	t.UniqueNamed("whatsapp_messages_tenant_id_idempotency_key_key", &m.TenantID, &m.IdempotencyKey)
+	t.Index(&m.TenantID, &m.CreatedAt).Named("idx_whatsapp_messages_tenant_created")
+	t.Index(&m.BulkState, &m.NextCheckAt).Named("idx_whatsapp_messages_bulk_due")
+}
+
+// WhatsappDelivery is table whatsapp_deliveries.
+type WhatsappDelivery struct {
+	ID            [16]byte
+	TenantID      [16]byte
+	MessageID     [16]byte
+	ProviderID    [16]byte
+	ToNumber      string
+	ToName        string
+	Params        string
+	Outcome       int16
+	Status        int16
+	StatusAt      int64
+	Attempts      int32
+	NextAttemptAt int64
+	ClaimToken    string
+	ClaimedAt     int64
+	BroadcastID   string
+	WaMessageID   string
+	HttpStatus    int16
+	ErrorText     string
+	CreatedAt     int64
+	UpdatedAt     int64
+}
+
+func (m *WhatsappDelivery) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.ID)
+	t.Name("whatsapp_deliveries")
+	t.Col(&m.ToName).Default("''::text")
+	t.Col(&m.Params).Default("''::text")
+	t.Col(&m.Status).Default("0")
+	t.Col(&m.StatusAt).Default("0")
+	t.Col(&m.Attempts).Default("0")
+	t.Col(&m.NextAttemptAt).Default("0")
+	t.Col(&m.ClaimToken).Default("''::text")
+	t.Col(&m.ClaimedAt).Default("0")
+	t.Col(&m.BroadcastID).Default("''::text")
+	t.Col(&m.WaMessageID).Default("''::text")
+	t.Col(&m.HttpStatus).Default("0")
+	t.Col(&m.ErrorText).Default("''::text")
+	t.Index(&m.Outcome, &m.NextAttemptAt).Named("idx_whatsapp_deliveries_due")
+	t.Index(&m.TenantID, &m.CreatedAt).Named("idx_whatsapp_deliveries_tenant_created")
+	t.Index(&m.MessageID).Named("idx_whatsapp_deliveries_message")
+	t.Index(&m.BroadcastID, &m.ToNumber).Named("idx_whatsapp_deliveries_broadcast")
+}
+
+// WhatsappConversation is table whatsapp_conversations.
+type WhatsappConversation struct {
+	ID             [16]byte
+	TenantID       [16]byte
+	ProviderID     [16]byte
+	RoomID         string
+	CustomerNumber string
+	CustomerName   string
+	Cloud          bool
+	LastInboundAt  int64
+	LastMessageAt  int64
+	LastPreview    string
+	Unread         int32
+	CreatedAt      int64
+	UpdatedAt      int64
+}
+
+func (m *WhatsappConversation) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.ID)
+	t.Col(&m.CustomerName).Default("''::text")
+	t.Col(&m.Cloud).Default("false")
+	t.Col(&m.LastInboundAt).Default("0")
+	t.Col(&m.LastPreview).Default("''::text")
+	t.Col(&m.Unread).Default("0")
+	t.UniqueNamed("whatsapp_conversations_provider_id_room_id_key", &m.ProviderID, &m.RoomID)
+	t.Index(&m.TenantID, &m.LastMessageAt).Named("idx_whatsapp_conversations_tenant_last")
+}
+
+// WhatsappChatMessage is table whatsapp_chat_messages.
+type WhatsappChatMessage struct {
+	ID             [16]byte
+	TenantID       [16]byte
+	ConversationID [16]byte
+	QontakID       string
+	Direction      int16
+	SenderName     string
+	Type           string
+	Text           string
+	MediaURL       string
+	Status         int16
+	ErrorText      string
+	CreatedAt      int64
+	UpdatedAt      int64
+}
+
+func (m *WhatsappChatMessage) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.ID)
+	t.Col(&m.SenderName).Default("''::text")
+	t.Col(&m.Text).Default("''::text")
+	t.Col(&m.MediaURL).Default("''::text")
+	t.Col(&m.Status).Default("0")
+	t.Col(&m.ErrorText).Default("''::text")
+	t.UniqueNamed("whatsapp_chat_messages_conversation_id_qontak_id_key", &m.ConversationID, &m.QontakID)
+	t.Index(&m.QontakID).Named("idx_whatsapp_chat_messages_qontak")
+	t.Index(&m.ConversationID, &m.CreatedAt).Named("idx_whatsapp_chat_messages_conversation_created")
+}

@@ -37,6 +37,16 @@ const (
 	// ScopePushWrite manages push providers, retries deliveries and clears
 	// dead tokens.
 	ScopePushWrite Scope = "push:write"
+	// ScopeWhatsAppSend sends WhatsApp templates and replies in
+	// conversations. Separate from the other channels' scopes for the same
+	// reason push has its own.
+	ScopeWhatsAppSend Scope = "whatsapp:send"
+	// ScopeWhatsAppRead reads WhatsApp providers, templates, sends, the
+	// report and the conversations. Never the client secret.
+	ScopeWhatsAppRead Scope = "whatsapp:read"
+	// ScopeWhatsAppWrite manages WhatsApp providers, their webhooks and
+	// templates, and retries failed sends.
+	ScopeWhatsAppWrite Scope = "whatsapp:write"
 )
 
 // AllScopes is the set a caller may choose from when minting a key.
@@ -58,6 +68,9 @@ var AllScopes = []Scope{
 	ScopePushSend,
 	ScopePushRead,
 	ScopePushWrite,
+	ScopeWhatsAppSend,
+	ScopeWhatsAppRead,
+	ScopeWhatsAppWrite,
 }
 
 // DefaultScopes is what a key receives when none are requested. Sending mail is

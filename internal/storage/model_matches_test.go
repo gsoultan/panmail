@@ -38,6 +38,12 @@ import (
 	liteusertenant "github.com/gsoultan/panmail/internal/storage/lite/usertenant"
 	litewebhook "github.com/gsoultan/panmail/internal/storage/lite/webhook"
 	litewebhookdelivery "github.com/gsoultan/panmail/internal/storage/lite/webhookdelivery"
+	litewhatsappchatmessage "github.com/gsoultan/panmail/internal/storage/lite/whatsappchatmessage"
+	litewhatsappconversation "github.com/gsoultan/panmail/internal/storage/lite/whatsappconversation"
+	litewhatsappdelivery "github.com/gsoultan/panmail/internal/storage/lite/whatsappdelivery"
+	litewhatsappmessage "github.com/gsoultan/panmail/internal/storage/lite/whatsappmessage"
+	litewhatsappprovider "github.com/gsoultan/panmail/internal/storage/lite/whatsappprovider"
+	litewhatsapptemplate "github.com/gsoultan/panmail/internal/storage/lite/whatsapptemplate"
 	pgapikey "github.com/gsoultan/panmail/internal/storage/pg/apikey"
 	pgemailevent "github.com/gsoultan/panmail/internal/storage/pg/emailevent"
 	pgemaileventcounter "github.com/gsoultan/panmail/internal/storage/pg/emaileventcounter"
@@ -66,6 +72,12 @@ import (
 	pgusertenant "github.com/gsoultan/panmail/internal/storage/pg/usertenant"
 	pgwebhook "github.com/gsoultan/panmail/internal/storage/pg/webhook"
 	pgwebhookdelivery "github.com/gsoultan/panmail/internal/storage/pg/webhookdelivery"
+	pgwhatsappchatmessage "github.com/gsoultan/panmail/internal/storage/pg/whatsappchatmessage"
+	pgwhatsappconversation "github.com/gsoultan/panmail/internal/storage/pg/whatsappconversation"
+	pgwhatsappdelivery "github.com/gsoultan/panmail/internal/storage/pg/whatsappdelivery"
+	pgwhatsappmessage "github.com/gsoultan/panmail/internal/storage/pg/whatsappmessage"
+	pgwhatsappprovider "github.com/gsoultan/panmail/internal/storage/pg/whatsappprovider"
+	pgwhatsapptemplate "github.com/gsoultan/panmail/internal/storage/pg/whatsapptemplate"
 
 	"github.com/gsoultan/panmail/internal/storetest"
 	"github.com/gsoultan/panmail/pkg/db"
@@ -191,6 +203,30 @@ func pgReads() []tableRead {
 			_, err := pgpushdailystat.New().Limit(1).List(ctx, ex)
 			return err
 		}},
+		{pgwhatsappprovider.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgwhatsappprovider.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pgwhatsapptemplate.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgwhatsapptemplate.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pgwhatsappmessage.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgwhatsappmessage.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pgwhatsappdelivery.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgwhatsappdelivery.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pgwhatsappconversation.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgwhatsappconversation.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pgwhatsappchatmessage.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgwhatsappchatmessage.New().Limit(1).List(ctx, ex)
+			return err
+		}},
 	}
 }
 
@@ -306,6 +342,30 @@ func liteReads() []tableRead {
 		}},
 		{litepushdailystat.Table, func(ctx context.Context, ex runtime.Executor) error {
 			_, err := litepushdailystat.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{litewhatsappprovider.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := litewhatsappprovider.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{litewhatsapptemplate.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := litewhatsapptemplate.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{litewhatsappmessage.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := litewhatsappmessage.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{litewhatsappdelivery.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := litewhatsappdelivery.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{litewhatsappconversation.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := litewhatsappconversation.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{litewhatsappchatmessage.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := litewhatsappchatmessage.New().Limit(1).List(ctx, ex)
 			return err
 		}},
 	}

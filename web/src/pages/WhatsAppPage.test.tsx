@@ -1,0 +1,124 @@
+import { afterEach, describe, expect, mock, test } from 'bun:test';
+import React from 'react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MantineProvider } from '@mantine/core';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { timestampFromDate } from '@bufbuild/protobuf/wkt';
+import {
+  WhatsAppDirection, WhatsAppOutcome, WhatsAppProviderHealth, WhatsAppSendMode, WhatsAppStatus,
+} from '../api/panmail/v1/whatsapp_pb';
+
+/**
+ * The WhatsApp page against a stubbed service: the report shows counts and
+ * retries a failed delivery, send refuses a bad recipient list without
+ * calling the server, and the inbox only offers a reply inside the window.
+ */
+
+const sends: unknown[] = [];
+const retried: string[][] = [];
+const replies: unknown[] = [];
+const hour = 3_600_000;
+
+mock.module('../features/whatsapp/services/whatsapp', () => ({
+  whatsappService: {
+    listProviders: async () => ({
+      providers: [{
+        id: 'p1', name: 'Care', phoneNumber: '6281100000000', accountName: 'Acme', clientId: 'cid',
+        channelIntegrationId: 'ci1', webhookConnected: false, health: WhatsAppProviderHealth.UNHEALTHY, healthNote: 'unauthorized',
+      }],
+    }),
+    getReport: async () => ({ report: { total: 10n, queued: 0n, retrying: 0n, accepted: 8n, failed: 2n, sent: 1n, delivered: 4n, read: 3n, whatsappFailed: 0n } }),
+    listDeliveries: async () => ({
+      deliveries: [
+        { id: 'd1', messageId: 'm1', toNumber: '6281234567890', toName: 'Ana', outcome: WhatsAppOutcome.FAILED, status: 0, attempts: 6, errorMessage: 'busy' },
+        { id: 'd2', messageId: 'm1', toNumber: '6289876543210', toName: '', outcome: WhatsAppOutcome.ACCEPTED, status: WhatsAppStatus.READ, attempts: 1, errorMessage: '' },
+      ],
+      nextPageToken: '',
+    }),
+    listMessages: async () => ({ messages: [{ id: 'm1', name: 'December', templateName: 'invoice_ready', mode: WhatsAppSendMode.DIRECT, recipients: 2, bulkState: 0 }] }),
+    retry: async (ids: string[]) => { retried.push(ids); return { requeued: ids.length }; },
+    listTemplates: async () => ({
+      templates: [{ id: 't1', name: 'invoice_ready', language: 'id', category: 'UTILITY', status: 'APPROVED', body: 'Hi {{1}}, invoice {{2}}', variables: 2 }],
+    }),
+    send: async (req: unknown) => { sends.push(req); return { message: undefined, duplicate: false }; },
+    getMessage: async () => ({ message: undefined }),
+    listConversations: async () => ({
+      conversations: [
+        { id: 'c1', customerName: 'Ana', customerNumber: '6281234567890', lastPreview: 'Hello', unread: 0, windowOpen: true },
+        { id: 'c2', customerName: 'Budi', customerNumber: '6289876543210', lastPreview: 'Old', unread: 0, windowOpen: false },
+      ],
+    }),
+    listChat: async (id: string) => ({
+      conversation: id === 'c1'
+        ? { id: 'c1', customerName: 'Ana', customerNumber: '6281234567890', windowOpen: true, windowClosesAt: timestampFromDate(new Date(Date.now() + 5 * hour)) }
+        : { id: 'c2', customerName: 'Budi', customerNumber: '6289876543210', windowOpen: false },
+      messages: [{ id: 'x1', direction: WhatsAppDirection.INBOUND, text: id === 'c1' ? 'Hello' : 'Old', type: 'text', status: 0 }],
+    }),
+    reply: async (req: unknown) => { replies.push(req); return {}; },
+    markRead: async () => ({}),
+  },
+}));
+
+const { WhatsAppPage } = await import('./WhatsAppPage');
+
+const renderPage = async () => {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  render(
+    <QueryClientProvider client={qc}>
+      <MantineProvider>
+        <WhatsAppPage />
+      </MantineProvider>
+    </QueryClientProvider>,
+  );
+  await act(async () => {});
+};
+
+const openTab = async (name: RegExp) => {
+  await act(async () => { fireEvent.click(screen.getByRole('tab', { name })); });
+  await act(async () => {});
+};
+
+afterEach(cleanup);
+
+describe('WhatsAppPage', () => {
+  test('the report shows counts and rows, and retries a failed one', async () => {
+    await renderPage();
+    expect(screen.getByText('80%')).toBeTruthy();
+    expect(screen.getAllByText('6281234567890').length).toBeGreaterThan(0);
+    const boxes = screen.getAllByLabelText('Select for retry');
+    expect(boxes.length).toBe(1);
+    await act(async () => { fireEvent.click(boxes[0]); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Retry/ })); });
+    expect(retried).toEqual([['d1']]);
+  });
+
+  test('send refuses a list without a template’s values', async () => {
+    await renderPage();
+    await openTab(/^Send$/);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^Send$/ })); });
+    expect(sends.length).toBe(0);
+  });
+
+  test('a paused number with no webhooks says so', async () => {
+    await renderPage();
+    await openTab(/Providers/);
+    expect(await screen.findByText('Paused')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Connect/ })).toBeTruthy();
+  });
+
+  test('the inbox replies inside the window and explains a closed one', async () => {
+    await renderPage();
+    await openTab(/Inbox/);
+    await act(async () => { fireEvent.click(screen.getByText('Ana')); });
+    await act(async () => {});
+    expect(await screen.findByText(/left$/)).toBeTruthy();
+    await act(async () => { fireEvent.change(await screen.findByLabelText('Reply'), { target: { value: 'Thanks!' } }); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^Reply$/ })); });
+    expect(replies).toEqual([{ conversationId: 'c1', type: 'text', text: 'Thanks!' }]);
+
+    await act(async () => { fireEvent.click(screen.getByText('Budi')); });
+    await act(async () => {});
+    expect(await screen.findByText('The 24-hour window is closed')).toBeTruthy();
+    expect(screen.queryByLabelText('Reply')).toBeNull();
+  });
+});

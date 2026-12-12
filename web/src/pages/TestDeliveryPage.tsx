@@ -7,6 +7,8 @@ import { SendEmailForm } from '../features/email-providers/components/SendEmailF
 import { emailProviderService } from '../features/email-providers/services/emailProvider';
 import { SendPushPanel } from '../features/push/components/SendPushPanel';
 import { MessageDrawer } from '../features/push/components/MessageDrawer';
+import { SendPanel as SendWhatsAppPanel } from '../features/whatsapp/components/SendPanel';
+import { MessageDrawer as WhatsAppMessageDrawer } from '../features/whatsapp/components/MessageDrawer';
 import { CHANNELS, type ChannelKey } from '../features/channels/channels';
 import { useNavigate } from '@tanstack/react-router';
 
@@ -14,6 +16,7 @@ import { useNavigate } from '@tanstack/react-router';
 export const TestDeliveryPage: React.FC = () => {
   const [channel, setChannel] = useState<ChannelKey>('email');
   const [pushMessageId, setPushMessageId] = useState<string | null>(null);
+  const [whatsappMessageId, setWhatsappMessageId] = useState<string | null>(null);
   const navigate = useNavigate();
 
   const sendMutation = useMutation({
@@ -64,8 +67,15 @@ export const TestDeliveryPage: React.FC = () => {
             onAddProvider={() => navigate({ to: '/channels/push' })}
           />
         )}
+        {channel === 'whatsapp' && (
+          <SendWhatsAppPanel
+            onOpenMessage={setWhatsappMessageId}
+            onAddProvider={() => navigate({ to: '/channels/whatsapp' })}
+          />
+        )}
       </Stack>
       <MessageDrawer messageId={pushMessageId} onClose={() => setPushMessageId(null)} />
+      <WhatsAppMessageDrawer messageId={whatsappMessageId} onClose={() => setWhatsappMessageId(null)} />
     </Container>
   );
 };

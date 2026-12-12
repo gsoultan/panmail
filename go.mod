@@ -14,6 +14,7 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/gsoultan/gsmail v0.11.1
 	github.com/gsoultan/panmail-sdk v0.1.0-rc.2
+	github.com/gsoultan/qontak-sdk v0.0.0-20261212223718-2a37abcbe593
 	github.com/gsoultan/storm/v2 v2.1.7
 	github.com/jackc/pgx/v5 v5.10.0
 	github.com/ledongthuc/pdf v0.0.0-20260907135840-6c8c28e0e8a0
