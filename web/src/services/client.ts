@@ -15,6 +15,7 @@ import { EmailFilterService } from "../api/panmail/v1/email_filter_service_pb";
 import { SentCopyService } from "../api/panmail/v1/sent_copy_pb";
 import { PushService } from "../api/panmail/v1/push_pb";
 import { WhatsAppService } from "../api/panmail/v1/whatsapp_pb";
+import { TelegramService } from "../api/panmail/v1/telegram_pb";
 import { SystemService } from "../api/panmail/v1/system_pb";
 import { useAuthStore } from "../store/authStore";
 
@@ -67,4 +68,5 @@ export const settingsClient = createClient(SystemSettingsService, transport);
 export const sentCopyClient = createClient(SentCopyService, transport);
 export const pushClient = createClient(PushService, transport);
 export const whatsappClient = createClient(WhatsAppService, transport);
+export const telegramClient = createClient(TelegramService, transport);
 export const systemClient = createClient(SystemService, transport);

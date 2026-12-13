@@ -102,6 +102,34 @@ export function whatsappTotals(r: WhatsAppReportLike | undefined): ChannelTotals
   };
 }
 
+export interface TelegramReportLike {
+  total: bigint | number;
+  queued: bigint | number;
+  retrying: bigint | number;
+  sent: bigint | number;
+  failed: bigint | number;
+  blocked: bigint | number;
+  received: bigint | number;
+}
+
+export function telegramTotals(r: TelegramReportLike | undefined): ChannelTotals {
+  const total = n(r?.total);
+  // Telegram has no delivery receipts for bots: a message it took is in the chat.
+  const sent = n(r?.sent);
+  return {
+    key: 'telegram',
+    sent: total,
+    delivered: sent,
+    failed: n(r?.failed) + n(r?.blocked),
+    details: [
+      { label: 'Deliveries', value: total.toLocaleString() },
+      { label: 'Sent', value: fmtPercent(percent(sent, total)) },
+      { label: 'Blocked the bot', value: n(r?.blocked).toLocaleString() },
+      { label: 'Received', value: n(r?.received).toLocaleString() },
+    ],
+  };
+}
+
 /** Every channel added together. Details are per channel, so they are left out. */
 export function combine(channels: ChannelTotals[]): Omit<ChannelTotals, 'key' | 'details'> {
   return channels.reduce(

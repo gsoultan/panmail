@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { combine, emailTotals, failureReasons, pushTotals, whatsappTotals } from './summary';
+import { combine, emailTotals, failureReasons, pushTotals, telegramTotals, whatsappTotals } from './summary';
 
 const email = { SENT: 100n, DELIVERED: 90n, OPENED: 45n, HARD_BOUNCE: 3n, SOFT_BOUNCE: 2n, DROPPED: 1n };
 const push = {
@@ -15,6 +15,12 @@ describe('channel summary', () => {
 
   test('adds the channels together', () => {
     expect(combine([emailTotals(email), pushTotals(push)])).toEqual({ sent: 150, delivered: 130, failed: 14 });
+  });
+
+  test('reads Telegram in the same words, counting blocked as failed', () => {
+    const tg = { total: 12n, queued: 1n, retrying: 1n, sent: 8n, failed: 1n, blocked: 1n, received: 30n };
+    expect(telegramTotals(tg)).toMatchObject({ key: 'telegram', sent: 12, delivered: 8, failed: 2 });
+    expect(telegramTotals(undefined)).toMatchObject({ sent: 0, delivered: 0, failed: 0 });
   });
 
   test('reads WhatsApp in the same words, counting read as delivered', () => {
