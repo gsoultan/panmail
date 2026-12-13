@@ -54,6 +54,10 @@ type Repository interface {
 	// Finish writes an attempt's result and releases the claim, provided
 	// the claim is still d.ClaimToken. It reports whether it was.
 	Finish(ctx context.Context, d *entities.Delivery) (bool, error)
+	// RenewClaim moves the claim time of every delivery still claimed
+	// under token to now, so a batch that is still being sent is not taken
+	// over. It reports how many it moved.
+	RenewClaim(ctx context.Context, token string, now time.Time) (int, error)
 	// Requeue queues final, retryable deliveries again.
 	Requeue(ctx context.Context, tenantID string, ids []string, now time.Time) (int, error)
 

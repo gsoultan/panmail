@@ -197,16 +197,16 @@ func TestDirectQueueClaimsOnceAndFinishes(t *testing.T) {
 		t.Fatalf("finish = %v, %v", ok, err)
 	}
 
-	got, err := s.ApplyStatus(ctx, repositories.StatusUpdate{TenantID: p.TenantID, BroadcastID: "b-1", ToNumber: d.ToNumber, Status: entities.StatusRead, At: now})
+	got, _, err := s.ApplyStatus(ctx, repositories.StatusUpdate{TenantID: p.TenantID, BroadcastID: "b-1", ToNumber: d.ToNumber, Status: entities.StatusRead, At: now})
 	if err != nil || got == nil || got.Status != entities.StatusRead || len(got.Params) != 0 {
 		t.Fatalf("ApplyStatus = %+v, %v", got, err)
 	}
 	// A late "sent" does not move a read message back.
-	got, _ = s.ApplyStatus(ctx, repositories.StatusUpdate{TenantID: p.TenantID, BroadcastID: "b-1", ToNumber: d.ToNumber, Status: entities.StatusSent, At: now})
+	got, _, _ = s.ApplyStatus(ctx, repositories.StatusUpdate{TenantID: p.TenantID, BroadcastID: "b-1", ToNumber: d.ToNumber, Status: entities.StatusSent, At: now})
 	if got.Status != entities.StatusRead {
 		t.Errorf("status went back to %v", got.Status)
 	}
-	if none, err := s.ApplyStatus(ctx, repositories.StatusUpdate{TenantID: p.TenantID, BroadcastID: "nope", ToNumber: "1", Status: entities.StatusRead}); none != nil || err != nil {
+	if none, _, err := s.ApplyStatus(ctx, repositories.StatusUpdate{TenantID: p.TenantID, BroadcastID: "nope", ToNumber: "1", Status: entities.StatusRead}); none != nil || err != nil {
 		t.Errorf("unknown broadcast = %+v, %v", none, err)
 	}
 
@@ -269,7 +269,7 @@ func TestBulkSendClaimsAndSettles(t *testing.T) {
 	if err := s.SettleBulk(ctx, m.ID, entities.OutcomeAccepted, "bc-9", "", now); err != nil {
 		t.Fatal(err)
 	}
-	got, _ := s.ApplyStatus(ctx, repositories.StatusUpdate{TenantID: p.TenantID, BroadcastID: "bc-9", ToNumber: "628002", Status: entities.StatusDelivered, At: now})
+	got, _, _ := s.ApplyStatus(ctx, repositories.StatusUpdate{TenantID: p.TenantID, BroadcastID: "bc-9", ToNumber: "628002", Status: entities.StatusDelivered, At: now})
 	if got == nil || got.Outcome != entities.OutcomeAccepted || got.Status != entities.StatusDelivered {
 		t.Errorf("bulk status = %+v", got)
 	}

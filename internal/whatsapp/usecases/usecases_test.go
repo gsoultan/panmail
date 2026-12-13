@@ -63,7 +63,7 @@ func (c *clock) add(d time.Duration) {
 }
 
 type env struct {
-	t         *testing.T
+	t         testing.TB
 	fake      *qontaktest.Server
 	repo      repositories.Repository
 	clock     *clock
@@ -76,7 +76,7 @@ type env struct {
 	publicURL string
 }
 
-func newEnv(t *testing.T) *env {
+func newEnv(t testing.TB) *env {
 	t.Helper()
 	fake := qontaktest.New()
 	t.Cleanup(fake.Close)

@@ -48,7 +48,7 @@ func (f *fakeNotifier) of(event panmailv1.WebhookTriggerEvent) []sent {
 }
 
 type harness struct {
-	t         *testing.T
+	t         testing.TB
 	repo      repositories.Repository
 	fake      *fcmtest.Server
 	gateway   *Gateway
@@ -59,7 +59,7 @@ type harness struct {
 	clock     time.Time
 }
 
-func newHarness(t *testing.T) *harness {
+func newHarness(t testing.TB) *harness {
 	t.Helper()
 	key, err := secrets.GenerateKey()
 	if err != nil {

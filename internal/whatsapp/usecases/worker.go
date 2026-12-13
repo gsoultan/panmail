@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -16,6 +17,7 @@ import (
 	qontak "github.com/gsoultan/qontak-sdk"
 
 	panmailv1 "github.com/gsoultan/panmail/api/panmail/v1"
+	"github.com/gsoultan/panmail/internal/delivery"
 	"github.com/gsoultan/panmail/internal/ratelimit"
 	"github.com/gsoultan/panmail/internal/whatsapp/channels"
 	"github.com/gsoultan/panmail/internal/whatsapp/entities"
@@ -49,6 +51,19 @@ const (
 	uploadBackoff = time.Minute
 	bulkGiveUp    = 24 * time.Hour
 )
+
+// diedMidSend is why a delivery found marked in flight is failed rather
+// than sent again.
+const diedMidSend = "Panmail stopped while sending this message, so it may or may not have gone. " +
+	"Panmail does not send it again on its own, which could deliver it twice; check with the provider before retrying"
+
+// bulkSending is a bulk send's note while Qontak is being asked for the
+// broadcast. Claimed again with it, the worker that asked died first.
+const bulkSending = "asking Qontak for the broadcast"
+
+// bulkDiedMidSend is why such a bulk send is failed rather than asked again.
+const bulkDiedMidSend = "Panmail stopped while Qontak was taking the broadcast, so it may or may not have gone out. " +
+	"Panmail does not ask again on its own, which could send it twice; check Qontak's broadcast log before sending again"
 
 // retrySchedule is the wait before each retry. Retry-After from Qontak wins
 // when it is longer.
@@ -227,7 +242,7 @@ func (w *Worker) RunOnce(ctx context.Context) int {
 					return
 				}
 				d := ds[i]
-				w.deliver(ctx, d, msgs[d.MessageID], providers[d.ProviderID])
+				w.deliverSafely(ctx, d, msgs[d.MessageID], providers[d.ProviderID])
 			}
 		})
 	}
@@ -259,6 +274,22 @@ func messageExtras(m *entities.Message) extras {
 	return ex
 }
 
+// deliverSafely is deliver with a panic contained to its delivery: the
+// delivery fails on its own, rather than the process exiting and, once its
+// claim lapses, exiting again on the same poisoned delivery.
+func (w *Worker) deliverSafely(ctx context.Context, d *entities.Delivery, m *entities.Message, p *entities.Provider) {
+	err := delivery.Guard(func() { w.deliver(ctx, d, m, p) })
+	var pe *delivery.PanicError
+	if !errors.As(err, &pe) {
+		return
+	}
+	slog.Error("whatsapp: a delivery panicked; failing it", "delivery_id", d.ID, "panic", pe.Value, "stack", string(pe.Stack))
+	_ = delivery.Guard(func() {
+		d.HTTPStatus = 0
+		w.settle(ctx, d, m, entities.OutcomeFailed, clip(fmt.Sprintf("internal error: %v", pe.Value)))
+	})
+}
+
 func (w *Worker) deliver(ctx context.Context, d *entities.Delivery, m *entities.Message, p *entities.Provider) {
 	switch {
 	case p == nil:
@@ -266,6 +297,13 @@ func (w *Worker) deliver(ctx context.Context, d *entities.Delivery, m *entities.
 		return
 	case m == nil:
 		w.settle(ctx, d, m, entities.OutcomeFailed, "the send was deleted")
+		return
+	case d.HTTPStatus == entities.HTTPInFlight:
+		// The worker that was sending it died before it could write the
+		// answer. Sending again could deliver it twice.
+		d.Attempts++
+		d.HTTPStatus = 0
+		w.settle(ctx, d, m, entities.OutcomeFailed, diedMidSend)
 		return
 	case p.Health == entities.HealthUnhealthy:
 		// Credentials Qontak refused: wait, without spending an attempt,
@@ -285,6 +323,16 @@ func (w *Worker) deliver(ctx context.Context, d *entities.Delivery, m *entities.
 	if !w.wait(ctx, p) {
 		return
 	}
+	// Marked in flight, under the claim, just before the call: a claim
+	// another instance took while this one waited for the rate limit is
+	// not sent, and a crash during the call is seen as one on the next
+	// pass instead of being sent again.
+	if ok, err := w.repo.Begin(ctx, d, w.now()); err != nil || !ok {
+		if err != nil {
+			slog.Warn("whatsapp: could not mark a delivery in flight; leaving it for its claim to lapse", "delivery_id", d.ID, "error", err)
+		}
+		return
+	}
 	ex := messageExtras(m)
 	b, err := drv.SendTemplate(ctx, p.ChannelIntegrationID, channels.TemplateSend{
 		ToNumber: d.ToNumber, ToName: cmp.Or(d.ToName, d.ToNumber),
@@ -292,16 +340,25 @@ func (w *Worker) deliver(ctx context.Context, d *entities.Delivery, m *entities.
 		Values: bodyValues(d.Params), Header: ex.Header, Buttons: ex.Buttons,
 		StatusURL: w.statusURL(p),
 	})
-	if ctx.Err() != nil && err != nil {
+	// The call is over. What it came to is written even if shutdown has
+	// begun: a dropped answer leaves the delivery marked in flight.
+	cancelled := ctx.Err() != nil
+	ctx = context.WithoutCancel(ctx)
+	if cancelled && err != nil {
 		if classify(err).retry {
-			// Never left: the claim lapses and another pass sends it.
+			// Never left: put it back, unmarked, for the next pass.
+			d.NextAttemptAt, d.UpdatedAt = w.now(), w.now()
+			w.commit(ctx, d)
 			return
 		}
 		// Shutting down mid-send: the answer is unknown, so it is not sent
 		// again.
 		d.Attempts++
+		d.HTTPStatus = 0
 		d.Outcome, d.ErrorText, d.UpdatedAt = entities.OutcomeFailed, unknownOutcome, w.now()
-		w.commit(context.WithoutCancel(ctx), d)
+		if w.commit(ctx, d) {
+			w.emitDelivery(ctx, d, m)
+		}
 		return
 	}
 	v := classify(err)
@@ -340,8 +397,10 @@ func (w *Worker) settle(ctx context.Context, d *entities.Delivery, m *entities.M
 }
 
 // commit writes the attempt; false when another instance took the claim.
+// A database blip is ridden out: an answer that is not written leaves the
+// delivery in flight, and the next pass cannot know it went.
 func (w *Worker) commit(ctx context.Context, d *entities.Delivery) bool {
-	ok, err := w.repo.Finish(ctx, d)
+	ok, err := delivery.Persist(ctx, func(ctx context.Context) (bool, error) { return w.repo.Finish(ctx, d) })
 	if err != nil {
 		slog.Error("whatsapp: failed to record a delivery", "delivery_id", d.ID, "error", err)
 		return false
@@ -447,6 +506,10 @@ func (w *Worker) stepBulk(ctx context.Context, m *entities.Message) {
 		w.failBulk(ctx, m, "broadcasts to a contact list go through Qontak only; this provider is "+p.Kind.Label())
 		return
 	}
+	if m.BulkState == entities.BulkImporting && m.BulkError == bulkSending {
+		w.failBulk(ctx, m, bulkDiedMidSend)
+		return
+	}
 	now := w.now()
 	if now.Sub(m.CreatedAt) > bulkGiveUp {
 		w.failBulk(ctx, m, "gave up: Qontak did not take the contact list within a day")
@@ -472,7 +535,7 @@ func (w *Worker) later(ctx context.Context, m *entities.Message, d time.Duration
 }
 
 func (w *Worker) release(ctx context.Context, m *entities.Message) bool {
-	ok, err := w.repo.FinishBulk(ctx, m)
+	ok, err := delivery.Persist(ctx, func(ctx context.Context) (bool, error) { return w.repo.FinishBulk(ctx, m) })
 	if err != nil {
 		slog.Error("whatsapp: failed to record a bulk send", "message_id", m.ID, "error", err)
 		return false
@@ -563,7 +626,17 @@ func (w *Worker) importing(ctx context.Context, c *qontak.Client, p *entities.Pr
 		at := m.SendAt
 		bb.ExecuteType, bb.SendAt = "specific", &at
 	}
+	m.BulkError = bulkSending
+	if ok, err := w.repo.NoteBulk(ctx, m, w.now()); err != nil || !ok {
+		if err != nil {
+			slog.Warn("whatsapp: could not note a bulk send; leaving it for its claim to lapse", "message_id", m.ID, "error", err)
+		}
+		return
+	}
 	b, err := c.SendBulk(ctx, bb)
+	// Qontak answered, or the call failed: either is written even if
+	// shutdown has begun.
+	ctx = context.WithoutCancel(ctx)
 	if err != nil {
 		v := classify(err)
 		if v.credential {
@@ -581,7 +654,9 @@ func (w *Worker) importing(ctx context.Context, c *qontak.Client, p *entities.Pr
 	if !w.release(ctx, m) {
 		return
 	}
-	if err := w.repo.SettleBulk(ctx, m.ID, entities.OutcomeAccepted, b.ID, "", w.now()); err != nil {
+	if err := delivery.PersistErr(ctx, func(ctx context.Context) error {
+		return w.repo.SettleBulk(ctx, m.ID, entities.OutcomeAccepted, b.ID, "", w.now())
+	}); err != nil {
 		slog.Error("whatsapp: failed to settle a bulk send", "message_id", m.ID, "error", err)
 	}
 	w.events.emit(ctx, m.TenantID, panmailv1.WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_WHATSAPP_ACCEPTED, bulkEvent(m, "ACCEPTED"))
@@ -592,7 +667,9 @@ func (w *Worker) failBulk(ctx context.Context, m *entities.Message, text string)
 	if !w.release(ctx, m) {
 		return
 	}
-	if err := w.repo.SettleBulk(ctx, m.ID, entities.OutcomeFailed, "", m.BulkError, w.now()); err != nil {
+	if err := delivery.PersistErr(ctx, func(ctx context.Context) error {
+		return w.repo.SettleBulk(ctx, m.ID, entities.OutcomeFailed, "", m.BulkError, w.now())
+	}); err != nil {
 		slog.Error("whatsapp: failed to settle a bulk send", "message_id", m.ID, "error", err)
 	}
 	w.events.emit(ctx, m.TenantID, panmailv1.WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_WHATSAPP_FAILED, bulkEvent(m, "FAILED"))

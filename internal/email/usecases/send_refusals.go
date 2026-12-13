@@ -104,3 +104,16 @@ func (e *ProviderSenderRefusedError) permanent() {}
 type permanentRefusal interface {
 	permanent()
 }
+
+// SendPanickedError is a send that panicked. Sending the same message again
+// would panic again, so it is permanent, and it says nothing about the
+// recipients.
+type SendPanickedError struct {
+	Value string
+}
+
+func (e *SendPanickedError) Error() string {
+	return "internal error while sending: " + e.Value
+}
+
+func (e *SendPanickedError) permanent() {}

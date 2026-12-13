@@ -284,7 +284,7 @@ func (u *Inbox) directStatus(ctx context.Context, p *entities.Provider, s channe
 		return nil
 	}
 	now := u.now().UTC()
-	d, err := u.repo.ApplyStatus(ctx, repositories.StatusUpdate{
+	d, changed, err := u.repo.ApplyStatus(ctx, repositories.StatusUpdate{
 		TenantID: p.TenantID, BroadcastID: s.ID, ToNumber: s.Recipient,
 		Status: st, WaMessageID: s.ID, ErrorText: clip(s.Error), At: now,
 	})
@@ -294,6 +294,11 @@ func (u *Inbox) directStatus(ctx context.Context, p *entities.Provider, s channe
 	if d == nil {
 		_, err := u.repo.ApplyChatStatus(ctx, p.TenantID, s.ID, st, clip(s.Error), now)
 		return err
+	}
+	if !changed {
+		// A status already applied: the provider retried its webhook, or
+		// sent statuses out of order. The tenant heard about it already.
+		return nil
 	}
 	ev := panmailv1.WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_WHATSAPP_STATUS
 	if !u.events.wants(ctx, p.TenantID, ev) {
@@ -426,11 +431,12 @@ func (u *Inbox) broadcastStatus(ctx context.Context, p *entities.Provider, b *ev
 	if st == entities.StatusNone {
 		return nil
 	}
-	d, err := u.repo.ApplyStatus(ctx, repositories.StatusUpdate{
+	d, changed, err := u.repo.ApplyStatus(ctx, repositories.StatusUpdate{
 		TenantID: p.TenantID, BroadcastID: b.MessagesBroadcastID, ToNumber: Digits(b.ContactPhoneNumber),
 		Status: st, WaMessageID: b.WhatsAppMessageID, ErrorText: clip(qontakFailure(b)), At: u.now().UTC(),
 	})
-	if err != nil || d == nil {
+	if err != nil || d == nil || !changed {
+		// Nothing new (a retried webhook): the tenant heard about it already.
 		return err
 	}
 	ev := panmailv1.WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_WHATSAPP_STATUS

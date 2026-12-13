@@ -85,6 +85,7 @@ type pushTables interface {
 	deliveriesOf(ctx context.Context, tenantID, messageID string) ([]*entities.Delivery, error)
 	claimDue(ctx context.Context, token string, now, staleBefore int64, limit int) ([]*entities.Delivery, error)
 	finish(ctx context.Context, d *entities.Delivery) (bool, error)
+	renewClaim(ctx context.Context, token string, now int64) (int, error)
 	requeue(ctx context.Context, tenantID string, ids []string, now int64) (int, error)
 	listDeliveries(ctx context.Context, tenantID string, f entities.Filter) ([]*entities.Delivery, error)
 	countPending(ctx context.Context, tenantID string, providerIDs []string) (int64, error)
@@ -366,6 +367,21 @@ func (s *store) Finish(ctx context.Context, d *entities.Delivery) (bool, error) 
 		return false, fmt.Errorf("failed to record a push attempt: %w", err)
 	}
 	return ok, nil
+}
+
+func (s *store) RenewClaim(ctx context.Context, token string, now time.Time) (int, error) {
+	if token == "" {
+		return 0, nil
+	}
+	t, err := s.tables()
+	if err != nil {
+		return 0, err
+	}
+	n, err := t.renewClaim(ctx, token, now.UnixMilli())
+	if err != nil {
+		return 0, fmt.Errorf("failed to renew push claims: %w", err)
+	}
+	return n, nil
 }
 
 func (s *store) Requeue(ctx context.Context, tenantID string, ids []string, now time.Time) (int, error) {
