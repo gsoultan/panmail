@@ -387,11 +387,11 @@ const theme = createTheme({
         },
         header: {
           backgroundColor: 'light-dark(var(--mantine-color-white), var(--mantine-color-dark-7))',
-          borderBottom: '1px solid light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-5))',
+          borderBottom: '1px solid var(--panmail-soft-border)',
         },
         navbar: {
           backgroundColor: 'light-dark(var(--mantine-color-white), var(--mantine-color-dark-7))',
-          borderRight: '1px solid light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-5))',
+          borderRight: '1px solid var(--panmail-soft-border)',
         },
       },
     },
@@ -402,7 +402,7 @@ const theme = createTheme({
         },
         header: {
           backgroundColor: 'light-dark(var(--mantine-color-white), var(--mantine-color-dark-6))',
-          borderBottom: '1px solid light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-5))',
+          borderBottom: '1px solid var(--panmail-soft-border)',
         },
       },
     },

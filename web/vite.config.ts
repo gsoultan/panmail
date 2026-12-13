@@ -33,10 +33,12 @@ const gatewayRoutes = [
 // as that tag rather than as `development`. `git describe` gives `v2.2.2` on the
 // tag itself and `v2.2.2-3-gabc1234` three commits past it; the leading `v` is
 // dropped to match what goreleaser passes. Outside a git checkout (the Docker
-// build context has no .git) it stays unset and the UI says `development`.
+// build context has no .git), or in one with no tags, it stays unset and the UI
+// says `development`: without --always, git never answers with a bare commit
+// hash, which would read like a version and is not one.
 function gitVersion(): string | undefined {
   try {
-    return execFileSync('git', ['describe', '--tags', '--always', '--dirty'], {
+    return execFileSync('git', ['describe', '--tags', '--dirty'], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
     })

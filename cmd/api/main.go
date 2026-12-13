@@ -1713,9 +1713,11 @@ func buildUI(version string) {
 
 // gitVersion is the release tag the working tree is on, without the leading
 // "v", the same value the Makefile derives and goreleaser passes: "2.2.2" on the
-// tag, "2.2.2-3-gabc1234" past it. Outside a git checkout it is "development".
+// tag, "2.2.2-3-gabc1234" past it. Outside a git checkout, or in one that has
+// no tags (a shallow clone), it is "development": never a bare commit hash,
+// which reads like a version and is not one.
 func gitVersion() string {
-	out, err := exec.Command("git", "describe", "--tags", "--always", "--dirty").Output()
+	out, err := exec.Command("git", "describe", "--tags", "--dirty").Output()
 	if v := strings.TrimPrefix(strings.TrimSpace(string(out)), "v"); err == nil && v != "" {
 		return v
 	}

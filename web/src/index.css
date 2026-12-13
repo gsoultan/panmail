@@ -22,3 +22,28 @@
 body {
   margin: 0;
 }
+
+/*
+ * One soft border for the whole console. Mantine draws cards, papers, tables
+ * and the shell in gray-3 (dark-4 in dark mode), which reads as a hard frame
+ * around every panel; these use gray-2 and dark-5, the color the header and
+ * sidebar edges already use (see AppShell in App.tsx). Inputs keep Mantine's
+ * stronger border so a field still looks like something to type in.
+ * `:root` puts these above Mantine's own selectors regardless of load order.
+ */
+:root[data-mantine-color-scheme='light'] {
+  --panmail-soft-border: var(--mantine-color-gray-2);
+}
+:root[data-mantine-color-scheme='dark'] {
+  --panmail-soft-border: var(--mantine-color-dark-5);
+}
+:root[data-mantine-color-scheme] .mantine-Paper-root,
+:root[data-mantine-color-scheme] .mantine-Card-root {
+  --paper-border-color: var(--panmail-soft-border);
+}
+:root[data-mantine-color-scheme] .mantine-Table-table {
+  --table-border-color: var(--panmail-soft-border);
+}
+:root[data-mantine-color-scheme] .mantine-AppShell-root {
+  --app-shell-border-color: var(--panmail-soft-border);
+}
