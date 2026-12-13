@@ -1,7 +1,7 @@
 import type React from 'react';
-import { IconBellRinging, IconMail } from '@tabler/icons-react';
+import { IconBellRinging, IconBrandWhatsapp, IconMail } from '@tabler/icons-react';
 
-export type ChannelKey = 'email' | 'push';
+export type ChannelKey = 'email' | 'push' | 'whatsapp';
 
 export interface Channel {
   key: ChannelKey;
@@ -22,6 +22,7 @@ export interface Channel {
 export const CHANNELS: Channel[] = [
   { key: 'email', label: 'Email', color: 'blue', icon: IconMail, to: '/channels/email' },
   { key: 'push', label: 'Push', color: 'orange', icon: IconBellRinging, to: '/channels/push' },
+  { key: 'whatsapp', label: 'WhatsApp', color: 'green', icon: IconBrandWhatsapp, to: '/channels/whatsapp' },
 ];
 
 export const channelByKey = (key: ChannelKey): Channel =>

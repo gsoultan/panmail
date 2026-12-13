@@ -75,6 +75,33 @@ export function pushTotals(r: PushReportLike | undefined): ChannelTotals {
   };
 }
 
+export interface WhatsAppReportLike {
+  total: bigint | number;
+  accepted: bigint | number;
+  delivered: bigint | number;
+  read: bigint | number;
+  failed: bigint | number;
+  whatsappFailed: bigint | number;
+}
+
+export function whatsappTotals(r: WhatsAppReportLike | undefined): ChannelTotals {
+  const total = n(r?.total);
+  // Read messages were delivered first; WhatsApp reports only the latest.
+  const delivered = n(r?.delivered) + n(r?.read);
+  return {
+    key: 'whatsapp',
+    sent: total,
+    delivered,
+    failed: n(r?.failed) + n(r?.whatsappFailed),
+    details: [
+      { label: 'Messages', value: total.toLocaleString() },
+      { label: 'Accepted', value: fmtPercent(percent(n(r?.accepted), total)) },
+      { label: 'Delivered', value: fmtPercent(percent(delivered, total)) },
+      { label: 'Read', value: fmtPercent(percent(n(r?.read), total)) },
+    ],
+  };
+}
+
 /** Every channel added together. Details are per channel, so they are left out. */
 export function combine(channels: ChannelTotals[]): Omit<ChannelTotals, 'key' | 'details'> {
   return channels.reduce(

@@ -184,6 +184,31 @@ var procedurePolicy = map[string]access{
 	panmailv1connect.PushServiceGetPushReportProcedure:         {minRole: RoleViewer, scope: entities.ScopePushRead},
 	panmailv1connect.PushServiceListInvalidPushTokensProcedure: {minRole: RoleViewer, scope: entities.ScopePushRead},
 
+	// --- WhatsApp -----------------------------------------------------------
+	// Discovering numbers calls Qontak with the credentials given, so it is
+	// held to the bar of adding them.
+	panmailv1connect.WhatsAppServiceDiscoverWhatsAppNumbersProcedure:      {minRole: RoleEditor, scope: entities.ScopeWhatsAppWrite},
+	panmailv1connect.WhatsAppServiceCreateWhatsAppProviderProcedure:       {minRole: RoleEditor, scope: entities.ScopeWhatsAppWrite},
+	panmailv1connect.WhatsAppServiceUpdateWhatsAppProviderProcedure:       {minRole: RoleEditor, scope: entities.ScopeWhatsAppWrite},
+	panmailv1connect.WhatsAppServiceDeleteWhatsAppProviderProcedure:       {minRole: RoleEditor, scope: entities.ScopeWhatsAppWrite},
+	panmailv1connect.WhatsAppServiceVerifyWhatsAppProviderProcedure:       {minRole: RoleEditor, scope: entities.ScopeWhatsAppWrite},
+	panmailv1connect.WhatsAppServiceConnectWhatsAppWebhooksProcedure:      {minRole: RoleEditor, scope: entities.ScopeWhatsAppWrite},
+	panmailv1connect.WhatsAppServiceSyncWhatsAppTemplatesProcedure:        {minRole: RoleEditor, scope: entities.ScopeWhatsAppWrite},
+	panmailv1connect.WhatsAppServiceCreateWhatsAppTemplateProcedure:       {minRole: RoleEditor, scope: entities.ScopeWhatsAppWrite},
+	panmailv1connect.WhatsAppServiceRetryWhatsAppDeliveriesProcedure:      {minRole: RoleEditor, scope: entities.ScopeWhatsAppWrite},
+	panmailv1connect.WhatsAppServiceSendWhatsAppProcedure:                 {minRole: RoleEditor, scope: entities.ScopeWhatsAppSend},
+	panmailv1connect.WhatsAppServiceReplyWhatsAppProcedure:                {minRole: RoleEditor, scope: entities.ScopeWhatsAppSend},
+	panmailv1connect.WhatsAppServiceMarkWhatsAppConversationReadProcedure: {minRole: RoleEditor, scope: entities.ScopeWhatsAppSend},
+	panmailv1connect.WhatsAppServiceListWhatsAppProvidersProcedure:        {minRole: RoleViewer, scope: entities.ScopeWhatsAppRead},
+	panmailv1connect.WhatsAppServiceGetWhatsAppProviderProcedure:          {minRole: RoleViewer, scope: entities.ScopeWhatsAppRead},
+	panmailv1connect.WhatsAppServiceListWhatsAppTemplatesProcedure:        {minRole: RoleViewer, scope: entities.ScopeWhatsAppRead},
+	panmailv1connect.WhatsAppServiceGetWhatsAppMessageProcedure:           {minRole: RoleViewer, scope: entities.ScopeWhatsAppRead},
+	panmailv1connect.WhatsAppServiceListWhatsAppMessagesProcedure:         {minRole: RoleViewer, scope: entities.ScopeWhatsAppRead},
+	panmailv1connect.WhatsAppServiceListWhatsAppDeliveriesProcedure:       {minRole: RoleViewer, scope: entities.ScopeWhatsAppRead},
+	panmailv1connect.WhatsAppServiceGetWhatsAppReportProcedure:            {minRole: RoleViewer, scope: entities.ScopeWhatsAppRead},
+	panmailv1connect.WhatsAppServiceListWhatsAppConversationsProcedure:    {minRole: RoleViewer, scope: entities.ScopeWhatsAppRead},
+	panmailv1connect.WhatsAppServiceListWhatsAppChatMessagesProcedure:     {minRole: RoleViewer, scope: entities.ScopeWhatsAppRead},
+
 	// Sending is the one action an API key is expected to perform.
 	panmailv1connect.EmailServiceSendEmailProcedure: {minRole: RoleEditor, scope: entities.ScopeEmailSend},
 

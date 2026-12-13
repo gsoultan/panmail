@@ -27,8 +27,17 @@ export const triggerEventOptions = [
   { value: WebhookTriggerEvent.PUSH_RETRYING.toString(), label: 'Push Retrying' },
   { value: WebhookTriggerEvent.PUSH_FAILED.toString(), label: 'Push Failed' },
   { value: WebhookTriggerEvent.PUSH_TOKEN_INVALID.toString(), label: 'Push Token Invalid' },
-  { value: WebhookTriggerEvent.PROVIDER_UNHEALTHY.toString(), label: 'Push Provider Unhealthy' },
-  { value: WebhookTriggerEvent.PROVIDER_RECOVERED.toString(), label: 'Push Provider Recovered' },
+
+  // WhatsApp (Qontak).
+  { value: WebhookTriggerEvent.WHATSAPP_ACCEPTED.toString(), label: 'WhatsApp Accepted by Qontak' },
+  { value: WebhookTriggerEvent.WHATSAPP_FAILED.toString(), label: 'WhatsApp Failed' },
+  { value: WebhookTriggerEvent.WHATSAPP_STATUS.toString(), label: 'WhatsApp Status (sent, delivered, read)' },
+  { value: WebhookTriggerEvent.WHATSAPP_MESSAGE_RECEIVED.toString(), label: 'WhatsApp Message Received' },
+  { value: WebhookTriggerEvent.WHATSAPP_TEMPLATE_STATUS.toString(), label: 'WhatsApp Template Reviewed' },
+
+  // Push and WhatsApp providers both raise these.
+  { value: WebhookTriggerEvent.PROVIDER_UNHEALTHY.toString(), label: 'Provider Unhealthy' },
+  { value: WebhookTriggerEvent.PROVIDER_RECOVERED.toString(), label: 'Provider Recovered' },
 ];
 
 export const triggerEventLabels: Record<number, string> = {
@@ -49,6 +58,11 @@ export const triggerEventLabels: Record<number, string> = {
   [WebhookTriggerEvent.PUSH_RETRYING]: 'Push Retrying',
   [WebhookTriggerEvent.PUSH_FAILED]: 'Push Failed',
   [WebhookTriggerEvent.PUSH_TOKEN_INVALID]: 'Push Token Invalid',
+  [WebhookTriggerEvent.WHATSAPP_ACCEPTED]: 'WhatsApp Accepted',
+  [WebhookTriggerEvent.WHATSAPP_FAILED]: 'WhatsApp Failed',
+  [WebhookTriggerEvent.WHATSAPP_STATUS]: 'WhatsApp Status',
+  [WebhookTriggerEvent.WHATSAPP_MESSAGE_RECEIVED]: 'WhatsApp Received',
+  [WebhookTriggerEvent.WHATSAPP_TEMPLATE_STATUS]: 'WhatsApp Template Reviewed',
   [WebhookTriggerEvent.PROVIDER_UNHEALTHY]: 'Provider Unhealthy',
   [WebhookTriggerEvent.PROVIDER_RECOVERED]: 'Provider Recovered',
 };
@@ -57,5 +71,6 @@ export const triggerEventLabels: Record<number, string> = {
 export const groupedTriggerEventOptions = [
   { group: 'Email', items: triggerEventOptions.filter((o) => o.label.startsWith('Mail')) },
   { group: 'Push', items: triggerEventOptions.filter((o) => o.label.startsWith('Push')) },
-  { group: 'Providers, every channel', items: triggerEventOptions.filter((o) => !o.label.startsWith('Mail') && !o.label.startsWith('Push')) },
+  { group: 'WhatsApp', items: triggerEventOptions.filter((o) => o.label.startsWith('WhatsApp')) },
+  { group: 'Providers, every channel', items: triggerEventOptions.filter((o) => o.label.startsWith('Provider')) },
 ].filter((g) => g.items.length > 0);

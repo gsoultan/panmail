@@ -1,12 +1,13 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Container, Grid, Paper, Text, Group, ThemeIcon, Title, Stack, rem, Box, Tabs, Tooltip, SimpleGrid, RingProgress, ActionIcon, Badge, Select, Modal, Button, SegmentedControl } from '@mantine/core';
 import { DatePickerInput } from '@mantine/dates';
-import { IconSend, IconMail, IconBan, IconAlertTriangle, IconPercentage, IconBellRinging, IconKeyOff, IconClick, IconEye, IconClock, IconActivity, IconCpu, IconServer, IconInfoCircle, IconCalendar, IconDatabase, IconChartBar, IconDownload, IconChevronDown } from '@tabler/icons-react';
+import { IconSend, IconMail, IconBan, IconAlertTriangle, IconPercentage, IconBellRinging, IconKeyOff, IconClick, IconEye, IconClock, IconActivity, IconCpu, IconServer, IconInfoCircle, IconCalendar, IconDatabase, IconChartBar, IconDownload, IconChevronDown, IconBrandWhatsapp } from '@tabler/icons-react';
 import { BarChart } from '@mantine/charts';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { pushService } from '../features/push/services/push';
+import { whatsappService } from '../features/whatsapp/services/whatsapp';
 import { CHANNEL_FILTER_OPTIONS, type ChannelFilter } from '../features/channels/channels';
-import { combine, emailTotals, failureReasons, percent, pushTotals } from '../features/analytics/channels/summary';
+import { combine, emailTotals, failureReasons, percent, pushTotals, whatsappTotals } from '../features/analytics/channels/summary';
 import { ChannelCard, FailureReasons, MoreChannelsCard } from '../features/analytics/channels/ChannelPanels';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { analyticsService } from '../features/analytics/services/analytics';
@@ -218,6 +219,19 @@ export const DashboardPage: React.FC = () => {
   });
   const pushReport = pushReportData?.report;
 
+  // WhatsApp keeps its own counts too, on the same slow poll.
+  const { data: whatsappReportData } = useQuery({
+    queryKey: ['dashboard', 'whatsapp', ...rangeKey],
+    queryFn: () => {
+      const w = windowNow();
+      const to = w.end ?? new Date();
+      const from = w.start ?? new Date(to.getTime() - 365 * 24 * 3_600_000);
+      return whatsappService.getReport({ from: timestampFromDate(from), to: timestampFromDate(to) });
+    },
+    refetchInterval: 30_000,
+  });
+  const whatsappReport = whatsappReportData?.report;
+
   const metrics = metricsData?.metrics || {};
   const extendedMetrics = metricsData?.extendedMetrics || [];
 
@@ -248,7 +262,8 @@ export const DashboardPage: React.FC = () => {
 
   const emailSummary = emailTotals(metrics);
   const pushSummary = pushTotals(pushReport);
-  const allSummary = combine([emailSummary, pushSummary]);
+  const whatsappSummary = whatsappTotals(whatsappReport);
+  const allSummary = combine([emailSummary, pushSummary, whatsappSummary]);
   const reasons = failureReasons(
     channel === 'push' ? undefined : metrics,
     channel === 'email' ? undefined : pushReport,
@@ -342,9 +357,9 @@ export const DashboardPage: React.FC = () => {
                 <StatCard title="Sent" value={allSummary.sent.toLocaleString()} icon={IconSend} color="blue"
                   description="Messages handed to a provider, on every channel." />
                 <StatCard title="Delivered" value={allSummary.delivered.toLocaleString()} icon={IconMail} color="green"
-                  description="Messages the receiving side accepted: a mailbox for email, FCM for push." />
+                  description="Messages the receiving side accepted: a mailbox for email, FCM for push, a phone for WhatsApp." />
                 <StatCard title="Failed" value={allSummary.failed.toLocaleString()} icon={IconAlertTriangle} color="red"
-                  description="Bounces, rejects, invalid device tokens and sends that ran out of retries." />
+                  description="Bounces, rejects, invalid device tokens, undelivered WhatsApp messages and sends that ran out of retries." />
                 <StatCard title="Delivery rate" value={`${percent(allSummary.delivered, allSummary.sent).toFixed(1)}%`} icon={IconPercentage} color="teal"
                   description="Delivered as a share of sent, across every channel." />
                 {viewHostMetrics && (
@@ -353,9 +368,10 @@ export const DashboardPage: React.FC = () => {
                 )}
               </SimpleGrid>
 
-              <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing="md">
+              <SimpleGrid cols={{ base: 1, sm: 2, md: 4 }} spacing="md">
                 <ChannelCard totals={emailSummary} />
                 <ChannelCard totals={pushSummary} />
+                <ChannelCard totals={whatsappSummary} />
                 <MoreChannelsCard />
               </SimpleGrid>
 
@@ -522,6 +538,19 @@ export const DashboardPage: React.FC = () => {
                 </Grid.Col>
               </Grid>
             </Stack>
+            )}
+
+            {channel === 'whatsapp' && (
+            <SimpleGrid cols={{ base: 1, sm: 2, md: 4 }} spacing="md">
+              <StatCard title="Messages" value={whatsappSummary.sent.toLocaleString()} icon={IconBrandWhatsapp} color="green"
+                description="Template messages and replies sent through Qontak." />
+              <StatCard title="Delivered" value={whatsappSummary.delivered.toLocaleString()} icon={IconMail} color="teal"
+                description="WhatsApp reported them delivered to the phone, or read." />
+              <StatCard title="Read" value={Number(whatsappReport?.read ?? 0).toLocaleString()} icon={IconEye} color="blue"
+                description="The customer opened them, where their privacy settings say so." />
+              <StatCard title="Failed" value={whatsappSummary.failed.toLocaleString()} icon={IconAlertTriangle} color="red"
+                description="Refused by Qontak, or reported failed by WhatsApp." />
+            </SimpleGrid>
             )}
           </Tabs.Panel>
 

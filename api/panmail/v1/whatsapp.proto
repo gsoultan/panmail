@@ -1,0 +1,502 @@
+syntax = "proto3";
+
+package panmail.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/gsoultan/panmail/api/panmail/v1;panmailv1";
+
+// WhatsAppService sends WhatsApp messages through Qontak (Mekari's WhatsApp
+// Business API) and keeps the conversations customers start.
+//
+// A provider is one set of Mekari API credentials and one WhatsApp number of
+// that Qontak organization. Outside a conversation WhatsApp takes only
+// approved templates; inside one, for 24 hours after the customer's last
+// message, free text and media too.
+service WhatsAppService {
+  // DiscoverWhatsAppNumbers lists the WhatsApp numbers a set of credentials
+  // can send from, before a provider is saved (or, with provider_id, for a
+  // saved one).
+  rpc DiscoverWhatsAppNumbers(DiscoverWhatsAppNumbersRequest) returns (DiscoverWhatsAppNumbersResponse);
+  rpc ListWhatsAppProviders(ListWhatsAppProvidersRequest) returns (ListWhatsAppProvidersResponse);
+  rpc GetWhatsAppProvider(GetWhatsAppProviderRequest) returns (GetWhatsAppProviderResponse);
+  rpc CreateWhatsAppProvider(CreateWhatsAppProviderRequest) returns (CreateWhatsAppProviderResponse);
+  rpc UpdateWhatsAppProvider(UpdateWhatsAppProviderRequest) returns (UpdateWhatsAppProviderResponse);
+  rpc DeleteWhatsAppProvider(DeleteWhatsAppProviderRequest) returns (DeleteWhatsAppProviderResponse);
+  // VerifyWhatsAppProvider checks the credentials and the number with Qontak.
+  rpc VerifyWhatsAppProvider(VerifyWhatsAppProviderRequest) returns (VerifyWhatsAppProviderResponse);
+  // ConnectWhatsAppWebhooks points the Qontak organization's webhooks at
+  // Panmail, so incoming messages, delivery statuses and template reviews
+  // arrive. Qontak keeps one webhook URL per organization: this replaces
+  // whatever URL was set before.
+  rpc ConnectWhatsAppWebhooks(ConnectWhatsAppWebhooksRequest) returns (ConnectWhatsAppWebhooksResponse);
+
+  // ListWhatsAppTemplates reads the templates Panmail last copied from Qontak.
+  rpc ListWhatsAppTemplates(ListWhatsAppTemplatesRequest) returns (ListWhatsAppTemplatesResponse);
+  // SyncWhatsAppTemplates copies the provider's templates from Qontak again.
+  rpc SyncWhatsAppTemplates(SyncWhatsAppTemplatesRequest) returns (SyncWhatsAppTemplatesResponse);
+  // CreateWhatsAppTemplate submits a template for Meta's review.
+  rpc CreateWhatsAppTemplate(CreateWhatsAppTemplateRequest) returns (CreateWhatsAppTemplateResponse);
+
+  // SendWhatsApp sends an approved template to one number or to many.
+  rpc SendWhatsApp(SendWhatsAppRequest) returns (SendWhatsAppResponse);
+  rpc GetWhatsAppMessage(GetWhatsAppMessageRequest) returns (GetWhatsAppMessageResponse);
+  rpc ListWhatsAppMessages(ListWhatsAppMessagesRequest) returns (ListWhatsAppMessagesResponse);
+  rpc ListWhatsAppDeliveries(ListWhatsAppDeliveriesRequest) returns (ListWhatsAppDeliveriesResponse);
+  // RetryWhatsAppDeliveries queues failed direct sends again. A bulk send's
+  // recipients went in one Qontak broadcast and cannot be retried one by one.
+  rpc RetryWhatsAppDeliveries(RetryWhatsAppDeliveriesRequest) returns (RetryWhatsAppDeliveriesResponse);
+  rpc GetWhatsAppReport(GetWhatsAppReportRequest) returns (GetWhatsAppReportResponse);
+
+  rpc ListWhatsAppConversations(ListWhatsAppConversationsRequest) returns (ListWhatsAppConversationsResponse);
+  rpc ListWhatsAppChatMessages(ListWhatsAppChatMessagesRequest) returns (ListWhatsAppChatMessagesResponse);
+  // ReplyWhatsApp sends free text or media into a conversation. It is
+  // refused once 24 hours have passed since the customer's last message:
+  // send a template then.
+  rpc ReplyWhatsApp(ReplyWhatsAppRequest) returns (ReplyWhatsAppResponse);
+  rpc MarkWhatsAppConversationRead(MarkWhatsAppConversationReadRequest) returns (MarkWhatsAppConversationReadResponse);
+}
+
+// WhatsAppOutcome is Panmail's side of a send: did Qontak take it.
+enum WhatsAppOutcome {
+  WHATS_APP_OUTCOME_UNSPECIFIED = 0;
+  // Waiting for its turn (or, in a bulk send, for the broadcast).
+  WHATS_APP_OUTCOME_QUEUED = 1;
+  // Qontak accepted it. What WhatsApp did next is in WhatsAppStatus.
+  WHATS_APP_OUTCOME_ACCEPTED = 2;
+  // A temporary error; another attempt is scheduled.
+  WHATS_APP_OUTCOME_RETRYING = 3;
+  // It will not be sent: Qontak refused it, retries ran out, or the answer
+  // never came and sending again could deliver it twice.
+  WHATS_APP_OUTCOME_FAILED = 4;
+}
+
+// WhatsAppStatus is WhatsApp's side, as Qontak's webhooks report it. It only
+// moves forward.
+enum WhatsAppStatus {
+  WHATS_APP_STATUS_UNSPECIFIED = 0;
+  WHATS_APP_STATUS_PENDING = 1;
+  WHATS_APP_STATUS_SENT = 2;
+  WHATS_APP_STATUS_DELIVERED = 3;
+  WHATS_APP_STATUS_READ = 4;
+  WHATS_APP_STATUS_FAILED = 5;
+}
+
+enum WhatsAppSendMode {
+  WHATS_APP_SEND_MODE_UNSPECIFIED = 0;
+  // One Qontak direct send per recipient, queued in Panmail and paced to the
+  // provider's rate. Each recipient has its own retries. The default.
+  WHATS_APP_SEND_MODE_DIRECT = 1;
+  // One Qontak broadcast: Panmail uploads the recipients as a contact list
+  // and Qontak sends. For large lists; Qontak allows one upload per five
+  // minutes per organization, so a bulk send can wait its turn.
+  WHATS_APP_SEND_MODE_BULK = 2;
+}
+
+enum WhatsAppBulkState {
+  WHATS_APP_BULK_STATE_UNSPECIFIED = 0;
+  WHATS_APP_BULK_STATE_UPLOADING = 1;
+  WHATS_APP_BULK_STATE_IMPORTING = 2;
+  WHATS_APP_BULK_STATE_SENT = 3;
+  WHATS_APP_BULK_STATE_FAILED = 4;
+}
+
+enum WhatsAppDirection {
+  WHATS_APP_DIRECTION_UNSPECIFIED = 0;
+  WHATS_APP_DIRECTION_INBOUND = 1;
+  WHATS_APP_DIRECTION_OUTBOUND = 2;
+}
+
+enum WhatsAppProviderHealth {
+  WHATS_APP_PROVIDER_HEALTH_UNSPECIFIED = 0;
+  WHATS_APP_PROVIDER_HEALTH_HEALTHY = 1;
+  // Qontak refused the credentials. Sends wait and retry.
+  WHATS_APP_PROVIDER_HEALTH_UNHEALTHY = 2;
+}
+
+// WhatsAppNumber is a WhatsApp channel integration of a Qontak organization.
+message WhatsAppNumber {
+  string channel_integration_id = 1;
+  string phone_number = 2;
+  string account_name = 3;
+  // On the WhatsApp Cloud API rather than the older on-premises API. Panmail
+  // picks the matching Qontak endpoints itself.
+  bool cloud = 4;
+}
+
+message WhatsAppProvider {
+  string id = 1;
+  string name = 2;
+  string client_id = 3;
+  // Write-only: never returned. Required on create; empty on update keeps
+  // the stored one. Encrypted at rest.
+  string client_secret = 4;
+  // Empty for Mekari's gateway, https://api.mekari.com/qontak/chat/v1.
+  string base_url = 5;
+
+  string channel_integration_id = 6;
+  // Output only, read from Qontak.
+  string phone_number = 7;
+  string account_name = 8;
+  bool cloud = 9;
+
+  // Most direct sends per minute. Zero means Qontak's 100.
+  int32 rate_limit_per_minute = 10;
+
+  // Output only. Set once ConnectWhatsAppWebhooks succeeded.
+  bool webhook_connected = 11;
+  google.protobuf.Timestamp webhook_connected_at = 12;
+  string webhook_base_url = 13;
+
+  WhatsAppProviderHealth health = 14;
+  google.protobuf.Timestamp health_since = 15;
+  string health_note = 16;
+  google.protobuf.Timestamp created_at = 17;
+  google.protobuf.Timestamp updated_at = 18;
+}
+
+message DiscoverWhatsAppNumbersRequest {
+  // Either a saved provider, or credentials to try.
+  string provider_id = 1;
+  string client_id = 2;
+  string client_secret = 3;
+  string base_url = 4;
+}
+
+message DiscoverWhatsAppNumbersResponse {
+  repeated WhatsAppNumber numbers = 1;
+}
+
+message ListWhatsAppProvidersRequest {}
+
+message ListWhatsAppProvidersResponse {
+  repeated WhatsAppProvider providers = 1;
+}
+
+message GetWhatsAppProviderRequest {
+  string id = 1;
+}
+
+message GetWhatsAppProviderResponse {
+  WhatsAppProvider provider = 1;
+}
+
+message CreateWhatsAppProviderRequest {
+  WhatsAppProvider provider = 1;
+}
+
+message CreateWhatsAppProviderResponse {
+  WhatsAppProvider provider = 1;
+}
+
+message UpdateWhatsAppProviderRequest {
+  WhatsAppProvider provider = 1;
+}
+
+message UpdateWhatsAppProviderResponse {
+  WhatsAppProvider provider = 1;
+}
+
+message DeleteWhatsAppProviderRequest {
+  string id = 1;
+}
+
+message DeleteWhatsAppProviderResponse {}
+
+message VerifyWhatsAppProviderRequest {
+  string id = 1;
+}
+
+message VerifyWhatsAppProviderResponse {
+  bool ok = 1;
+  string error_message = 2;
+  WhatsAppProvider provider = 3;
+}
+
+message ConnectWhatsAppWebhooksRequest {
+  string provider_id = 1;
+}
+
+message ConnectWhatsAppWebhooksResponse {
+  WhatsAppProvider provider = 1;
+}
+
+message WhatsAppTemplate {
+  string id = 1;
+  string provider_id = 2;
+  string name = 3;
+  string language = 4;
+  string category = 5;
+  // APPROVED, PENDING, REJECTED, ... as Meta reports it.
+  string status = 6;
+  string body = 7;
+  // As Qontak sent them, JSON.
+  string header_json = 8;
+  string footer = 9;
+  string buttons_json = 10;
+  // How many {{n}} values the body takes.
+  int32 variables = 11;
+  google.protobuf.Timestamp updated_at = 12;
+}
+
+message ListWhatsAppTemplatesRequest {
+  string provider_id = 1;
+}
+
+message ListWhatsAppTemplatesResponse {
+  repeated WhatsAppTemplate templates = 1;
+}
+
+message SyncWhatsAppTemplatesRequest {
+  string provider_id = 1;
+}
+
+message SyncWhatsAppTemplatesResponse {
+  repeated WhatsAppTemplate templates = 1;
+}
+
+message CreateWhatsAppTemplateRequest {
+  string provider_id = 1;
+  // Lower case letters, digits and underscores.
+  string name = 2;
+  // MARKETING, UTILITY or AUTHENTICATION.
+  string category = 3;
+  // Such as "id" or "en".
+  string language = 4;
+  // The text, with {{1}}, {{2}}, ... for values.
+  string body = 5;
+  // One example value per {{n}}, which Meta's review needs.
+  repeated string body_examples = 6;
+  string header_text = 7;
+  string footer = 8;
+}
+
+message CreateWhatsAppTemplateResponse {}
+
+// WhatsAppRecipient is one number to send to.
+message WhatsAppRecipient {
+  // International form, digits only or with a leading "+": 6281234567890.
+  string number = 1;
+  string name = 2;
+  // The values for {{1}}, {{2}}, ... in order.
+  repeated string values = 3;
+}
+
+message WhatsAppHeaderParam {
+  string key = 1;
+  string value = 2;
+}
+
+message WhatsAppButtonParam {
+  string index = 1;
+  string type = 2;
+  string value = 3;
+}
+
+message SendWhatsAppRequest {
+  string provider_id = 1;
+  string template_id = 2;
+  // Empty takes the template's.
+  string language = 3;
+  repeated WhatsAppRecipient recipients = 4;
+  WhatsAppSendMode mode = 5;
+  // A label, shown in Qontak for a bulk send.
+  string name = 6;
+  // For a header with media or a value: DOCUMENT, IMAGE, VIDEO or TEXT, and
+  // its parameters ("url" and "filename" for media). The same for everyone.
+  string header_format = 7;
+  repeated WhatsAppHeaderParam header_params = 8;
+  repeated WhatsAppButtonParam buttons = 9;
+  // Bulk only: when Qontak sends the broadcast. Empty sends now.
+  google.protobuf.Timestamp send_at = 10;
+  // The same key with the same request returns the first send; with a
+  // different request it is refused.
+  string idempotency_key = 11;
+  map<string, string> metadata = 12;
+}
+
+message SendWhatsAppResponse {
+  WhatsAppMessage message = 1;
+  // An earlier send with this idempotency key.
+  bool duplicate = 2;
+}
+
+message WhatsAppDelivery {
+  string id = 1;
+  string message_id = 2;
+  string provider_id = 3;
+  string to_number = 4;
+  string to_name = 5;
+  WhatsAppOutcome outcome = 6;
+  WhatsAppStatus status = 7;
+  google.protobuf.Timestamp status_at = 8;
+  int32 attempts = 9;
+  google.protobuf.Timestamp next_attempt_at = 10;
+  string broadcast_id = 11;
+  string whatsapp_message_id = 12;
+  int32 http_status = 13;
+  string error_message = 14;
+  google.protobuf.Timestamp created_at = 15;
+  google.protobuf.Timestamp updated_at = 16;
+}
+
+message WhatsAppMessage {
+  string id = 1;
+  string provider_id = 2;
+  string idempotency_key = 3;
+  string name = 4;
+  WhatsAppSendMode mode = 5;
+  string template_id = 6;
+  string template_name = 7;
+  string language = 8;
+  int32 recipients = 9;
+  // Bulk only.
+  string broadcast_id = 10;
+  WhatsAppBulkState bulk_state = 11;
+  string bulk_error = 12;
+  google.protobuf.Timestamp send_at = 13;
+  map<string, string> metadata = 14;
+  google.protobuf.Timestamp created_at = 15;
+  // The first deliveries, on GetWhatsAppMessage and SendWhatsApp.
+  repeated WhatsAppDelivery deliveries = 16;
+}
+
+message GetWhatsAppMessageRequest {
+  string id = 1;
+}
+
+message GetWhatsAppMessageResponse {
+  WhatsAppMessage message = 1;
+}
+
+message ListWhatsAppMessagesRequest {
+  string provider_id = 1;
+  int32 page_size = 2;
+  // Sends created before this, for the next page.
+  google.protobuf.Timestamp before = 3;
+}
+
+message ListWhatsAppMessagesResponse {
+  repeated WhatsAppMessage messages = 1;
+}
+
+message ListWhatsAppDeliveriesRequest {
+  string provider_id = 1;
+  string message_id = 2;
+  repeated WhatsAppOutcome outcomes = 3;
+  repeated WhatsAppStatus statuses = 4;
+  // Matches the start of the number.
+  string number = 5;
+  google.protobuf.Timestamp from = 6;
+  google.protobuf.Timestamp to = 7;
+  int32 page_size = 8;
+  string page_token = 9;
+}
+
+message ListWhatsAppDeliveriesResponse {
+  repeated WhatsAppDelivery deliveries = 1;
+  string next_page_token = 2;
+}
+
+message RetryWhatsAppDeliveriesRequest {
+  repeated string ids = 1;
+}
+
+message RetryWhatsAppDeliveriesResponse {
+  int32 requeued = 1;
+}
+
+message GetWhatsAppReportRequest {
+  string provider_id = 1;
+  google.protobuf.Timestamp from = 2;
+  google.protobuf.Timestamp to = 3;
+}
+
+message WhatsAppReport {
+  int64 total = 1;
+  int64 queued = 2;
+  int64 retrying = 3;
+  int64 accepted = 4;
+  int64 failed = 5;
+  int64 sent = 6;
+  int64 delivered = 7;
+  int64 read = 8;
+  int64 whatsapp_failed = 9;
+}
+
+message GetWhatsAppReportResponse {
+  WhatsAppReport report = 1;
+}
+
+message WhatsAppConversation {
+  string id = 1;
+  string provider_id = 2;
+  string room_id = 3;
+  string customer_number = 4;
+  string customer_name = 5;
+  google.protobuf.Timestamp last_inbound_at = 6;
+  google.protobuf.Timestamp last_message_at = 7;
+  string last_preview = 8;
+  int32 unread = 9;
+  // Free replies are allowed until window_closes_at.
+  bool window_open = 10;
+  google.protobuf.Timestamp window_closes_at = 11;
+}
+
+message WhatsAppChatMessage {
+  string id = 1;
+  string conversation_id = 2;
+  WhatsAppDirection direction = 3;
+  string sender_name = 4;
+  // text, image, document, audio, video, ...
+  string type = 5;
+  string text = 6;
+  string media_url = 7;
+  WhatsAppStatus status = 8;
+  string error_message = 9;
+  google.protobuf.Timestamp created_at = 10;
+}
+
+message ListWhatsAppConversationsRequest {
+  string provider_id = 1;
+  // Matches part of the customer's number or name.
+  string query = 2;
+  int32 page_size = 3;
+  google.protobuf.Timestamp before = 4;
+}
+
+message ListWhatsAppConversationsResponse {
+  repeated WhatsAppConversation conversations = 1;
+}
+
+message ListWhatsAppChatMessagesRequest {
+  string conversation_id = 1;
+  int32 page_size = 2;
+  google.protobuf.Timestamp before = 3;
+}
+
+message ListWhatsAppChatMessagesResponse {
+  WhatsAppConversation conversation = 1;
+  // Newest first.
+  repeated WhatsAppChatMessage messages = 2;
+}
+
+message ReplyWhatsAppRequest {
+  string conversation_id = 1;
+  // text (the default), image, document, audio or video.
+  string type = 2;
+  // The message, or a media caption.
+  string text = 3;
+  // For media: a public https URL Qontak can fetch.
+  string media_url = 4;
+}
+
+message ReplyWhatsAppResponse {
+  WhatsAppChatMessage message = 1;
+}
+
+message MarkWhatsAppConversationReadRequest {
+  string conversation_id = 1;
+}
+
+message MarkWhatsAppConversationReadResponse {}

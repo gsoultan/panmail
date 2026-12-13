@@ -4,7 +4,7 @@ import { CHANNELS, NAV_SECTIONS, isActivePath } from './navigation';
 describe('sidebar navigation', () => {
   test('groups delivery channels apart from what they share', () => {
     expect(NAV_SECTIONS.map(s => s.title)).toEqual(['Overview', 'Channels', 'Messaging', 'Developers']);
-    expect(CHANNELS.map(c => c.label)).toEqual(['Email', 'Push']);
+    expect(CHANNELS.map(c => c.label)).toEqual(['Email', 'Push', 'WhatsApp']);
     for (const c of CHANNELS) expect(c.to.startsWith('/channels/')).toBe(true);
   });
 

@@ -10,6 +10,8 @@ import { EmailEventType } from '../api/panmail/v1/event_pb';
 import { EventDetailModal } from '../features/analytics/components/EventDetailModal';
 import { ReportPanel } from '../features/push/components/ReportPanel';
 import { MessageDrawer } from '../features/push/components/MessageDrawer';
+import { ReportPanel as WhatsAppReportPanel } from '../features/whatsapp/components/ReportPanel';
+import { MessageDrawer as WhatsAppMessageDrawer } from '../features/whatsapp/components/MessageDrawer';
 import { CHANNELS, type ChannelKey } from '../features/channels/channels';
 
 const eventTypeConfig: Record<EmailEventType, { label: string, color: string, icon: any }> = {
@@ -46,6 +48,7 @@ const eventTypeOptions = [
 export const AnalyticsPage: React.FC = () => {
   const [channel, setChannel] = useState<ChannelKey>('email');
   const [pushMessageId, setPushMessageId] = useState<string | null>(null);
+  const [whatsappMessageId, setWhatsappMessageId] = useState<string | null>(null);
   const [recipient, setRecipient] = useState('');
   const [debouncedRecipient] = useDebouncedValue(recipient, 300);
   const [subject, setSubject] = useState('');
@@ -148,6 +151,7 @@ export const AnalyticsPage: React.FC = () => {
         />
 
         {channel === 'push' && <ReportPanel onOpenMessage={setPushMessageId} />}
+        {channel === 'whatsapp' && <WhatsAppReportPanel onOpenMessage={setWhatsappMessageId} />}
 
         {channel === 'email' && (<>
         <Paper p="md" withBorder radius="md">
@@ -339,6 +343,7 @@ export const AnalyticsPage: React.FC = () => {
       </Stack>
 
       <MessageDrawer messageId={pushMessageId} onClose={() => setPushMessageId(null)} />
+      <WhatsAppMessageDrawer messageId={whatsappMessageId} onClose={() => setWhatsappMessageId(null)} />
       <EventDetailModal
         eventId={selectedEventId}
         opened={detailOpened}

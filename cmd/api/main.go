@@ -97,6 +97,10 @@ import (
 	webhookusecases "github.com/gsoultan/panmail/internal/webhook/usecases"
 	webhookworker "github.com/gsoultan/panmail/internal/webhook/worker"
 	"github.com/gsoultan/panmail/internal/webui"
+	whatsappstores "github.com/gsoultan/panmail/internal/whatsapp/repositories/stores/postgres"
+	whatsappservices "github.com/gsoultan/panmail/internal/whatsapp/services"
+	whatsapphttp "github.com/gsoultan/panmail/internal/whatsapp/transports/http"
+	whatsappusecases "github.com/gsoultan/panmail/internal/whatsapp/usecases"
 	"github.com/gsoultan/panmail/pkg/auth"
 	"github.com/gsoultan/panmail/pkg/db"
 	"github.com/gsoultan/panmail/pkg/secrets"
@@ -639,6 +643,22 @@ func main() {
 	}
 	runWorker(&workers, workerCtx, "push", func() { pushWorker.Start(workerCtx) })
 
+	// WhatsApp through Qontak. Direct sends queue per recipient and are paced
+	// to the provider's rate; bulk sends upload a Qontak contact list and
+	// make one broadcast. Qontak's webhooks arrive at /hooks/whatsapp/.
+	whatsappRepo := whatsappstores.NewStore(conn, keyring)
+	whatsappGateway := whatsappusecases.NewGateway()
+	whatsappSubscribed := whatsappusecases.Subscribed(webhookUsecase.ListActiveByEvent)
+	whatsappWorker := whatsappusecases.NewWorker(whatsappRepo, whatsappGateway, outboundWebhookWorker, whatsappSubscribed)
+	whatsappInbox := whatsappusecases.NewInbox(whatsappRepo, whatsappGateway, outboundWebhookWorker, whatsappSubscribed)
+	whatsappService := whatsappservices.NewWhatsAppService(
+		whatsappusecases.NewProviders(whatsappRepo, whatsappGateway, whatsappWorker, keyring != nil, settingsProvider.BaseURL),
+		whatsappusecases.NewTemplates(whatsappRepo, whatsappGateway),
+		whatsappusecases.NewSends(whatsappRepo, whatsappWorker),
+		whatsappInbox)
+	whatsappWebhookHandler := whatsapphttp.NewWebhookHandler(whatsappInbox)
+	runWorker(&workers, workerCtx, "whatsapp", func() { whatsappWorker.Start(workerCtx) })
+
 	sendEmailUsecase := emailusecases.NewSendEmailUsecase(emailusecases.SendEmailDeps{
 		ProviderRepo:    providerRepo,
 		TemplateRepo:    templateRepo,
@@ -1086,6 +1106,7 @@ func main() {
 			webhookRepo.(settingsusecases.SecretRotator),
 			sentCopyRepo.(settingsusecases.SecretRotator),
 			pushRepo.(settingsusecases.SecretRotator),
+			whatsappRepo.(settingsusecases.SecretRotator),
 			smtpSubmissionStore.(settingsusecases.SecretRotator),
 		))
 
@@ -1171,6 +1192,9 @@ func main() {
 	rpc.register(func(o connect.Option) (string, http.Handler) {
 		return panmailv1connect.NewPushServiceHandler(pushService, o)
 	})
+	rpc.register(func(o connect.Option) (string, http.Handler) {
+		return panmailv1connect.NewWhatsAppServiceHandler(whatsappService, o)
+	})
 	mux.Handle(grpchealth.NewHandler(healthChecker))
 
 	// Liveness: is this process still working? The answer being no means
@@ -1200,6 +1224,7 @@ func main() {
 	mux.HandleFunc("/readyz", readiness.ReadyHandler())
 	mux.Handle("/webhooks/", webhookHandler)
 	mux.Handle("/inbound/", inboundWebhookHandler)
+	mux.Handle(whatsappusecases.WebhookPath, whatsappWebhookHandler)
 	mux.HandleFunc("/track/open/", trackingHandler.HandleOpen)
 	mux.HandleFunc("/track/click/", trackingHandler.HandleClick)
 	mux.Handle("/unsubscribe/", unsubscribeHandler)
@@ -1820,6 +1845,7 @@ func handleRotateSecretsCommand() {
 		{"webhook", webhookstores.NewStore(conn, keyring)},
 		{"Sent copies", sentcopystores.NewStore(conn, keyring)},
 		{"push provider", pushstores.NewStore(conn, keyring)},
+		{"WhatsApp provider", whatsappstores.NewStore(conn, keyring)},
 		{"SMTP submission", smtpsubmissionstores.NewStore(conn, keyring)},
 	}
 

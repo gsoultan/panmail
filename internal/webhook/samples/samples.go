@@ -15,6 +15,7 @@ import (
 	"github.com/gsoultan/panmail/internal/emailfilter"
 	evententities "github.com/gsoultan/panmail/internal/event/repositories/entities"
 	pushusecases "github.com/gsoultan/panmail/internal/push/usecases"
+	whatsappusecases "github.com/gsoultan/panmail/internal/whatsapp/usecases"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -29,6 +30,9 @@ const (
 	sampleProvider  = "00000000-0000-4000-8000-000000000006"
 	// samplePushProvider is a push provider's id.
 	samplePushProvider = "00000000-0000-4000-8000-000000000007"
+	// sampleWhatsAppProvider is a WhatsApp provider's id.
+	sampleWhatsAppProvider = "00000000-0000-4000-8000-000000000008"
+	sampleConversationID   = "00000000-0000-4000-8000-000000000009"
 )
 
 // Events lists every event a subscription can listen for, in the order the
@@ -86,9 +90,19 @@ func Description(event panmailv1.WebhookTriggerEvent) string {
 	case panmailv1.WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_PUSH_TOKEN_INVALID:
 		return "A device token is dead (app uninstalled or token rotated); data.token is the full token to delete. Panmail stops sending to it."
 	case panmailv1.WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_PROVIDER_UNHEALTHY:
-		return "A push provider's credentials keep failing; its pushes are paused until a check passes."
+		return "A push or WhatsApp provider's credentials keep failing; data.channel says which. Its sends are paused until a check passes."
 	case panmailv1.WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_PROVIDER_RECOVERED:
-		return "A paused push provider passed its check; its queued pushes resume."
+		return "A paused push or WhatsApp provider passed its check; its queued sends resume."
+	case panmailv1.WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_WHATSAPP_ACCEPTED:
+		return "Qontak accepted a WhatsApp send: one event per number of a direct send, one for a whole bulk send. WHATSAPP_STATUS reports what WhatsApp did next."
+	case panmailv1.WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_WHATSAPP_FAILED:
+		return "A WhatsApp send will not go: Qontak refused it, retries ran out, or a bulk send's contact list failed. data.error_message says why."
+	case panmailv1.WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_WHATSAPP_STATUS:
+		return "WhatsApp reported one recipient's message sent, delivered, read or failed (data.status)."
+	case panmailv1.WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_WHATSAPP_MESSAGE_RECEIVED:
+		return "A customer wrote to one of your WhatsApp numbers. Free replies are allowed until data.reply_before."
+	case panmailv1.WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_WHATSAPP_TEMPLATE_STATUS:
+		return "Meta approved, rejected or paused a WhatsApp template (data.status)."
 	}
 	return ""
 }
@@ -178,8 +192,41 @@ func Data(event panmailv1.WebhookTriggerEvent, tenantID string, now time.Time) a
 			ProviderID: samplePushProvider, ProviderName: "Android app (FCM)", Channel: "PUSH",
 			Health: "HEALTHY", Since: now.Unix(),
 		}
+	case panmailv1.WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_WHATSAPP_ACCEPTED:
+		e := whatsAppEvent()
+		e.Outcome, e.BroadcastID = "ACCEPTED", "6f1e2d3c-0000-4000-8000-00000000000a"
+		return e
+	case panmailv1.WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_WHATSAPP_FAILED:
+		e := whatsAppEvent()
+		e.Outcome, e.ErrorMessage = "FAILED", "template is paused"
+		return e
+	case panmailv1.WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_WHATSAPP_STATUS:
+		e := whatsAppEvent()
+		e.Outcome, e.Status, e.BroadcastID = "ACCEPTED", "READ", "6f1e2d3c-0000-4000-8000-00000000000a"
+		e.WhatsAppMessageID = "wamid.HBgNNjI4MTIzNDU2Nzg5MBUCABEYEjQ1"
+		return e
+	case panmailv1.WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_WHATSAPP_MESSAGE_RECEIVED:
+		return whatsappusecases.InboundEvent{
+			ProviderID: sampleWhatsAppProvider, ConversationID: sampleConversationID, MessageID: sampleInboundID,
+			RoomID: "5a1b2c3d-0000-4000-8000-00000000000b", From: "6281234567890", Name: "Budi",
+			Type: "text", Text: "Is my order ready?",
+			ReplyBefore: now.Add(24 * time.Hour).Unix(), ReceivedAt: now.Unix(),
+		}
+	case panmailv1.WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_WHATSAPP_TEMPLATE_STATUS:
+		return whatsappusecases.TemplateEvent{
+			ProviderID: sampleWhatsAppProvider, TemplateID: "cf7a16bd-0000-4000-8000-00000000000c",
+			Name: "order_shipped", Language: "id", Category: "UTILITY", Status: "APPROVED",
+		}
 	}
 	return nil
+}
+
+func whatsAppEvent() whatsappusecases.SendEvent {
+	return whatsappusecases.SendEvent{
+		MessageID: sampleMessageID, DeliveryID: sampleEventID, ProviderID: sampleWhatsAppProvider,
+		Mode: "DIRECT", TemplateName: "order_shipped", ToNumber: "6281234567890", ToName: "Budi",
+		Attempts: 1, Metadata: map[string]string{"order": "A-1042"},
+	}
 }
 
 // sampleToken looks like an FCM registration token and is not one.

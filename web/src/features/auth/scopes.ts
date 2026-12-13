@@ -88,6 +88,15 @@ export const SCOPES: readonly ScopeDef[] = Object.freeze([
     'Add, edit and remove push providers, retry failed pushes and clear invalid tokens.',
     true,
   ),
+
+  def('whatsapp:send', 'Send', 'Send WhatsApp template messages, reply in conversations and mark them read.', true),
+  def('whatsapp:read', 'Read', 'Read WhatsApp numbers, templates, sends, deliveries, the report and the inbox.'),
+  def(
+    'whatsapp:write',
+    'Write',
+    'Add, edit and remove WhatsApp numbers, connect their webhooks, sync and create templates, and retry failed sends.',
+    true,
+  ),
 ]);
 
 const GROUP_META: Record<string, { label: string; description: string }> = {
@@ -103,6 +112,7 @@ const GROUP_META: Record<string, { label: string; description: string }> = {
   inbound: { label: 'Inbound', description: 'Mail arriving at this tenant.' },
   filters: { label: 'Filters', description: 'Rules that hold or drop mail, and the queue they fill.' },
   push: { label: 'Push', description: 'Mobile and web push notifications through FCM.' },
+  whatsapp: { label: 'WhatsApp', description: 'WhatsApp Business messages and chats through Qontak.' },
 };
 
 /**

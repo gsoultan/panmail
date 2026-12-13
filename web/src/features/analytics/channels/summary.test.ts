@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { combine, emailTotals, failureReasons, pushTotals } from './summary';
+import { combine, emailTotals, failureReasons, pushTotals, whatsappTotals } from './summary';
 
 const email = { SENT: 100n, DELIVERED: 90n, OPENED: 45n, HARD_BOUNCE: 3n, SOFT_BOUNCE: 2n, DROPPED: 1n };
 const push = {
@@ -15,6 +15,12 @@ describe('channel summary', () => {
 
   test('adds the channels together', () => {
     expect(combine([emailTotals(email), pushTotals(push)])).toEqual({ sent: 150, delivered: 130, failed: 14 });
+  });
+
+  test('reads WhatsApp in the same words, counting read as delivered', () => {
+    const wa = { total: 20n, accepted: 18n, delivered: 10n, read: 5n, failed: 1n, whatsappFailed: 2n };
+    expect(whatsappTotals(wa)).toMatchObject({ key: 'whatsapp', sent: 20, delivered: 15, failed: 3 });
+    expect(whatsappTotals(undefined)).toMatchObject({ sent: 0, delivered: 0, failed: 0 });
   });
 
   test('treats a missing push report as nothing sent', () => {
