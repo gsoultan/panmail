@@ -22,18 +22,18 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// WhatsAppOutcome is Panmail's side of a send: did Qontak take it.
+// WhatsAppOutcome is Panmail's side of a send: did the provider take it.
 type WhatsAppOutcome int32
 
 const (
 	WhatsAppOutcome_WHATS_APP_OUTCOME_UNSPECIFIED WhatsAppOutcome = 0
 	// Waiting for its turn (or, in a bulk send, for the broadcast).
 	WhatsAppOutcome_WHATS_APP_OUTCOME_QUEUED WhatsAppOutcome = 1
-	// Qontak accepted it. What WhatsApp did next is in WhatsAppStatus.
+	// The provider accepted it. What WhatsApp did next is in WhatsAppStatus.
 	WhatsAppOutcome_WHATS_APP_OUTCOME_ACCEPTED WhatsAppOutcome = 2
 	// A temporary error; another attempt is scheduled.
 	WhatsAppOutcome_WHATS_APP_OUTCOME_RETRYING WhatsAppOutcome = 3
-	// It will not be sent: Qontak refused it, retries ran out, or the answer
+	// It will not be sent: the provider refused it, retries ran out, or the answer
 	// never came and sending again could deliver it twice.
 	WhatsAppOutcome_WHATS_APP_OUTCOME_FAILED WhatsAppOutcome = 4
 )
@@ -83,7 +83,7 @@ func (WhatsAppOutcome) EnumDescriptor() ([]byte, []int) {
 	return file_panmail_v1_whatsapp_proto_rawDescGZIP(), []int{0}
 }
 
-// WhatsAppStatus is WhatsApp's side, as Qontak's webhooks report it. It only
+// WhatsAppStatus is WhatsApp's side, as the provider's webhooks report it. It only
 // moves forward.
 type WhatsAppStatus int32
 
@@ -147,12 +147,13 @@ type WhatsAppSendMode int32
 
 const (
 	WhatsAppSendMode_WHATS_APP_SEND_MODE_UNSPECIFIED WhatsAppSendMode = 0
-	// One Qontak direct send per recipient, queued in Panmail and paced to the
+	// One direct send per recipient, queued in Panmail and paced to the
 	// provider's rate. Each recipient has its own retries. The default.
 	WhatsAppSendMode_WHATS_APP_SEND_MODE_DIRECT WhatsAppSendMode = 1
 	// One Qontak broadcast: Panmail uploads the recipients as a contact list
 	// and Qontak sends. For large lists; Qontak allows one upload per five
-	// minutes per organization, so a bulk send can wait its turn.
+	// minutes per organization, so a bulk send can wait its turn. Qontak
+	// providers only.
 	WhatsAppSendMode_WHATS_APP_SEND_MODE_BULK WhatsAppSendMode = 2
 )
 
@@ -301,12 +302,74 @@ func (WhatsAppDirection) EnumDescriptor() ([]byte, []int) {
 	return file_panmail_v1_whatsapp_proto_rawDescGZIP(), []int{4}
 }
 
+// WhatsAppProviderKind is the WhatsApp Business API a provider goes through.
+type WhatsAppProviderKind int32
+
+const (
+	// Read as QONTAK, which every provider was before there was a choice.
+	WhatsAppProviderKind_WHATS_APP_PROVIDER_KIND_UNSPECIFIED WhatsAppProviderKind = 0
+	// Qontak (Mekari). client_id and client_secret are Mekari HMAC
+	// credentials; channel_integration_id is the Qontak channel integration.
+	WhatsAppProviderKind_WHATS_APP_PROVIDER_KIND_QONTAK WhatsAppProviderKind = 1
+	// Meta's WhatsApp Cloud API. client_id is the WhatsApp Business Account
+	// id, client_secret a system user's access token, signing_secret the
+	// app's secret, and channel_integration_id the phone number id.
+	WhatsAppProviderKind_WHATS_APP_PROVIDER_KIND_META WhatsAppProviderKind = 2
+	// Twilio. client_id is the Account SID, client_secret the auth token, and
+	// channel_integration_id the WhatsApp sender number. Templates are
+	// Content templates, sent by their Content SID.
+	WhatsAppProviderKind_WHATS_APP_PROVIDER_KIND_TWILIO WhatsAppProviderKind = 3
+)
+
+// Enum value maps for WhatsAppProviderKind.
+var (
+	WhatsAppProviderKind_name = map[int32]string{
+		0: "WHATS_APP_PROVIDER_KIND_UNSPECIFIED",
+		1: "WHATS_APP_PROVIDER_KIND_QONTAK",
+		2: "WHATS_APP_PROVIDER_KIND_META",
+		3: "WHATS_APP_PROVIDER_KIND_TWILIO",
+	}
+	WhatsAppProviderKind_value = map[string]int32{
+		"WHATS_APP_PROVIDER_KIND_UNSPECIFIED": 0,
+		"WHATS_APP_PROVIDER_KIND_QONTAK":      1,
+		"WHATS_APP_PROVIDER_KIND_META":        2,
+		"WHATS_APP_PROVIDER_KIND_TWILIO":      3,
+	}
+)
+
+func (x WhatsAppProviderKind) Enum() *WhatsAppProviderKind {
+	p := new(WhatsAppProviderKind)
+	*p = x
+	return p
+}
+
+func (x WhatsAppProviderKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (WhatsAppProviderKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_panmail_v1_whatsapp_proto_enumTypes[5].Descriptor()
+}
+
+func (WhatsAppProviderKind) Type() protoreflect.EnumType {
+	return &file_panmail_v1_whatsapp_proto_enumTypes[5]
+}
+
+func (x WhatsAppProviderKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use WhatsAppProviderKind.Descriptor instead.
+func (WhatsAppProviderKind) EnumDescriptor() ([]byte, []int) {
+	return file_panmail_v1_whatsapp_proto_rawDescGZIP(), []int{5}
+}
+
 type WhatsAppProviderHealth int32
 
 const (
 	WhatsAppProviderHealth_WHATS_APP_PROVIDER_HEALTH_UNSPECIFIED WhatsAppProviderHealth = 0
 	WhatsAppProviderHealth_WHATS_APP_PROVIDER_HEALTH_HEALTHY     WhatsAppProviderHealth = 1
-	// Qontak refused the credentials. Sends wait and retry.
+	// The API refused the credentials. Sends wait and retry.
 	WhatsAppProviderHealth_WHATS_APP_PROVIDER_HEALTH_UNHEALTHY WhatsAppProviderHealth = 2
 )
 
@@ -335,11 +398,11 @@ func (x WhatsAppProviderHealth) String() string {
 }
 
 func (WhatsAppProviderHealth) Descriptor() protoreflect.EnumDescriptor {
-	return file_panmail_v1_whatsapp_proto_enumTypes[5].Descriptor()
+	return file_panmail_v1_whatsapp_proto_enumTypes[6].Descriptor()
 }
 
 func (WhatsAppProviderHealth) Type() protoreflect.EnumType {
-	return &file_panmail_v1_whatsapp_proto_enumTypes[5]
+	return &file_panmail_v1_whatsapp_proto_enumTypes[6]
 }
 
 func (x WhatsAppProviderHealth) Number() protoreflect.EnumNumber {
@@ -348,17 +411,19 @@ func (x WhatsAppProviderHealth) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use WhatsAppProviderHealth.Descriptor instead.
 func (WhatsAppProviderHealth) EnumDescriptor() ([]byte, []int) {
-	return file_panmail_v1_whatsapp_proto_rawDescGZIP(), []int{5}
+	return file_panmail_v1_whatsapp_proto_rawDescGZIP(), []int{6}
 }
 
-// WhatsAppNumber is a WhatsApp channel integration of a Qontak organization.
+// WhatsAppNumber is a WhatsApp number an account can send from.
 type WhatsAppNumber struct {
-	state                protoimpl.MessageState `protogen:"open.v1"`
-	ChannelIntegrationId string                 `protobuf:"bytes,1,opt,name=channel_integration_id,json=channelIntegrationId,proto3" json:"channel_integration_id,omitempty"`
-	PhoneNumber          string                 `protobuf:"bytes,2,opt,name=phone_number,json=phoneNumber,proto3" json:"phone_number,omitempty"`
-	AccountName          string                 `protobuf:"bytes,3,opt,name=account_name,json=accountName,proto3" json:"account_name,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// What the provider's channel_integration_id takes for this number: the
+	// Qontak channel integration, or Meta's phone number id.
+	ChannelIntegrationId string `protobuf:"bytes,1,opt,name=channel_integration_id,json=channelIntegrationId,proto3" json:"channel_integration_id,omitempty"`
+	PhoneNumber          string `protobuf:"bytes,2,opt,name=phone_number,json=phoneNumber,proto3" json:"phone_number,omitempty"`
+	AccountName          string `protobuf:"bytes,3,opt,name=account_name,json=accountName,proto3" json:"account_name,omitempty"`
 	// On the WhatsApp Cloud API rather than the older on-premises API. Panmail
-	// picks the matching Qontak endpoints itself.
+	// picks the matching Qontak endpoints itself. Always true for Meta.
 	Cloud         bool `protobuf:"varint,4,opt,name=cloud,proto3" json:"cloud,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -423,21 +488,29 @@ func (x *WhatsAppNumber) GetCloud() bool {
 }
 
 type WhatsAppProvider struct {
-	state    protoimpl.MessageState `protogen:"open.v1"`
-	Id       string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name     string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	ClientId string                 `protobuf:"bytes,3,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// Set on create; it cannot change. See WhatsAppProviderKind for what the
+	// credential fields hold for each.
+	Kind     WhatsAppProviderKind `protobuf:"varint,19,opt,name=kind,proto3,enum=panmail.v1.WhatsAppProviderKind" json:"kind,omitempty"`
+	ClientId string               `protobuf:"bytes,3,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
 	// Write-only: never returned. Required on create; empty on update keeps
 	// the stored one. Encrypted at rest.
 	ClientSecret string `protobuf:"bytes,4,opt,name=client_secret,json=clientSecret,proto3" json:"client_secret,omitempty"`
-	// Empty for Mekari's gateway, https://api.mekari.com/qontak/chat/v1.
+	// Write-only, Meta only: the app secret that signs Meta's webhooks.
+	// Required on create; empty on update keeps the stored one. Encrypted at
+	// rest.
+	SigningSecret string `protobuf:"bytes,20,opt,name=signing_secret,json=signingSecret,proto3" json:"signing_secret,omitempty"`
+	// Qontak only. Empty for Mekari's gateway,
+	// https://api.mekari.com/qontak/chat/v1.
 	BaseUrl              string `protobuf:"bytes,5,opt,name=base_url,json=baseUrl,proto3" json:"base_url,omitempty"`
 	ChannelIntegrationId string `protobuf:"bytes,6,opt,name=channel_integration_id,json=channelIntegrationId,proto3" json:"channel_integration_id,omitempty"`
-	// Output only, read from Qontak.
+	// Output only, read from the provider's API.
 	PhoneNumber string `protobuf:"bytes,7,opt,name=phone_number,json=phoneNumber,proto3" json:"phone_number,omitempty"`
 	AccountName string `protobuf:"bytes,8,opt,name=account_name,json=accountName,proto3" json:"account_name,omitempty"`
 	Cloud       bool   `protobuf:"varint,9,opt,name=cloud,proto3" json:"cloud,omitempty"`
-	// Most direct sends per minute. Zero means Qontak's 100.
+	// Most direct sends per minute. Zero means 100.
 	RateLimitPerMinute int32 `protobuf:"varint,10,opt,name=rate_limit_per_minute,json=rateLimitPerMinute,proto3" json:"rate_limit_per_minute,omitempty"`
 	// Output only. Set once ConnectWhatsAppWebhooks succeeded.
 	WebhookConnected   bool                   `protobuf:"varint,11,opt,name=webhook_connected,json=webhookConnected,proto3" json:"webhook_connected,omitempty"`
@@ -496,6 +569,13 @@ func (x *WhatsAppProvider) GetName() string {
 	return ""
 }
 
+func (x *WhatsAppProvider) GetKind() WhatsAppProviderKind {
+	if x != nil {
+		return x.Kind
+	}
+	return WhatsAppProviderKind_WHATS_APP_PROVIDER_KIND_UNSPECIFIED
+}
+
 func (x *WhatsAppProvider) GetClientId() string {
 	if x != nil {
 		return x.ClientId
@@ -506,6 +586,13 @@ func (x *WhatsAppProvider) GetClientId() string {
 func (x *WhatsAppProvider) GetClientSecret() string {
 	if x != nil {
 		return x.ClientSecret
+	}
+	return ""
+}
+
+func (x *WhatsAppProvider) GetSigningSecret() string {
+	if x != nil {
+		return x.SigningSecret
 	}
 	return ""
 }
@@ -610,11 +697,13 @@ func (x *WhatsAppProvider) GetUpdatedAt() *timestamppb.Timestamp {
 
 type DiscoverWhatsAppNumbersRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Either a saved provider, or credentials to try.
-	ProviderId    string `protobuf:"bytes,1,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
-	ClientId      string `protobuf:"bytes,2,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
-	ClientSecret  string `protobuf:"bytes,3,opt,name=client_secret,json=clientSecret,proto3" json:"client_secret,omitempty"`
-	BaseUrl       string `protobuf:"bytes,4,opt,name=base_url,json=baseUrl,proto3" json:"base_url,omitempty"`
+	// Either a saved provider, or credentials to try. Twilio lists no
+	// numbers: its sender is typed in.
+	ProviderId    string               `protobuf:"bytes,1,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	Kind          WhatsAppProviderKind `protobuf:"varint,5,opt,name=kind,proto3,enum=panmail.v1.WhatsAppProviderKind" json:"kind,omitempty"`
+	ClientId      string               `protobuf:"bytes,2,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	ClientSecret  string               `protobuf:"bytes,3,opt,name=client_secret,json=clientSecret,proto3" json:"client_secret,omitempty"`
+	BaseUrl       string               `protobuf:"bytes,4,opt,name=base_url,json=baseUrl,proto3" json:"base_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -654,6 +743,13 @@ func (x *DiscoverWhatsAppNumbersRequest) GetProviderId() string {
 		return x.ProviderId
 	}
 	return ""
+}
+
+func (x *DiscoverWhatsAppNumbersRequest) GetKind() WhatsAppProviderKind {
+	if x != nil {
+		return x.Kind
+	}
+	return WhatsAppProviderKind_WHATS_APP_PROVIDER_KIND_UNSPECIFIED
 }
 
 func (x *DiscoverWhatsAppNumbersRequest) GetClientId() string {
@@ -1294,8 +1390,16 @@ func (x *ConnectWhatsAppWebhooksRequest) GetProviderId() string {
 }
 
 type ConnectWhatsAppWebhooksResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Provider      *WhatsAppProvider      `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Provider *WhatsAppProvider      `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`
+	// The webhook URL, with its secret. Shown once: Panmail keeps only a
+	// hash. Paste it into Meta's or Twilio's console; Qontak was told it.
+	WebhookUrl string `protobuf:"bytes,2,opt,name=webhook_url,json=webhookUrl,proto3" json:"webhook_url,omitempty"`
+	// Meta only: the verify token its console asks for with the URL.
+	VerifyToken string `protobuf:"bytes,3,opt,name=verify_token,json=verifyToken,proto3" json:"verify_token,omitempty"`
+	// Twilio only: where statuses are reported. Panmail names it on each
+	// message, so it needs no setting.
+	StatusUrl     string `protobuf:"bytes,4,opt,name=status_url,json=statusUrl,proto3" json:"status_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1337,6 +1441,27 @@ func (x *ConnectWhatsAppWebhooksResponse) GetProvider() *WhatsAppProvider {
 	return nil
 }
 
+func (x *ConnectWhatsAppWebhooksResponse) GetWebhookUrl() string {
+	if x != nil {
+		return x.WebhookUrl
+	}
+	return ""
+}
+
+func (x *ConnectWhatsAppWebhooksResponse) GetVerifyToken() string {
+	if x != nil {
+		return x.VerifyToken
+	}
+	return ""
+}
+
+func (x *ConnectWhatsAppWebhooksResponse) GetStatusUrl() string {
+	if x != nil {
+		return x.StatusUrl
+	}
+	return ""
+}
+
 type WhatsAppTemplate struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	Id         string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1347,7 +1472,7 @@ type WhatsAppTemplate struct {
 	// APPROVED, PENDING, REJECTED, ... as Meta reports it.
 	Status string `protobuf:"bytes,6,opt,name=status,proto3" json:"status,omitempty"`
 	Body   string `protobuf:"bytes,7,opt,name=body,proto3" json:"body,omitempty"`
-	// As Qontak sent them, JSON.
+	// As the provider's API gave them, JSON.
 	HeaderJson  string `protobuf:"bytes,8,opt,name=header_json,json=headerJson,proto3" json:"header_json,omitempty"`
 	Footer      string `protobuf:"bytes,9,opt,name=footer,proto3" json:"footer,omitempty"`
 	ButtonsJson string `protobuf:"bytes,10,opt,name=buttons_json,json=buttonsJson,proto3" json:"buttons_json,omitempty"`
@@ -3615,7 +3740,7 @@ type ReplyWhatsAppRequest struct {
 	Type string `protobuf:"bytes,2,opt,name=type,proto3" json:"type,omitempty"`
 	// The message, or a media caption.
 	Text string `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
-	// For media: a public https URL Qontak can fetch.
+	// For media: a public https URL the provider can fetch.
 	MediaUrl      string `protobuf:"bytes,4,opt,name=media_url,json=mediaUrl,proto3" json:"media_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3813,12 +3938,14 @@ const file_panmail_v1_whatsapp_proto_rawDesc = "" +
 	"\x16channel_integration_id\x18\x01 \x01(\tR\x14channelIntegrationId\x12!\n" +
 	"\fphone_number\x18\x02 \x01(\tR\vphoneNumber\x12!\n" +
 	"\faccount_name\x18\x03 \x01(\tR\vaccountName\x12\x14\n" +
-	"\x05cloud\x18\x04 \x01(\bR\x05cloud\"\x8f\x06\n" +
+	"\x05cloud\x18\x04 \x01(\bR\x05cloud\"\xec\x06\n" +
 	"\x10WhatsAppProvider\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1b\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x124\n" +
+	"\x04kind\x18\x13 \x01(\x0e2 .panmail.v1.WhatsAppProviderKindR\x04kind\x12\x1b\n" +
 	"\tclient_id\x18\x03 \x01(\tR\bclientId\x12#\n" +
-	"\rclient_secret\x18\x04 \x01(\tR\fclientSecret\x12\x19\n" +
+	"\rclient_secret\x18\x04 \x01(\tR\fclientSecret\x12%\n" +
+	"\x0esigning_secret\x18\x14 \x01(\tR\rsigningSecret\x12\x19\n" +
 	"\bbase_url\x18\x05 \x01(\tR\abaseUrl\x124\n" +
 	"\x16channel_integration_id\x18\x06 \x01(\tR\x14channelIntegrationId\x12!\n" +
 	"\fphone_number\x18\a \x01(\tR\vphoneNumber\x12!\n" +
@@ -3836,10 +3963,11 @@ const file_panmail_v1_whatsapp_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\x9e\x01\n" +
+	"updated_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xd4\x01\n" +
 	"\x1eDiscoverWhatsAppNumbersRequest\x12\x1f\n" +
 	"\vprovider_id\x18\x01 \x01(\tR\n" +
-	"providerId\x12\x1b\n" +
+	"providerId\x124\n" +
+	"\x04kind\x18\x05 \x01(\x0e2 .panmail.v1.WhatsAppProviderKindR\x04kind\x12\x1b\n" +
 	"\tclient_id\x18\x02 \x01(\tR\bclientId\x12#\n" +
 	"\rclient_secret\x18\x03 \x01(\tR\fclientSecret\x12\x19\n" +
 	"\bbase_url\x18\x04 \x01(\tR\abaseUrl\"W\n" +
@@ -3871,9 +3999,14 @@ const file_panmail_v1_whatsapp_proto_rawDesc = "" +
 	"\bprovider\x18\x03 \x01(\v2\x1c.panmail.v1.WhatsAppProviderR\bprovider\"A\n" +
 	"\x1eConnectWhatsAppWebhooksRequest\x12\x1f\n" +
 	"\vprovider_id\x18\x01 \x01(\tR\n" +
-	"providerId\"[\n" +
+	"providerId\"\xbe\x01\n" +
 	"\x1fConnectWhatsAppWebhooksResponse\x128\n" +
-	"\bprovider\x18\x01 \x01(\v2\x1c.panmail.v1.WhatsAppProviderR\bprovider\"\xf0\x02\n" +
+	"\bprovider\x18\x01 \x01(\v2\x1c.panmail.v1.WhatsAppProviderR\bprovider\x12\x1f\n" +
+	"\vwebhook_url\x18\x02 \x01(\tR\n" +
+	"webhookUrl\x12!\n" +
+	"\fverify_token\x18\x03 \x01(\tR\vverifyToken\x12\x1d\n" +
+	"\n" +
+	"status_url\x18\x04 \x01(\tR\tstatusUrl\"\xf0\x02\n" +
 	"\x10WhatsAppTemplate\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\vprovider_id\x18\x02 \x01(\tR\n" +
@@ -4131,7 +4264,12 @@ const file_panmail_v1_whatsapp_proto_rawDesc = "" +
 	"\x11WhatsAppDirection\x12#\n" +
 	"\x1fWHATS_APP_DIRECTION_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bWHATS_APP_DIRECTION_INBOUND\x10\x01\x12 \n" +
-	"\x1cWHATS_APP_DIRECTION_OUTBOUND\x10\x02*\x93\x01\n" +
+	"\x1cWHATS_APP_DIRECTION_OUTBOUND\x10\x02*\xa9\x01\n" +
+	"\x14WhatsAppProviderKind\x12'\n" +
+	"#WHATS_APP_PROVIDER_KIND_UNSPECIFIED\x10\x00\x12\"\n" +
+	"\x1eWHATS_APP_PROVIDER_KIND_QONTAK\x10\x01\x12 \n" +
+	"\x1cWHATS_APP_PROVIDER_KIND_META\x10\x02\x12\"\n" +
+	"\x1eWHATS_APP_PROVIDER_KIND_TWILIO\x10\x03*\x93\x01\n" +
 	"\x16WhatsAppProviderHealth\x12)\n" +
 	"%WHATS_APP_PROVIDER_HEALTH_UNSPECIFIED\x10\x00\x12%\n" +
 	"!WHATS_APP_PROVIDER_HEALTH_HEALTHY\x10\x01\x12'\n" +
@@ -4174,7 +4312,7 @@ func file_panmail_v1_whatsapp_proto_rawDescGZIP() []byte {
 	return file_panmail_v1_whatsapp_proto_rawDescData
 }
 
-var file_panmail_v1_whatsapp_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
+var file_panmail_v1_whatsapp_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
 var file_panmail_v1_whatsapp_proto_msgTypes = make([]protoimpl.MessageInfo, 55)
 var file_panmail_v1_whatsapp_proto_goTypes = []any{
 	(WhatsAppOutcome)(0),                         // 0: panmail.v1.WhatsAppOutcome
@@ -4182,171 +4320,174 @@ var file_panmail_v1_whatsapp_proto_goTypes = []any{
 	(WhatsAppSendMode)(0),                        // 2: panmail.v1.WhatsAppSendMode
 	(WhatsAppBulkState)(0),                       // 3: panmail.v1.WhatsAppBulkState
 	(WhatsAppDirection)(0),                       // 4: panmail.v1.WhatsAppDirection
-	(WhatsAppProviderHealth)(0),                  // 5: panmail.v1.WhatsAppProviderHealth
-	(*WhatsAppNumber)(nil),                       // 6: panmail.v1.WhatsAppNumber
-	(*WhatsAppProvider)(nil),                     // 7: panmail.v1.WhatsAppProvider
-	(*DiscoverWhatsAppNumbersRequest)(nil),       // 8: panmail.v1.DiscoverWhatsAppNumbersRequest
-	(*DiscoverWhatsAppNumbersResponse)(nil),      // 9: panmail.v1.DiscoverWhatsAppNumbersResponse
-	(*ListWhatsAppProvidersRequest)(nil),         // 10: panmail.v1.ListWhatsAppProvidersRequest
-	(*ListWhatsAppProvidersResponse)(nil),        // 11: panmail.v1.ListWhatsAppProvidersResponse
-	(*GetWhatsAppProviderRequest)(nil),           // 12: panmail.v1.GetWhatsAppProviderRequest
-	(*GetWhatsAppProviderResponse)(nil),          // 13: panmail.v1.GetWhatsAppProviderResponse
-	(*CreateWhatsAppProviderRequest)(nil),        // 14: panmail.v1.CreateWhatsAppProviderRequest
-	(*CreateWhatsAppProviderResponse)(nil),       // 15: panmail.v1.CreateWhatsAppProviderResponse
-	(*UpdateWhatsAppProviderRequest)(nil),        // 16: panmail.v1.UpdateWhatsAppProviderRequest
-	(*UpdateWhatsAppProviderResponse)(nil),       // 17: panmail.v1.UpdateWhatsAppProviderResponse
-	(*DeleteWhatsAppProviderRequest)(nil),        // 18: panmail.v1.DeleteWhatsAppProviderRequest
-	(*DeleteWhatsAppProviderResponse)(nil),       // 19: panmail.v1.DeleteWhatsAppProviderResponse
-	(*VerifyWhatsAppProviderRequest)(nil),        // 20: panmail.v1.VerifyWhatsAppProviderRequest
-	(*VerifyWhatsAppProviderResponse)(nil),       // 21: panmail.v1.VerifyWhatsAppProviderResponse
-	(*ConnectWhatsAppWebhooksRequest)(nil),       // 22: panmail.v1.ConnectWhatsAppWebhooksRequest
-	(*ConnectWhatsAppWebhooksResponse)(nil),      // 23: panmail.v1.ConnectWhatsAppWebhooksResponse
-	(*WhatsAppTemplate)(nil),                     // 24: panmail.v1.WhatsAppTemplate
-	(*ListWhatsAppTemplatesRequest)(nil),         // 25: panmail.v1.ListWhatsAppTemplatesRequest
-	(*ListWhatsAppTemplatesResponse)(nil),        // 26: panmail.v1.ListWhatsAppTemplatesResponse
-	(*SyncWhatsAppTemplatesRequest)(nil),         // 27: panmail.v1.SyncWhatsAppTemplatesRequest
-	(*SyncWhatsAppTemplatesResponse)(nil),        // 28: panmail.v1.SyncWhatsAppTemplatesResponse
-	(*CreateWhatsAppTemplateRequest)(nil),        // 29: panmail.v1.CreateWhatsAppTemplateRequest
-	(*CreateWhatsAppTemplateResponse)(nil),       // 30: panmail.v1.CreateWhatsAppTemplateResponse
-	(*WhatsAppRecipient)(nil),                    // 31: panmail.v1.WhatsAppRecipient
-	(*WhatsAppHeaderParam)(nil),                  // 32: panmail.v1.WhatsAppHeaderParam
-	(*WhatsAppButtonParam)(nil),                  // 33: panmail.v1.WhatsAppButtonParam
-	(*SendWhatsAppRequest)(nil),                  // 34: panmail.v1.SendWhatsAppRequest
-	(*SendWhatsAppResponse)(nil),                 // 35: panmail.v1.SendWhatsAppResponse
-	(*WhatsAppDelivery)(nil),                     // 36: panmail.v1.WhatsAppDelivery
-	(*WhatsAppMessage)(nil),                      // 37: panmail.v1.WhatsAppMessage
-	(*GetWhatsAppMessageRequest)(nil),            // 38: panmail.v1.GetWhatsAppMessageRequest
-	(*GetWhatsAppMessageResponse)(nil),           // 39: panmail.v1.GetWhatsAppMessageResponse
-	(*ListWhatsAppMessagesRequest)(nil),          // 40: panmail.v1.ListWhatsAppMessagesRequest
-	(*ListWhatsAppMessagesResponse)(nil),         // 41: panmail.v1.ListWhatsAppMessagesResponse
-	(*ListWhatsAppDeliveriesRequest)(nil),        // 42: panmail.v1.ListWhatsAppDeliveriesRequest
-	(*ListWhatsAppDeliveriesResponse)(nil),       // 43: panmail.v1.ListWhatsAppDeliveriesResponse
-	(*RetryWhatsAppDeliveriesRequest)(nil),       // 44: panmail.v1.RetryWhatsAppDeliveriesRequest
-	(*RetryWhatsAppDeliveriesResponse)(nil),      // 45: panmail.v1.RetryWhatsAppDeliveriesResponse
-	(*GetWhatsAppReportRequest)(nil),             // 46: panmail.v1.GetWhatsAppReportRequest
-	(*WhatsAppReport)(nil),                       // 47: panmail.v1.WhatsAppReport
-	(*GetWhatsAppReportResponse)(nil),            // 48: panmail.v1.GetWhatsAppReportResponse
-	(*WhatsAppConversation)(nil),                 // 49: panmail.v1.WhatsAppConversation
-	(*WhatsAppChatMessage)(nil),                  // 50: panmail.v1.WhatsAppChatMessage
-	(*ListWhatsAppConversationsRequest)(nil),     // 51: panmail.v1.ListWhatsAppConversationsRequest
-	(*ListWhatsAppConversationsResponse)(nil),    // 52: panmail.v1.ListWhatsAppConversationsResponse
-	(*ListWhatsAppChatMessagesRequest)(nil),      // 53: panmail.v1.ListWhatsAppChatMessagesRequest
-	(*ListWhatsAppChatMessagesResponse)(nil),     // 54: panmail.v1.ListWhatsAppChatMessagesResponse
-	(*ReplyWhatsAppRequest)(nil),                 // 55: panmail.v1.ReplyWhatsAppRequest
-	(*ReplyWhatsAppResponse)(nil),                // 56: panmail.v1.ReplyWhatsAppResponse
-	(*MarkWhatsAppConversationReadRequest)(nil),  // 57: panmail.v1.MarkWhatsAppConversationReadRequest
-	(*MarkWhatsAppConversationReadResponse)(nil), // 58: panmail.v1.MarkWhatsAppConversationReadResponse
-	nil,                           // 59: panmail.v1.SendWhatsAppRequest.MetadataEntry
-	nil,                           // 60: panmail.v1.WhatsAppMessage.MetadataEntry
-	(*timestamppb.Timestamp)(nil), // 61: google.protobuf.Timestamp
+	(WhatsAppProviderKind)(0),                    // 5: panmail.v1.WhatsAppProviderKind
+	(WhatsAppProviderHealth)(0),                  // 6: panmail.v1.WhatsAppProviderHealth
+	(*WhatsAppNumber)(nil),                       // 7: panmail.v1.WhatsAppNumber
+	(*WhatsAppProvider)(nil),                     // 8: panmail.v1.WhatsAppProvider
+	(*DiscoverWhatsAppNumbersRequest)(nil),       // 9: panmail.v1.DiscoverWhatsAppNumbersRequest
+	(*DiscoverWhatsAppNumbersResponse)(nil),      // 10: panmail.v1.DiscoverWhatsAppNumbersResponse
+	(*ListWhatsAppProvidersRequest)(nil),         // 11: panmail.v1.ListWhatsAppProvidersRequest
+	(*ListWhatsAppProvidersResponse)(nil),        // 12: panmail.v1.ListWhatsAppProvidersResponse
+	(*GetWhatsAppProviderRequest)(nil),           // 13: panmail.v1.GetWhatsAppProviderRequest
+	(*GetWhatsAppProviderResponse)(nil),          // 14: panmail.v1.GetWhatsAppProviderResponse
+	(*CreateWhatsAppProviderRequest)(nil),        // 15: panmail.v1.CreateWhatsAppProviderRequest
+	(*CreateWhatsAppProviderResponse)(nil),       // 16: panmail.v1.CreateWhatsAppProviderResponse
+	(*UpdateWhatsAppProviderRequest)(nil),        // 17: panmail.v1.UpdateWhatsAppProviderRequest
+	(*UpdateWhatsAppProviderResponse)(nil),       // 18: panmail.v1.UpdateWhatsAppProviderResponse
+	(*DeleteWhatsAppProviderRequest)(nil),        // 19: panmail.v1.DeleteWhatsAppProviderRequest
+	(*DeleteWhatsAppProviderResponse)(nil),       // 20: panmail.v1.DeleteWhatsAppProviderResponse
+	(*VerifyWhatsAppProviderRequest)(nil),        // 21: panmail.v1.VerifyWhatsAppProviderRequest
+	(*VerifyWhatsAppProviderResponse)(nil),       // 22: panmail.v1.VerifyWhatsAppProviderResponse
+	(*ConnectWhatsAppWebhooksRequest)(nil),       // 23: panmail.v1.ConnectWhatsAppWebhooksRequest
+	(*ConnectWhatsAppWebhooksResponse)(nil),      // 24: panmail.v1.ConnectWhatsAppWebhooksResponse
+	(*WhatsAppTemplate)(nil),                     // 25: panmail.v1.WhatsAppTemplate
+	(*ListWhatsAppTemplatesRequest)(nil),         // 26: panmail.v1.ListWhatsAppTemplatesRequest
+	(*ListWhatsAppTemplatesResponse)(nil),        // 27: panmail.v1.ListWhatsAppTemplatesResponse
+	(*SyncWhatsAppTemplatesRequest)(nil),         // 28: panmail.v1.SyncWhatsAppTemplatesRequest
+	(*SyncWhatsAppTemplatesResponse)(nil),        // 29: panmail.v1.SyncWhatsAppTemplatesResponse
+	(*CreateWhatsAppTemplateRequest)(nil),        // 30: panmail.v1.CreateWhatsAppTemplateRequest
+	(*CreateWhatsAppTemplateResponse)(nil),       // 31: panmail.v1.CreateWhatsAppTemplateResponse
+	(*WhatsAppRecipient)(nil),                    // 32: panmail.v1.WhatsAppRecipient
+	(*WhatsAppHeaderParam)(nil),                  // 33: panmail.v1.WhatsAppHeaderParam
+	(*WhatsAppButtonParam)(nil),                  // 34: panmail.v1.WhatsAppButtonParam
+	(*SendWhatsAppRequest)(nil),                  // 35: panmail.v1.SendWhatsAppRequest
+	(*SendWhatsAppResponse)(nil),                 // 36: panmail.v1.SendWhatsAppResponse
+	(*WhatsAppDelivery)(nil),                     // 37: panmail.v1.WhatsAppDelivery
+	(*WhatsAppMessage)(nil),                      // 38: panmail.v1.WhatsAppMessage
+	(*GetWhatsAppMessageRequest)(nil),            // 39: panmail.v1.GetWhatsAppMessageRequest
+	(*GetWhatsAppMessageResponse)(nil),           // 40: panmail.v1.GetWhatsAppMessageResponse
+	(*ListWhatsAppMessagesRequest)(nil),          // 41: panmail.v1.ListWhatsAppMessagesRequest
+	(*ListWhatsAppMessagesResponse)(nil),         // 42: panmail.v1.ListWhatsAppMessagesResponse
+	(*ListWhatsAppDeliveriesRequest)(nil),        // 43: panmail.v1.ListWhatsAppDeliveriesRequest
+	(*ListWhatsAppDeliveriesResponse)(nil),       // 44: panmail.v1.ListWhatsAppDeliveriesResponse
+	(*RetryWhatsAppDeliveriesRequest)(nil),       // 45: panmail.v1.RetryWhatsAppDeliveriesRequest
+	(*RetryWhatsAppDeliveriesResponse)(nil),      // 46: panmail.v1.RetryWhatsAppDeliveriesResponse
+	(*GetWhatsAppReportRequest)(nil),             // 47: panmail.v1.GetWhatsAppReportRequest
+	(*WhatsAppReport)(nil),                       // 48: panmail.v1.WhatsAppReport
+	(*GetWhatsAppReportResponse)(nil),            // 49: panmail.v1.GetWhatsAppReportResponse
+	(*WhatsAppConversation)(nil),                 // 50: panmail.v1.WhatsAppConversation
+	(*WhatsAppChatMessage)(nil),                  // 51: panmail.v1.WhatsAppChatMessage
+	(*ListWhatsAppConversationsRequest)(nil),     // 52: panmail.v1.ListWhatsAppConversationsRequest
+	(*ListWhatsAppConversationsResponse)(nil),    // 53: panmail.v1.ListWhatsAppConversationsResponse
+	(*ListWhatsAppChatMessagesRequest)(nil),      // 54: panmail.v1.ListWhatsAppChatMessagesRequest
+	(*ListWhatsAppChatMessagesResponse)(nil),     // 55: panmail.v1.ListWhatsAppChatMessagesResponse
+	(*ReplyWhatsAppRequest)(nil),                 // 56: panmail.v1.ReplyWhatsAppRequest
+	(*ReplyWhatsAppResponse)(nil),                // 57: panmail.v1.ReplyWhatsAppResponse
+	(*MarkWhatsAppConversationReadRequest)(nil),  // 58: panmail.v1.MarkWhatsAppConversationReadRequest
+	(*MarkWhatsAppConversationReadResponse)(nil), // 59: panmail.v1.MarkWhatsAppConversationReadResponse
+	nil,                           // 60: panmail.v1.SendWhatsAppRequest.MetadataEntry
+	nil,                           // 61: panmail.v1.WhatsAppMessage.MetadataEntry
+	(*timestamppb.Timestamp)(nil), // 62: google.protobuf.Timestamp
 }
 var file_panmail_v1_whatsapp_proto_depIdxs = []int32{
-	61, // 0: panmail.v1.WhatsAppProvider.webhook_connected_at:type_name -> google.protobuf.Timestamp
-	5,  // 1: panmail.v1.WhatsAppProvider.health:type_name -> panmail.v1.WhatsAppProviderHealth
-	61, // 2: panmail.v1.WhatsAppProvider.health_since:type_name -> google.protobuf.Timestamp
-	61, // 3: panmail.v1.WhatsAppProvider.created_at:type_name -> google.protobuf.Timestamp
-	61, // 4: panmail.v1.WhatsAppProvider.updated_at:type_name -> google.protobuf.Timestamp
-	6,  // 5: panmail.v1.DiscoverWhatsAppNumbersResponse.numbers:type_name -> panmail.v1.WhatsAppNumber
-	7,  // 6: panmail.v1.ListWhatsAppProvidersResponse.providers:type_name -> panmail.v1.WhatsAppProvider
-	7,  // 7: panmail.v1.GetWhatsAppProviderResponse.provider:type_name -> panmail.v1.WhatsAppProvider
-	7,  // 8: panmail.v1.CreateWhatsAppProviderRequest.provider:type_name -> panmail.v1.WhatsAppProvider
-	7,  // 9: panmail.v1.CreateWhatsAppProviderResponse.provider:type_name -> panmail.v1.WhatsAppProvider
-	7,  // 10: panmail.v1.UpdateWhatsAppProviderRequest.provider:type_name -> panmail.v1.WhatsAppProvider
-	7,  // 11: panmail.v1.UpdateWhatsAppProviderResponse.provider:type_name -> panmail.v1.WhatsAppProvider
-	7,  // 12: panmail.v1.VerifyWhatsAppProviderResponse.provider:type_name -> panmail.v1.WhatsAppProvider
-	7,  // 13: panmail.v1.ConnectWhatsAppWebhooksResponse.provider:type_name -> panmail.v1.WhatsAppProvider
-	61, // 14: panmail.v1.WhatsAppTemplate.updated_at:type_name -> google.protobuf.Timestamp
-	24, // 15: panmail.v1.ListWhatsAppTemplatesResponse.templates:type_name -> panmail.v1.WhatsAppTemplate
-	24, // 16: panmail.v1.SyncWhatsAppTemplatesResponse.templates:type_name -> panmail.v1.WhatsAppTemplate
-	31, // 17: panmail.v1.SendWhatsAppRequest.recipients:type_name -> panmail.v1.WhatsAppRecipient
-	2,  // 18: panmail.v1.SendWhatsAppRequest.mode:type_name -> panmail.v1.WhatsAppSendMode
-	32, // 19: panmail.v1.SendWhatsAppRequest.header_params:type_name -> panmail.v1.WhatsAppHeaderParam
-	33, // 20: panmail.v1.SendWhatsAppRequest.buttons:type_name -> panmail.v1.WhatsAppButtonParam
-	61, // 21: panmail.v1.SendWhatsAppRequest.send_at:type_name -> google.protobuf.Timestamp
-	59, // 22: panmail.v1.SendWhatsAppRequest.metadata:type_name -> panmail.v1.SendWhatsAppRequest.MetadataEntry
-	37, // 23: panmail.v1.SendWhatsAppResponse.message:type_name -> panmail.v1.WhatsAppMessage
-	0,  // 24: panmail.v1.WhatsAppDelivery.outcome:type_name -> panmail.v1.WhatsAppOutcome
-	1,  // 25: panmail.v1.WhatsAppDelivery.status:type_name -> panmail.v1.WhatsAppStatus
-	61, // 26: panmail.v1.WhatsAppDelivery.status_at:type_name -> google.protobuf.Timestamp
-	61, // 27: panmail.v1.WhatsAppDelivery.next_attempt_at:type_name -> google.protobuf.Timestamp
-	61, // 28: panmail.v1.WhatsAppDelivery.created_at:type_name -> google.protobuf.Timestamp
-	61, // 29: panmail.v1.WhatsAppDelivery.updated_at:type_name -> google.protobuf.Timestamp
-	2,  // 30: panmail.v1.WhatsAppMessage.mode:type_name -> panmail.v1.WhatsAppSendMode
-	3,  // 31: panmail.v1.WhatsAppMessage.bulk_state:type_name -> panmail.v1.WhatsAppBulkState
-	61, // 32: panmail.v1.WhatsAppMessage.send_at:type_name -> google.protobuf.Timestamp
-	60, // 33: panmail.v1.WhatsAppMessage.metadata:type_name -> panmail.v1.WhatsAppMessage.MetadataEntry
-	61, // 34: panmail.v1.WhatsAppMessage.created_at:type_name -> google.protobuf.Timestamp
-	36, // 35: panmail.v1.WhatsAppMessage.deliveries:type_name -> panmail.v1.WhatsAppDelivery
-	37, // 36: panmail.v1.GetWhatsAppMessageResponse.message:type_name -> panmail.v1.WhatsAppMessage
-	61, // 37: panmail.v1.ListWhatsAppMessagesRequest.before:type_name -> google.protobuf.Timestamp
-	37, // 38: panmail.v1.ListWhatsAppMessagesResponse.messages:type_name -> panmail.v1.WhatsAppMessage
-	0,  // 39: panmail.v1.ListWhatsAppDeliveriesRequest.outcomes:type_name -> panmail.v1.WhatsAppOutcome
-	1,  // 40: panmail.v1.ListWhatsAppDeliveriesRequest.statuses:type_name -> panmail.v1.WhatsAppStatus
-	61, // 41: panmail.v1.ListWhatsAppDeliveriesRequest.from:type_name -> google.protobuf.Timestamp
-	61, // 42: panmail.v1.ListWhatsAppDeliveriesRequest.to:type_name -> google.protobuf.Timestamp
-	36, // 43: panmail.v1.ListWhatsAppDeliveriesResponse.deliveries:type_name -> panmail.v1.WhatsAppDelivery
-	61, // 44: panmail.v1.GetWhatsAppReportRequest.from:type_name -> google.protobuf.Timestamp
-	61, // 45: panmail.v1.GetWhatsAppReportRequest.to:type_name -> google.protobuf.Timestamp
-	47, // 46: panmail.v1.GetWhatsAppReportResponse.report:type_name -> panmail.v1.WhatsAppReport
-	61, // 47: panmail.v1.WhatsAppConversation.last_inbound_at:type_name -> google.protobuf.Timestamp
-	61, // 48: panmail.v1.WhatsAppConversation.last_message_at:type_name -> google.protobuf.Timestamp
-	61, // 49: panmail.v1.WhatsAppConversation.window_closes_at:type_name -> google.protobuf.Timestamp
-	4,  // 50: panmail.v1.WhatsAppChatMessage.direction:type_name -> panmail.v1.WhatsAppDirection
-	1,  // 51: panmail.v1.WhatsAppChatMessage.status:type_name -> panmail.v1.WhatsAppStatus
-	61, // 52: panmail.v1.WhatsAppChatMessage.created_at:type_name -> google.protobuf.Timestamp
-	61, // 53: panmail.v1.ListWhatsAppConversationsRequest.before:type_name -> google.protobuf.Timestamp
-	49, // 54: panmail.v1.ListWhatsAppConversationsResponse.conversations:type_name -> panmail.v1.WhatsAppConversation
-	61, // 55: panmail.v1.ListWhatsAppChatMessagesRequest.before:type_name -> google.protobuf.Timestamp
-	49, // 56: panmail.v1.ListWhatsAppChatMessagesResponse.conversation:type_name -> panmail.v1.WhatsAppConversation
-	50, // 57: panmail.v1.ListWhatsAppChatMessagesResponse.messages:type_name -> panmail.v1.WhatsAppChatMessage
-	50, // 58: panmail.v1.ReplyWhatsAppResponse.message:type_name -> panmail.v1.WhatsAppChatMessage
-	8,  // 59: panmail.v1.WhatsAppService.DiscoverWhatsAppNumbers:input_type -> panmail.v1.DiscoverWhatsAppNumbersRequest
-	10, // 60: panmail.v1.WhatsAppService.ListWhatsAppProviders:input_type -> panmail.v1.ListWhatsAppProvidersRequest
-	12, // 61: panmail.v1.WhatsAppService.GetWhatsAppProvider:input_type -> panmail.v1.GetWhatsAppProviderRequest
-	14, // 62: panmail.v1.WhatsAppService.CreateWhatsAppProvider:input_type -> panmail.v1.CreateWhatsAppProviderRequest
-	16, // 63: panmail.v1.WhatsAppService.UpdateWhatsAppProvider:input_type -> panmail.v1.UpdateWhatsAppProviderRequest
-	18, // 64: panmail.v1.WhatsAppService.DeleteWhatsAppProvider:input_type -> panmail.v1.DeleteWhatsAppProviderRequest
-	20, // 65: panmail.v1.WhatsAppService.VerifyWhatsAppProvider:input_type -> panmail.v1.VerifyWhatsAppProviderRequest
-	22, // 66: panmail.v1.WhatsAppService.ConnectWhatsAppWebhooks:input_type -> panmail.v1.ConnectWhatsAppWebhooksRequest
-	25, // 67: panmail.v1.WhatsAppService.ListWhatsAppTemplates:input_type -> panmail.v1.ListWhatsAppTemplatesRequest
-	27, // 68: panmail.v1.WhatsAppService.SyncWhatsAppTemplates:input_type -> panmail.v1.SyncWhatsAppTemplatesRequest
-	29, // 69: panmail.v1.WhatsAppService.CreateWhatsAppTemplate:input_type -> panmail.v1.CreateWhatsAppTemplateRequest
-	34, // 70: panmail.v1.WhatsAppService.SendWhatsApp:input_type -> panmail.v1.SendWhatsAppRequest
-	38, // 71: panmail.v1.WhatsAppService.GetWhatsAppMessage:input_type -> panmail.v1.GetWhatsAppMessageRequest
-	40, // 72: panmail.v1.WhatsAppService.ListWhatsAppMessages:input_type -> panmail.v1.ListWhatsAppMessagesRequest
-	42, // 73: panmail.v1.WhatsAppService.ListWhatsAppDeliveries:input_type -> panmail.v1.ListWhatsAppDeliveriesRequest
-	44, // 74: panmail.v1.WhatsAppService.RetryWhatsAppDeliveries:input_type -> panmail.v1.RetryWhatsAppDeliveriesRequest
-	46, // 75: panmail.v1.WhatsAppService.GetWhatsAppReport:input_type -> panmail.v1.GetWhatsAppReportRequest
-	51, // 76: panmail.v1.WhatsAppService.ListWhatsAppConversations:input_type -> panmail.v1.ListWhatsAppConversationsRequest
-	53, // 77: panmail.v1.WhatsAppService.ListWhatsAppChatMessages:input_type -> panmail.v1.ListWhatsAppChatMessagesRequest
-	55, // 78: panmail.v1.WhatsAppService.ReplyWhatsApp:input_type -> panmail.v1.ReplyWhatsAppRequest
-	57, // 79: panmail.v1.WhatsAppService.MarkWhatsAppConversationRead:input_type -> panmail.v1.MarkWhatsAppConversationReadRequest
-	9,  // 80: panmail.v1.WhatsAppService.DiscoverWhatsAppNumbers:output_type -> panmail.v1.DiscoverWhatsAppNumbersResponse
-	11, // 81: panmail.v1.WhatsAppService.ListWhatsAppProviders:output_type -> panmail.v1.ListWhatsAppProvidersResponse
-	13, // 82: panmail.v1.WhatsAppService.GetWhatsAppProvider:output_type -> panmail.v1.GetWhatsAppProviderResponse
-	15, // 83: panmail.v1.WhatsAppService.CreateWhatsAppProvider:output_type -> panmail.v1.CreateWhatsAppProviderResponse
-	17, // 84: panmail.v1.WhatsAppService.UpdateWhatsAppProvider:output_type -> panmail.v1.UpdateWhatsAppProviderResponse
-	19, // 85: panmail.v1.WhatsAppService.DeleteWhatsAppProvider:output_type -> panmail.v1.DeleteWhatsAppProviderResponse
-	21, // 86: panmail.v1.WhatsAppService.VerifyWhatsAppProvider:output_type -> panmail.v1.VerifyWhatsAppProviderResponse
-	23, // 87: panmail.v1.WhatsAppService.ConnectWhatsAppWebhooks:output_type -> panmail.v1.ConnectWhatsAppWebhooksResponse
-	26, // 88: panmail.v1.WhatsAppService.ListWhatsAppTemplates:output_type -> panmail.v1.ListWhatsAppTemplatesResponse
-	28, // 89: panmail.v1.WhatsAppService.SyncWhatsAppTemplates:output_type -> panmail.v1.SyncWhatsAppTemplatesResponse
-	30, // 90: panmail.v1.WhatsAppService.CreateWhatsAppTemplate:output_type -> panmail.v1.CreateWhatsAppTemplateResponse
-	35, // 91: panmail.v1.WhatsAppService.SendWhatsApp:output_type -> panmail.v1.SendWhatsAppResponse
-	39, // 92: panmail.v1.WhatsAppService.GetWhatsAppMessage:output_type -> panmail.v1.GetWhatsAppMessageResponse
-	41, // 93: panmail.v1.WhatsAppService.ListWhatsAppMessages:output_type -> panmail.v1.ListWhatsAppMessagesResponse
-	43, // 94: panmail.v1.WhatsAppService.ListWhatsAppDeliveries:output_type -> panmail.v1.ListWhatsAppDeliveriesResponse
-	45, // 95: panmail.v1.WhatsAppService.RetryWhatsAppDeliveries:output_type -> panmail.v1.RetryWhatsAppDeliveriesResponse
-	48, // 96: panmail.v1.WhatsAppService.GetWhatsAppReport:output_type -> panmail.v1.GetWhatsAppReportResponse
-	52, // 97: panmail.v1.WhatsAppService.ListWhatsAppConversations:output_type -> panmail.v1.ListWhatsAppConversationsResponse
-	54, // 98: panmail.v1.WhatsAppService.ListWhatsAppChatMessages:output_type -> panmail.v1.ListWhatsAppChatMessagesResponse
-	56, // 99: panmail.v1.WhatsAppService.ReplyWhatsApp:output_type -> panmail.v1.ReplyWhatsAppResponse
-	58, // 100: panmail.v1.WhatsAppService.MarkWhatsAppConversationRead:output_type -> panmail.v1.MarkWhatsAppConversationReadResponse
-	80, // [80:101] is the sub-list for method output_type
-	59, // [59:80] is the sub-list for method input_type
-	59, // [59:59] is the sub-list for extension type_name
-	59, // [59:59] is the sub-list for extension extendee
-	0,  // [0:59] is the sub-list for field type_name
+	5,  // 0: panmail.v1.WhatsAppProvider.kind:type_name -> panmail.v1.WhatsAppProviderKind
+	62, // 1: panmail.v1.WhatsAppProvider.webhook_connected_at:type_name -> google.protobuf.Timestamp
+	6,  // 2: panmail.v1.WhatsAppProvider.health:type_name -> panmail.v1.WhatsAppProviderHealth
+	62, // 3: panmail.v1.WhatsAppProvider.health_since:type_name -> google.protobuf.Timestamp
+	62, // 4: panmail.v1.WhatsAppProvider.created_at:type_name -> google.protobuf.Timestamp
+	62, // 5: panmail.v1.WhatsAppProvider.updated_at:type_name -> google.protobuf.Timestamp
+	5,  // 6: panmail.v1.DiscoverWhatsAppNumbersRequest.kind:type_name -> panmail.v1.WhatsAppProviderKind
+	7,  // 7: panmail.v1.DiscoverWhatsAppNumbersResponse.numbers:type_name -> panmail.v1.WhatsAppNumber
+	8,  // 8: panmail.v1.ListWhatsAppProvidersResponse.providers:type_name -> panmail.v1.WhatsAppProvider
+	8,  // 9: panmail.v1.GetWhatsAppProviderResponse.provider:type_name -> panmail.v1.WhatsAppProvider
+	8,  // 10: panmail.v1.CreateWhatsAppProviderRequest.provider:type_name -> panmail.v1.WhatsAppProvider
+	8,  // 11: panmail.v1.CreateWhatsAppProviderResponse.provider:type_name -> panmail.v1.WhatsAppProvider
+	8,  // 12: panmail.v1.UpdateWhatsAppProviderRequest.provider:type_name -> panmail.v1.WhatsAppProvider
+	8,  // 13: panmail.v1.UpdateWhatsAppProviderResponse.provider:type_name -> panmail.v1.WhatsAppProvider
+	8,  // 14: panmail.v1.VerifyWhatsAppProviderResponse.provider:type_name -> panmail.v1.WhatsAppProvider
+	8,  // 15: panmail.v1.ConnectWhatsAppWebhooksResponse.provider:type_name -> panmail.v1.WhatsAppProvider
+	62, // 16: panmail.v1.WhatsAppTemplate.updated_at:type_name -> google.protobuf.Timestamp
+	25, // 17: panmail.v1.ListWhatsAppTemplatesResponse.templates:type_name -> panmail.v1.WhatsAppTemplate
+	25, // 18: panmail.v1.SyncWhatsAppTemplatesResponse.templates:type_name -> panmail.v1.WhatsAppTemplate
+	32, // 19: panmail.v1.SendWhatsAppRequest.recipients:type_name -> panmail.v1.WhatsAppRecipient
+	2,  // 20: panmail.v1.SendWhatsAppRequest.mode:type_name -> panmail.v1.WhatsAppSendMode
+	33, // 21: panmail.v1.SendWhatsAppRequest.header_params:type_name -> panmail.v1.WhatsAppHeaderParam
+	34, // 22: panmail.v1.SendWhatsAppRequest.buttons:type_name -> panmail.v1.WhatsAppButtonParam
+	62, // 23: panmail.v1.SendWhatsAppRequest.send_at:type_name -> google.protobuf.Timestamp
+	60, // 24: panmail.v1.SendWhatsAppRequest.metadata:type_name -> panmail.v1.SendWhatsAppRequest.MetadataEntry
+	38, // 25: panmail.v1.SendWhatsAppResponse.message:type_name -> panmail.v1.WhatsAppMessage
+	0,  // 26: panmail.v1.WhatsAppDelivery.outcome:type_name -> panmail.v1.WhatsAppOutcome
+	1,  // 27: panmail.v1.WhatsAppDelivery.status:type_name -> panmail.v1.WhatsAppStatus
+	62, // 28: panmail.v1.WhatsAppDelivery.status_at:type_name -> google.protobuf.Timestamp
+	62, // 29: panmail.v1.WhatsAppDelivery.next_attempt_at:type_name -> google.protobuf.Timestamp
+	62, // 30: panmail.v1.WhatsAppDelivery.created_at:type_name -> google.protobuf.Timestamp
+	62, // 31: panmail.v1.WhatsAppDelivery.updated_at:type_name -> google.protobuf.Timestamp
+	2,  // 32: panmail.v1.WhatsAppMessage.mode:type_name -> panmail.v1.WhatsAppSendMode
+	3,  // 33: panmail.v1.WhatsAppMessage.bulk_state:type_name -> panmail.v1.WhatsAppBulkState
+	62, // 34: panmail.v1.WhatsAppMessage.send_at:type_name -> google.protobuf.Timestamp
+	61, // 35: panmail.v1.WhatsAppMessage.metadata:type_name -> panmail.v1.WhatsAppMessage.MetadataEntry
+	62, // 36: panmail.v1.WhatsAppMessage.created_at:type_name -> google.protobuf.Timestamp
+	37, // 37: panmail.v1.WhatsAppMessage.deliveries:type_name -> panmail.v1.WhatsAppDelivery
+	38, // 38: panmail.v1.GetWhatsAppMessageResponse.message:type_name -> panmail.v1.WhatsAppMessage
+	62, // 39: panmail.v1.ListWhatsAppMessagesRequest.before:type_name -> google.protobuf.Timestamp
+	38, // 40: panmail.v1.ListWhatsAppMessagesResponse.messages:type_name -> panmail.v1.WhatsAppMessage
+	0,  // 41: panmail.v1.ListWhatsAppDeliveriesRequest.outcomes:type_name -> panmail.v1.WhatsAppOutcome
+	1,  // 42: panmail.v1.ListWhatsAppDeliveriesRequest.statuses:type_name -> panmail.v1.WhatsAppStatus
+	62, // 43: panmail.v1.ListWhatsAppDeliveriesRequest.from:type_name -> google.protobuf.Timestamp
+	62, // 44: panmail.v1.ListWhatsAppDeliveriesRequest.to:type_name -> google.protobuf.Timestamp
+	37, // 45: panmail.v1.ListWhatsAppDeliveriesResponse.deliveries:type_name -> panmail.v1.WhatsAppDelivery
+	62, // 46: panmail.v1.GetWhatsAppReportRequest.from:type_name -> google.protobuf.Timestamp
+	62, // 47: panmail.v1.GetWhatsAppReportRequest.to:type_name -> google.protobuf.Timestamp
+	48, // 48: panmail.v1.GetWhatsAppReportResponse.report:type_name -> panmail.v1.WhatsAppReport
+	62, // 49: panmail.v1.WhatsAppConversation.last_inbound_at:type_name -> google.protobuf.Timestamp
+	62, // 50: panmail.v1.WhatsAppConversation.last_message_at:type_name -> google.protobuf.Timestamp
+	62, // 51: panmail.v1.WhatsAppConversation.window_closes_at:type_name -> google.protobuf.Timestamp
+	4,  // 52: panmail.v1.WhatsAppChatMessage.direction:type_name -> panmail.v1.WhatsAppDirection
+	1,  // 53: panmail.v1.WhatsAppChatMessage.status:type_name -> panmail.v1.WhatsAppStatus
+	62, // 54: panmail.v1.WhatsAppChatMessage.created_at:type_name -> google.protobuf.Timestamp
+	62, // 55: panmail.v1.ListWhatsAppConversationsRequest.before:type_name -> google.protobuf.Timestamp
+	50, // 56: panmail.v1.ListWhatsAppConversationsResponse.conversations:type_name -> panmail.v1.WhatsAppConversation
+	62, // 57: panmail.v1.ListWhatsAppChatMessagesRequest.before:type_name -> google.protobuf.Timestamp
+	50, // 58: panmail.v1.ListWhatsAppChatMessagesResponse.conversation:type_name -> panmail.v1.WhatsAppConversation
+	51, // 59: panmail.v1.ListWhatsAppChatMessagesResponse.messages:type_name -> panmail.v1.WhatsAppChatMessage
+	51, // 60: panmail.v1.ReplyWhatsAppResponse.message:type_name -> panmail.v1.WhatsAppChatMessage
+	9,  // 61: panmail.v1.WhatsAppService.DiscoverWhatsAppNumbers:input_type -> panmail.v1.DiscoverWhatsAppNumbersRequest
+	11, // 62: panmail.v1.WhatsAppService.ListWhatsAppProviders:input_type -> panmail.v1.ListWhatsAppProvidersRequest
+	13, // 63: panmail.v1.WhatsAppService.GetWhatsAppProvider:input_type -> panmail.v1.GetWhatsAppProviderRequest
+	15, // 64: panmail.v1.WhatsAppService.CreateWhatsAppProvider:input_type -> panmail.v1.CreateWhatsAppProviderRequest
+	17, // 65: panmail.v1.WhatsAppService.UpdateWhatsAppProvider:input_type -> panmail.v1.UpdateWhatsAppProviderRequest
+	19, // 66: panmail.v1.WhatsAppService.DeleteWhatsAppProvider:input_type -> panmail.v1.DeleteWhatsAppProviderRequest
+	21, // 67: panmail.v1.WhatsAppService.VerifyWhatsAppProvider:input_type -> panmail.v1.VerifyWhatsAppProviderRequest
+	23, // 68: panmail.v1.WhatsAppService.ConnectWhatsAppWebhooks:input_type -> panmail.v1.ConnectWhatsAppWebhooksRequest
+	26, // 69: panmail.v1.WhatsAppService.ListWhatsAppTemplates:input_type -> panmail.v1.ListWhatsAppTemplatesRequest
+	28, // 70: panmail.v1.WhatsAppService.SyncWhatsAppTemplates:input_type -> panmail.v1.SyncWhatsAppTemplatesRequest
+	30, // 71: panmail.v1.WhatsAppService.CreateWhatsAppTemplate:input_type -> panmail.v1.CreateWhatsAppTemplateRequest
+	35, // 72: panmail.v1.WhatsAppService.SendWhatsApp:input_type -> panmail.v1.SendWhatsAppRequest
+	39, // 73: panmail.v1.WhatsAppService.GetWhatsAppMessage:input_type -> panmail.v1.GetWhatsAppMessageRequest
+	41, // 74: panmail.v1.WhatsAppService.ListWhatsAppMessages:input_type -> panmail.v1.ListWhatsAppMessagesRequest
+	43, // 75: panmail.v1.WhatsAppService.ListWhatsAppDeliveries:input_type -> panmail.v1.ListWhatsAppDeliveriesRequest
+	45, // 76: panmail.v1.WhatsAppService.RetryWhatsAppDeliveries:input_type -> panmail.v1.RetryWhatsAppDeliveriesRequest
+	47, // 77: panmail.v1.WhatsAppService.GetWhatsAppReport:input_type -> panmail.v1.GetWhatsAppReportRequest
+	52, // 78: panmail.v1.WhatsAppService.ListWhatsAppConversations:input_type -> panmail.v1.ListWhatsAppConversationsRequest
+	54, // 79: panmail.v1.WhatsAppService.ListWhatsAppChatMessages:input_type -> panmail.v1.ListWhatsAppChatMessagesRequest
+	56, // 80: panmail.v1.WhatsAppService.ReplyWhatsApp:input_type -> panmail.v1.ReplyWhatsAppRequest
+	58, // 81: panmail.v1.WhatsAppService.MarkWhatsAppConversationRead:input_type -> panmail.v1.MarkWhatsAppConversationReadRequest
+	10, // 82: panmail.v1.WhatsAppService.DiscoverWhatsAppNumbers:output_type -> panmail.v1.DiscoverWhatsAppNumbersResponse
+	12, // 83: panmail.v1.WhatsAppService.ListWhatsAppProviders:output_type -> panmail.v1.ListWhatsAppProvidersResponse
+	14, // 84: panmail.v1.WhatsAppService.GetWhatsAppProvider:output_type -> panmail.v1.GetWhatsAppProviderResponse
+	16, // 85: panmail.v1.WhatsAppService.CreateWhatsAppProvider:output_type -> panmail.v1.CreateWhatsAppProviderResponse
+	18, // 86: panmail.v1.WhatsAppService.UpdateWhatsAppProvider:output_type -> panmail.v1.UpdateWhatsAppProviderResponse
+	20, // 87: panmail.v1.WhatsAppService.DeleteWhatsAppProvider:output_type -> panmail.v1.DeleteWhatsAppProviderResponse
+	22, // 88: panmail.v1.WhatsAppService.VerifyWhatsAppProvider:output_type -> panmail.v1.VerifyWhatsAppProviderResponse
+	24, // 89: panmail.v1.WhatsAppService.ConnectWhatsAppWebhooks:output_type -> panmail.v1.ConnectWhatsAppWebhooksResponse
+	27, // 90: panmail.v1.WhatsAppService.ListWhatsAppTemplates:output_type -> panmail.v1.ListWhatsAppTemplatesResponse
+	29, // 91: panmail.v1.WhatsAppService.SyncWhatsAppTemplates:output_type -> panmail.v1.SyncWhatsAppTemplatesResponse
+	31, // 92: panmail.v1.WhatsAppService.CreateWhatsAppTemplate:output_type -> panmail.v1.CreateWhatsAppTemplateResponse
+	36, // 93: panmail.v1.WhatsAppService.SendWhatsApp:output_type -> panmail.v1.SendWhatsAppResponse
+	40, // 94: panmail.v1.WhatsAppService.GetWhatsAppMessage:output_type -> panmail.v1.GetWhatsAppMessageResponse
+	42, // 95: panmail.v1.WhatsAppService.ListWhatsAppMessages:output_type -> panmail.v1.ListWhatsAppMessagesResponse
+	44, // 96: panmail.v1.WhatsAppService.ListWhatsAppDeliveries:output_type -> panmail.v1.ListWhatsAppDeliveriesResponse
+	46, // 97: panmail.v1.WhatsAppService.RetryWhatsAppDeliveries:output_type -> panmail.v1.RetryWhatsAppDeliveriesResponse
+	49, // 98: panmail.v1.WhatsAppService.GetWhatsAppReport:output_type -> panmail.v1.GetWhatsAppReportResponse
+	53, // 99: panmail.v1.WhatsAppService.ListWhatsAppConversations:output_type -> panmail.v1.ListWhatsAppConversationsResponse
+	55, // 100: panmail.v1.WhatsAppService.ListWhatsAppChatMessages:output_type -> panmail.v1.ListWhatsAppChatMessagesResponse
+	57, // 101: panmail.v1.WhatsAppService.ReplyWhatsApp:output_type -> panmail.v1.ReplyWhatsAppResponse
+	59, // 102: panmail.v1.WhatsAppService.MarkWhatsAppConversationRead:output_type -> panmail.v1.MarkWhatsAppConversationReadResponse
+	82, // [82:103] is the sub-list for method output_type
+	61, // [61:82] is the sub-list for method input_type
+	61, // [61:61] is the sub-list for extension type_name
+	61, // [61:61] is the sub-list for extension extendee
+	0,  // [0:61] is the sub-list for field type_name
 }
 
 func init() { file_panmail_v1_whatsapp_proto_init() }
@@ -4359,7 +4500,7 @@ func file_panmail_v1_whatsapp_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_panmail_v1_whatsapp_proto_rawDesc), len(file_panmail_v1_whatsapp_proto_rawDesc)),
-			NumEnums:      6,
+			NumEnums:      7,
 			NumMessages:   55,
 			NumExtensions: 0,
 			NumServices:   1,

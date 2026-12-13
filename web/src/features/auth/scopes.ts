@@ -112,7 +112,7 @@ const GROUP_META: Record<string, { label: string; description: string }> = {
   inbound: { label: 'Inbound', description: 'Mail arriving at this tenant.' },
   filters: { label: 'Filters', description: 'Rules that hold or drop mail, and the queue they fill.' },
   push: { label: 'Push', description: 'Mobile and web push notifications through FCM.' },
-  whatsapp: { label: 'WhatsApp', description: 'WhatsApp Business messages and chats through Qontak.' },
+  whatsapp: { label: 'WhatsApp', description: 'WhatsApp Business messages and chats through Qontak, Meta or Twilio.' },
 };
 
 /**

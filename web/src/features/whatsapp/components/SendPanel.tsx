@@ -6,9 +6,11 @@ import { notifications } from '@mantine/notifications';
 import { IconFileUpload, IconInfoCircle, IconSend } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
-import { WhatsAppSendMode, type WhatsAppMessage, type WhatsAppTemplate } from '../../../api/panmail/v1/whatsapp_pb';
+import {
+  WhatsAppProviderKind, WhatsAppSendMode, type WhatsAppMessage, type WhatsAppTemplate,
+} from '../../../api/panmail/v1/whatsapp_pb';
 import { whatsappService, type SendInit } from '../services/whatsapp';
-import { BULK_STATES, MODES, parseRecipients } from '../labels';
+import { BULK_STATES, MODES, kindOf, parseRecipients } from '../labels';
 import { ProviderSelect } from './ProviderSelect';
 
 /** A numbered section of the form, so the order of filling it in is plain. */
@@ -62,6 +64,10 @@ export const SendPanel: React.FC<SendPanelProps> = ({ onOpenMessage, onAddProvid
   const approved = (templates.data?.templates ?? []).filter((t) => t.status === 'APPROVED');
   const template = approved.find((t) => t.id === templateId);
   const format = headerFormat(template);
+  // Broadcasts to a contact list are Qontak's; the other APIs send one by one.
+  const provider = providers.data?.providers.find((p) => p.id === providerId);
+  const canBroadcast = kindOf(provider?.kind) === WhatsAppProviderKind.QONTAK;
+  const sendMode = canBroadcast ? mode : 'direct';
   const parsed = template ? parseRecipients(recipients, template.variables) : null;
   const count = parsed && 'recipients' in parsed ? parsed.recipients.length : 0;
 
@@ -72,7 +78,7 @@ export const SendPanel: React.FC<SendPanelProps> = ({ onOpenMessage, onAddProvid
     if (parsed.recipients.length === 0) return 'Add at least one recipient.';
     const req: SendInit = {
       providerId, templateId: template.id, language: template.language,
-      mode: mode === 'bulk' ? WhatsAppSendMode.BULK : WhatsAppSendMode.DIRECT,
+      mode: sendMode === 'bulk' ? WhatsAppSendMode.BULK : WhatsAppSendMode.DIRECT,
       recipients: parsed.recipients, name: name.trim(),
       idempotencyKey: `console-${crypto.randomUUID()}`,
     };
@@ -82,7 +88,7 @@ export const SendPanel: React.FC<SendPanelProps> = ({ onOpenMessage, onAddProvid
       req.headerParams = [{ key: 'url', value: mediaUrl.trim() }];
       if (format === 'DOCUMENT' && fileName.trim()) req.headerParams.push({ key: 'filename', value: fileName.trim() });
     }
-    if (mode === 'bulk' && sendAt) {
+    if (sendMode === 'bulk' && sendAt) {
       const at = new Date(sendAt);
       if (Number.isNaN(at.getTime()) || at.getTime() < Date.now()) return 'Schedule a time in the future.';
       req.sendAt = timestampFromDate(at);
@@ -104,7 +110,7 @@ export const SendPanel: React.FC<SendPanelProps> = ({ onOpenMessage, onAddProvid
     return (
       <Alert variant="light" color="green" icon={<IconInfoCircle size={18} />} title="Add a WhatsApp number to send">
         <Stack gap="sm" align="flex-start">
-          <Text size="sm">Messages go out through your Qontak account. Add its API credentials and pick the number once.</Text>
+          <Text size="sm">Messages go out through your Qontak, Meta or Twilio account. Add its credentials and pick the number once.</Text>
           {onAddProvider && <Button size="xs" onClick={onAddProvider}>Add a number</Button>}
         </Stack>
       </Alert>
@@ -152,17 +158,19 @@ export const SendPanel: React.FC<SendPanelProps> = ({ onOpenMessage, onAddProvid
       </Step>
 
       <Step n={3} title="How to send">
-        <SegmentedControl value={mode} onChange={(v) => setMode(v as 'direct' | 'bulk')}
-          data={[{ value: 'direct', label: 'One by one' }, { value: 'bulk', label: 'Qontak broadcast' }]} />
+        {canBroadcast && (
+          <SegmentedControl value={mode} onChange={(v) => setMode(v as 'direct' | 'bulk')}
+            data={[{ value: 'direct', label: 'One by one' }, { value: 'bulk', label: 'Qontak broadcast' }]} />
+        )}
         <Text size="xs" c="dimmed">
-          {mode === 'direct'
+          {sendMode === 'direct'
             ? 'Panmail sends each message itself, within the number’s rate limit, and shows every delivery.'
             : 'Panmail uploads the list to Qontak as one broadcast. Best for thousands of numbers; Qontak takes one broadcast every 5 minutes.'}
         </Text>
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
           <TextInput label="Name" description="For finding this send later." placeholder="December invoices"
             value={name} onChange={(e) => setName(e.currentTarget.value)} />
-          {mode === 'bulk' && (
+          {sendMode === 'bulk' && (
             <TextInput type="datetime-local" label="Send at" description="Empty sends now." value={sendAt}
               onChange={(e) => setSendAt(e.currentTarget.value)} />
           )}

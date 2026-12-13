@@ -2,19 +2,33 @@ import { timestampDate, type Timestamp } from '@bufbuild/protobuf/wkt';
 import {
   WhatsAppBulkState,
   WhatsAppOutcome,
+  WhatsAppProviderKind,
   WhatsAppSendMode,
   WhatsAppStatus,
   type WhatsAppDelivery,
 } from '../../api/panmail/v1/whatsapp_pb';
 
-/** Whether Qontak took a send, as Panmail knows it. One table, so a badge
+/** The WhatsApp Business API a provider goes through. UNSPECIFIED is read as
+ *  Qontak, which every provider was before there was a choice. */
+export const PROVIDER_KINDS: Record<WhatsAppProviderKind, { label: string }> = {
+  [WhatsAppProviderKind.UNSPECIFIED]: { label: 'Qontak' },
+  [WhatsAppProviderKind.QONTAK]: { label: 'Qontak' },
+  [WhatsAppProviderKind.META]: { label: 'Meta Cloud API' },
+  [WhatsAppProviderKind.TWILIO]: { label: 'Twilio' },
+};
+
+/** A provider's kind with UNSPECIFIED read as Qontak. */
+export const kindOf = (k: WhatsAppProviderKind | undefined): WhatsAppProviderKind =>
+  k === WhatsAppProviderKind.META || k === WhatsAppProviderKind.TWILIO ? k : WhatsAppProviderKind.QONTAK;
+
+/** Whether the provider's API took a send, as Panmail knows it. One table, so a badge
  *  and a filter cannot disagree. */
 export const OUTCOMES: Record<WhatsAppOutcome, { label: string; color: string; hint: string }> = {
   [WhatsAppOutcome.UNSPECIFIED]: { label: 'Unknown', color: 'gray', hint: '' },
   [WhatsAppOutcome.QUEUED]: { label: 'Queued', color: 'gray', hint: 'Waiting to be sent.' },
-  [WhatsAppOutcome.ACCEPTED]: { label: 'Accepted', color: 'green', hint: 'Qontak took it. The status says how far it got.' },
-  [WhatsAppOutcome.RETRYING]: { label: 'Retrying', color: 'yellow', hint: 'Qontak was busy or unreachable; it goes again.' },
-  [WhatsAppOutcome.FAILED]: { label: 'Failed', color: 'red', hint: 'Qontak refused it, or retries ran out.' },
+  [WhatsAppOutcome.ACCEPTED]: { label: 'Accepted', color: 'green', hint: 'The provider took it. The status says how far it got.' },
+  [WhatsAppOutcome.RETRYING]: { label: 'Retrying', color: 'yellow', hint: 'The provider was busy or unreachable; it goes again.' },
+  [WhatsAppOutcome.FAILED]: { label: 'Failed', color: 'red', hint: 'The provider refused it, or retries ran out.' },
 };
 
 /** What WhatsApp reported back for an accepted message. */
@@ -50,7 +64,7 @@ export const OUTCOME_FILTERS: WhatsAppOutcome[] = [
 ];
 
 /** Final failures the operator may queue again: only a direct send that
- *  Qontak provably never sent is retried by the server. */
+ *  the provider provably never sent is retried by the server. */
 export function canRetry(d: Pick<WhatsAppDelivery, 'outcome'>): boolean {
   return d.outcome === WhatsAppOutcome.FAILED;
 }

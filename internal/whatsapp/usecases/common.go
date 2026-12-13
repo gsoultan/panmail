@@ -1,6 +1,7 @@
-// Package usecases connects Qontak numbers, sends WhatsApp templates one by
-// one or as Qontak broadcasts, runs the send queue, takes Qontak's webhooks
-// and answers the WhatsApp API.
+// Package usecases connects WhatsApp numbers through Qontak, Meta's Cloud
+// API or Twilio, sends templates one by one or as Qontak broadcasts, runs
+// the send queue, takes the providers' webhooks and answers the WhatsApp
+// API.
 package usecases
 
 import (
@@ -13,6 +14,8 @@ import (
 	"unicode/utf8"
 
 	qontak "github.com/gsoultan/qontak-sdk"
+
+	"github.com/gsoultan/panmail/internal/whatsapp/channels"
 )
 
 // Errors the API turns into a status. InvalidError carries the reason a
@@ -31,7 +34,7 @@ var (
 		"whatsapp: the customer last wrote more than 24 hours ago; only an approved template can be sent now")
 	// ErrNoPublicURL is a webhook connection without a public address.
 	ErrNoPublicURL = errors.New(
-		"whatsapp: set this gateway's public URL in the system settings first; Qontak needs an https address to call")
+		"whatsapp: set this gateway's public URL in the system settings first; the provider needs an https address to call")
 	// ErrWebhookRefused is a webhook call whose provider or secret is wrong.
 	ErrWebhookRefused = errors.New("whatsapp: unknown webhook")
 )
@@ -46,12 +49,22 @@ func invalid(format string, args ...any) error {
 	return &InvalidError{Err: fmt.Errorf(format, args...)}
 }
 
-// QontakError is Qontak refusing a call the API made on the caller's
-// behalf, such as a template submission or a reply.
-type QontakError struct{ Err error }
+// ProviderError is the provider's API refusing a call Panmail made on the
+// caller's behalf, such as a template submission or a reply. API names it:
+// Qontak, Meta or Twilio.
+type ProviderError struct {
+	API string
+	Err error
+}
 
-func (e *QontakError) Error() string { return "Qontak: " + qontakText(e.Err) }
-func (e *QontakError) Unwrap() error { return e.Err }
+func (e *ProviderError) Error() string {
+	api := e.API
+	if api == "" {
+		api = "Qontak"
+	}
+	return api + ": " + qontakText(e.Err)
+}
+func (e *ProviderError) Unwrap() error { return e.Err }
 
 // maxErrorText bounds an explanation kept on a delivery.
 const maxErrorText = 300
@@ -69,7 +82,7 @@ func clip(s string) string {
 	return s + "…"
 }
 
-// qontakText is what Qontak said, without the client's prefixes.
+// qontakText is what the provider said, without the client's prefixes.
 func qontakText(err error) string {
 	var api *qontak.APIError
 	if errors.As(err, &api) {
@@ -78,14 +91,25 @@ func qontakText(err error) string {
 		}
 		return fmt.Sprintf("HTTP %d", api.StatusCode)
 	}
+	var ce *channels.APIError
+	if errors.As(err, &ce) {
+		msg := ce.Message
+		if msg == "" {
+			msg = fmt.Sprintf("HTTP %d", ce.StatusCode)
+		}
+		if ce.Code != "" {
+			msg += " (code " + ce.Code + ")"
+		}
+		return clip(msg)
+	}
 	return clip(err.Error())
 }
 
 // unknownOutcome explains a send whose answer never came.
-const unknownOutcome = "Qontak's answer never arrived, so the message may or may not have gone. " +
-	"Panmail does not send it again on its own, which could deliver it twice; check in Qontak before retrying"
+const unknownOutcome = "The provider's answer never arrived, so the message may or may not have gone. " +
+	"Panmail does not send it again on its own, which could deliver it twice; check with the provider before retrying"
 
-// verdict is what a call to Qontak came to.
+// verdict is what a call to a provider's API came to.
 type verdict struct {
 	// retry: the call did not happen or Qontak asked to try later.
 	retry bool
@@ -100,9 +124,10 @@ type verdict struct {
 
 func (v verdict) ok() bool { return !v.retry && !v.unknown && v.text == "" && v.httpStatus == 0 }
 
-// classify reads a Qontak call's error. Only a call that provably did not
-// reach Qontak, or that Qontak refused with a status saying so, is retried:
-// a send repeated after an unclear failure can deliver a message twice.
+// classify reads a provider call's error. Only a call that provably did not
+// reach the API, or that the API refused with a status saying so, is
+// retried: a send repeated after an unclear failure can deliver a message
+// twice.
 func classify(err error) verdict {
 	if err == nil {
 		return verdict{}
@@ -118,6 +143,22 @@ func classify(err error) verdict {
 			v.retry = true
 		case api.StatusCode >= 500:
 			v.unknown = true
+		}
+		return v
+	}
+	var ce *channels.APIError
+	if errors.As(err, &ce) {
+		v := verdict{httpStatus: ce.StatusCode, text: qontakText(err), retryAfter: ce.RetryAfter}
+		switch {
+		case ce.Credential:
+			v.retry, v.credential = true, true
+		case ce.RateLimited || ce.StatusCode == 429 || ce.StatusCode == 408 || ce.StatusCode == 503:
+			v.retry = true
+		case ce.StatusCode >= 500:
+			v.unknown = true
+		}
+		if v.httpStatus == 0 {
+			v.httpStatus = 400
 		}
 		return v
 	}
@@ -142,9 +183,14 @@ func notSent(err error) bool {
 	return errors.As(err, &op) && op.Op == "dial"
 }
 
-// isValidation reports a request the qontak client refused to build. Those
-// read "qontak: <reason>" and wrap nothing.
+// isValidation reports a request the client refused to build: the channels
+// package's ValidationError, or the qontak client's errors, which read
+// "qontak: <reason>" and wrap nothing.
 func isValidation(err error) bool {
+	var ve *channels.ValidationError
+	if errors.As(err, &ve) {
+		return true
+	}
 	var api *qontak.APIError
 	if err == nil || errors.As(err, &api) || errors.Unwrap(err) != nil {
 		return false
@@ -180,7 +226,7 @@ func normaliseNumber(s string) (string, error) {
 	return d, nil
 }
 
-// withTimeout bounds one call to Qontak made for an API request.
+// withTimeout bounds one call to a provider made for an API request.
 func withTimeout(ctx context.Context) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(ctx, 30*time.Second)
 }

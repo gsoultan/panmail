@@ -41,9 +41,10 @@ type Row struct {
 	HealthNote           string
 	CreatedAt            int64
 	UpdatedAt            int64
+	Kind                 int16
 }
 
-const nCols = 19
+const nCols = 20
 
 // Query is a value type: composing one allocates nothing. Predicates
 // are a postfix token stream, so disjunction and negation are
@@ -151,6 +152,8 @@ func (q *Query) cursor(col uint32, r Row) {
 		ok = runtime.Stash(q.nums[:], &q.nn, int64(r.CreatedAt))
 	case 18:
 		ok = runtime.Stash(q.nums[:], &q.nn, int64(r.UpdatedAt))
+	case 19:
+		ok = runtime.Stash(q.nums[:], &q.nn, int64(r.Kind))
 	}
 	q.over = q.over || !ok
 }
@@ -327,6 +330,7 @@ var (
 	HealthNote           = TextCol{16}
 	CreatedAt            = Int64Col{17}
 	UpdatedAt            = Int64Col{18}
+	Kind                 = Int16Col{19}
 )
 
 // UUIDCol addresses a uuid column.
@@ -586,7 +590,7 @@ func (q *Query) leaf(p Pred) {
 			ok = runtime.Stash(q.anyI32[:], &q.nai32, p.anyI32)
 		case 13, 15, 17, 18:
 			ok = runtime.Stash(q.anyI64[:], &q.nai64, p.anyI64)
-		case 14:
+		case 14, 19:
 			ok = runtime.Stash(q.anyI16[:], &q.nai16, p.anyI16)
 		}
 	default:
@@ -597,7 +601,7 @@ func (q *Query) leaf(p Pred) {
 			ok = runtime.Stash(q.strs[:], &q.ns, p.str)
 		case 9:
 			ok = runtime.Stash(q.bools[:], &q.nbo, p.bol)
-		case 10, 13, 14, 15, 17, 18:
+		case 10, 13, 14, 15, 17, 18, 19:
 			ok = runtime.Stash(q.nums[:], &q.nn, p.num)
 		}
 	}
@@ -835,8 +839,16 @@ func (q Query) UpdatedAtLt(v int64) Query          { return q.Where(UpdatedAt.Lt
 func (q Query) UpdatedAtLte(v int64) Query         { return q.Where(UpdatedAt.Lte(v)) }
 func (q Query) UpdatedAtIn(v ...int64) Query       { return q.Where(UpdatedAt.In(v...)) }
 func (q Query) UpdatedAtNotIn(v ...int64) Query    { return q.Where(UpdatedAt.NotIn(v...)) }
+func (q Query) KindEq(v int16) Query               { return q.Where(Kind.Eq(v)) }
+func (q Query) KindNotEq(v int16) Query            { return q.Where(Kind.NotEq(v)) }
+func (q Query) KindGt(v int16) Query               { return q.Where(Kind.Gt(v)) }
+func (q Query) KindGte(v int16) Query              { return q.Where(Kind.Gte(v)) }
+func (q Query) KindLt(v int16) Query               { return q.Where(Kind.Lt(v)) }
+func (q Query) KindLte(v int16) Query              { return q.Where(Kind.Lte(v)) }
+func (q Query) KindIn(v ...int16) Query            { return q.Where(Kind.In(v...)) }
+func (q Query) KindNotIn(v ...int16) Query         { return q.Where(Kind.NotIn(v...)) }
 
-const selectPrefix = `SELECT "id", "tenant_id", "name", "client_id", "credentials", "base_url", "channel_integration_id", "phone_number", "account_name", "cloud", "rate_limit_per_minute", "webhook_secret_hash", "webhook_base_url", "webhook_connected_at", "health", "health_since", "health_note", "created_at", "updated_at" FROM "whatsapp_providers"`
+const selectPrefix = `SELECT "id", "tenant_id", "name", "client_id", "credentials", "base_url", "channel_integration_id", "phone_number", "account_name", "cloud", "rate_limit_per_minute", "webhook_secret_hash", "webhook_base_url", "webhook_connected_at", "health", "health_since", "health_note", "created_at", "updated_at", "kind" FROM "whatsapp_providers"`
 const countPrefix = `SELECT count(*) FROM "whatsapp_providers"`
 const existsPrefix = `SELECT 1 FROM "whatsapp_providers"`
 const existsSuffix = ` LIMIT 1`
@@ -890,6 +902,7 @@ var orderTable = [nCols][4]string{
 	{"\"health_note\"", "\"health_note\" DESC", "\"health_note\" ASC NULLS FIRST", "\"health_note\" DESC NULLS LAST"},
 	{"\"created_at\"", "\"created_at\" DESC", "\"created_at\" ASC NULLS FIRST", "\"created_at\" DESC NULLS LAST"},
 	{"\"updated_at\"", "\"updated_at\" DESC", "\"updated_at\" ASC NULLS FIRST", "\"updated_at\" DESC NULLS LAST"},
+	{"\"kind\"", "\"kind\" DESC", "\"kind\" ASC NULLS FIRST", "\"kind\" DESC NULLS LAST"},
 }
 
 // identTable is each column's bare quoted name, for the left side of a
@@ -914,6 +927,7 @@ var identTable = [nCols]string{
 	"\"health_note\"",
 	"\"created_at\"",
 	"\"updated_at\"",
+	"\"kind\"",
 }
 
 var lowering = runtime.Lowering{
@@ -936,7 +950,7 @@ func orderOf(dir, col uint32) string {
 
 // fragTable is every predicate this table can produce, lowered at build
 // time. Runtime splices; it never formats.
-var fragTable = [19][34]runtime.Frag{
+var fragTable = [20][34]runtime.Frag{
 	{ // id
 		runtime.OpEq:    {A: "\"id\" = $"},
 		runtime.OpNotEq: {A: "\"id\" <> $"},
@@ -1173,6 +1187,16 @@ var fragTable = [19][34]runtime.Frag{
 		runtime.OpIn:    {A: "\"updated_at\" = ANY($", B: ")"},
 		runtime.OpNotIn: {A: "\"updated_at\" <> ALL($", B: ")"},
 	},
+	{ // kind
+		runtime.OpEq:    {A: "\"kind\" = $"},
+		runtime.OpNotEq: {A: "\"kind\" <> $"},
+		runtime.OpGt:    {A: "\"kind\" > $"},
+		runtime.OpGte:   {A: "\"kind\" >= $"},
+		runtime.OpLt:    {A: "\"kind\" < $"},
+		runtime.OpLte:   {A: "\"kind\" <= $"},
+		runtime.OpIn:    {A: "\"kind\" = ANY($", B: ")"},
+		runtime.OpNotIn: {A: "\"kind\" <> ALL($", B: ")"},
+	},
 }
 
 func fragOf(op, col uint32) runtime.Frag {
@@ -1254,7 +1278,7 @@ func (q Query) existsStmt(toks []runtime.Tok) *runtime.Stmt { return existsStmtF
 const (
 	distinctOpen = "SELECT DISTINCT ON ("
 	distinctSep  = ", "
-	distinctTail = ") \"id\", \"tenant_id\", \"name\", \"client_id\", \"credentials\", \"base_url\", \"channel_integration_id\", \"phone_number\", \"account_name\", \"cloud\", \"rate_limit_per_minute\", \"webhook_secret_hash\", \"webhook_base_url\", \"webhook_connected_at\", \"health\", \"health_since\", \"health_note\", \"created_at\", \"updated_at\" FROM \"whatsapp_providers\""
+	distinctTail = ") \"id\", \"tenant_id\", \"name\", \"client_id\", \"credentials\", \"base_url\", \"channel_integration_id\", \"phone_number\", \"account_name\", \"cloud\", \"rate_limit_per_minute\", \"webhook_secret_hash\", \"webhook_base_url\", \"webhook_connected_at\", \"health\", \"health_since\", \"health_note\", \"created_at\", \"updated_at\", \"kind\" FROM \"whatsapp_providers\""
 )
 
 // distinctCaches are AllDistinctOn's, without and with an offset. The
@@ -1457,6 +1481,10 @@ func scan(rv [][]byte, r *Row, sl *runtime.Slab) error {
 		return runtime.ShapeErr("updated_at", "int8", 8, rv[18])
 	}
 	r.UpdatedAt = runtime.Int8(rv[18])
+	if len(rv[19]) != 2 {
+		return runtime.ShapeErr("kind", "int2", 2, rv[19])
+	}
+	r.Kind = runtime.Int2(rv[19])
 	return nil
 }
 
@@ -1520,7 +1548,7 @@ func (q Query) bindPreds(b *binder) []any {
 				v = runtime.Bind(v, b.anyI32[:], q.anyI32[:], &nai32)
 			case 13, 15, 17, 18:
 				v = runtime.Bind(v, b.anyI64[:], q.anyI64[:], &nai64)
-			case 14:
+			case 14, 19:
 				v = runtime.Bind(v, b.anyI16[:], q.anyI16[:], &nai16)
 			}
 			continue
@@ -1532,7 +1560,7 @@ func (q Query) bindPreds(b *binder) []any {
 			v = runtime.Bind(v, b.strs[:], q.strs[:], &ns)
 		case 9:
 			v = runtime.Bind(v, b.bools[:], q.bools[:], &nbo)
-		case 10, 13, 14, 15, 17, 18:
+		case 10, 13, 14, 15, 17, 18, 19:
 			v = runtime.Bind(v, b.nums[:], q.nums[:], &nn)
 		}
 	}
@@ -1741,7 +1769,7 @@ func (q Query) Prepare(b *Binder) (string, []any) {
 
 // insertSQL does not vary: the column list is fixed by the table, so
 // the placeholders are known at build time and nothing is spliced.
-const insertSQL = `INSERT INTO "whatsapp_providers" ("id", "tenant_id", "name", "client_id", "credentials", "base_url", "channel_integration_id", "phone_number", "account_name", "cloud", "rate_limit_per_minute", "webhook_secret_hash", "webhook_base_url", "webhook_connected_at", "health", "health_since", "health_note", "created_at", "updated_at") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19) RETURNING "id", "tenant_id", "name", "client_id", "credentials", "base_url", "channel_integration_id", "phone_number", "account_name", "cloud", "rate_limit_per_minute", "webhook_secret_hash", "webhook_base_url", "webhook_connected_at", "health", "health_since", "health_note", "created_at", "updated_at"`
+const insertSQL = `INSERT INTO "whatsapp_providers" ("id", "tenant_id", "name", "client_id", "credentials", "base_url", "channel_integration_id", "phone_number", "account_name", "cloud", "rate_limit_per_minute", "webhook_secret_hash", "webhook_base_url", "webhook_connected_at", "health", "health_since", "health_note", "created_at", "updated_at", "kind") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20) RETURNING "id", "tenant_id", "name", "client_id", "credentials", "base_url", "channel_integration_id", "phone_number", "account_name", "cloud", "rate_limit_per_minute", "webhook_secret_hash", "webhook_base_url", "webhook_connected_at", "health", "health_since", "health_note", "created_at", "updated_at", "kind"`
 
 const updatePrefix = `UPDATE "whatsapp_providers" SET `
 const deletePrefix = `DELETE FROM "whatsapp_providers"`
@@ -1767,9 +1795,10 @@ const (
 	dHealthNote           uint64 = 1 << 15
 	dCreatedAt            uint64 = 1 << 16
 	dUpdatedAt            uint64 = 1 << 17
+	dKind                 uint64 = 1 << 18
 )
 
-const nUpdatable = 18
+const nUpdatable = 19
 
 // setFrags is every assignment this table can make, lowered at build time.
 var setFrags = [nUpdatable]runtime.Frag{
@@ -1791,6 +1820,7 @@ var setFrags = [nUpdatable]runtime.Frag{
 	{A: "\"health_note\" = $", B: ""},            // health_note
 	{A: "\"created_at\" = $", B: ""},             // created_at
 	{A: "\"updated_at\" = $", B: ""},             // updated_at
+	{A: "\"kind\" = $", B: ""},                   // kind
 }
 
 // exprFrags is the SERVER-side assignment each column may take instead
@@ -1815,6 +1845,7 @@ var exprFrags = [nUpdatable]runtime.Frag{
 	{}, // health_note has no server-side form
 	{A: "\"created_at\" = \"created_at\" + 1", B: ""}, // created_at = its own value plus one
 	{A: "\"updated_at\" = \"updated_at\" + 1", B: ""}, // updated_at = its own value plus one
+	{A: "\"kind\" = \"kind\" + 1", B: ""},             // kind = its own value plus one
 }
 
 // addFrags adds a bound amount to a counter's own value. A column set
@@ -1841,6 +1872,7 @@ var addFrags = [nUpdatable]runtime.Frag{
 	{}, // health_note cannot be added to
 	{A: "\"created_at\" = \"created_at\" + $", B: ""}, // created_at = its own value plus an amount
 	{A: "\"updated_at\" = \"updated_at\" + $", B: ""}, // updated_at = its own value plus an amount
+	{A: "\"kind\" = \"kind\" + $", B: ""},             // kind = its own value plus an amount
 }
 
 // pkFrags addresses one row.
@@ -1871,9 +1903,10 @@ const (
 	iHealthNote           uint64 = 1 << 16
 	iCreatedAt            uint64 = 1 << 17
 	iUpdatedAt            uint64 = 1 << 18
+	iKind                 uint64 = 1 << 19
 )
 
-const nInsertable = 19
+const nInsertable = 20
 
 // insCols is the quoted column name for each insert bit.
 var insCols = [nInsertable]string{
@@ -1896,6 +1929,7 @@ var insCols = [nInsertable]string{
 	"\"health_note\"",
 	"\"created_at\"",
 	"\"updated_at\"",
+	"\"kind\"",
 }
 
 // insParts and insPlaceholder come from the back end at build time; the
@@ -1904,7 +1938,7 @@ var insParts = runtime.InsertParts{Open: " (", Sep: ", ", Mid: ") VALUES (", Clo
 var insPlaceholder = runtime.Placeholder{}
 
 const insPrefix = "INSERT INTO \"whatsapp_providers\""
-const insReturning = " RETURNING \"id\", \"tenant_id\", \"name\", \"client_id\", \"credentials\", \"base_url\", \"channel_integration_id\", \"phone_number\", \"account_name\", \"cloud\", \"rate_limit_per_minute\", \"webhook_secret_hash\", \"webhook_base_url\", \"webhook_connected_at\", \"health\", \"health_since\", \"health_note\", \"created_at\", \"updated_at\""
+const insReturning = " RETURNING \"id\", \"tenant_id\", \"name\", \"client_id\", \"credentials\", \"base_url\", \"channel_integration_id\", \"phone_number\", \"account_name\", \"cloud\", \"rate_limit_per_minute\", \"webhook_secret_hash\", \"webhook_base_url\", \"webhook_connected_at\", \"health\", \"health_since\", \"health_note\", \"created_at\", \"updated_at\", \"kind\""
 
 var insCache = runtime.NewMaskCache()
 
@@ -1923,7 +1957,7 @@ var updOpCache = runtime.NewMaskCache()
 // part of it. Without it m.Row() would hold what the row held BEFORE
 // the statement, so a caller reading back the counter it just
 // incremented would get the old number and never know.
-const updReturning = " RETURNING \"id\", \"tenant_id\", \"name\", \"client_id\", \"credentials\", \"base_url\", \"channel_integration_id\", \"phone_number\", \"account_name\", \"cloud\", \"rate_limit_per_minute\", \"webhook_secret_hash\", \"webhook_base_url\", \"webhook_connected_at\", \"health\", \"health_since\", \"health_note\", \"created_at\", \"updated_at\""
+const updReturning = " RETURNING \"id\", \"tenant_id\", \"name\", \"client_id\", \"credentials\", \"base_url\", \"channel_integration_id\", \"phone_number\", \"account_name\", \"cloud\", \"rate_limit_per_minute\", \"webhook_secret_hash\", \"webhook_base_url\", \"webhook_connected_at\", \"health\", \"health_since\", \"health_note\", \"created_at\", \"updated_at\", \"kind\""
 
 // Masks reports how many distinct UPDATE shapes have compiled.
 func Masks() int { return updCache.Masks() }
@@ -2186,6 +2220,29 @@ func (m *Mut) AddUpdatedAt(n int64) {
 	m.expr |= dUpdatedAt
 }
 
+func (m *Mut) SetKind(v int16) {
+	m.row.Kind = v
+	m.dirty |= dKind
+	m.expr &^= dKind
+}
+
+// IncKind adds one to the column's own value, in the database.
+func (m *Mut) IncKind() {
+	m.expr |= dKind
+	m.dirty &^= dKind
+}
+
+// AddKind adds n to the column's OWN value, in the database, for
+// the same reason IncKind does. It replaces any other assignment
+// to the column staged on m, as every setter does.
+//
+// Until the write, Row() holds n, not the column's value.
+func (m *Mut) AddKind(n int16) {
+	m.row.Kind = n
+	m.dirty |= dKind
+	m.expr |= dKind
+}
+
 // Ins stages a new row, with a setter for every insertable column. A column
 // left unset is absent from the statement, so the database default applies;
 // a zero value that was set is written.
@@ -2255,6 +2312,8 @@ func (n *Ins) insertArgs(args []any) []any {
 			args = append(args, n.row.CreatedAt)
 		case 18:
 			args = append(args, n.row.UpdatedAt)
+		case 19:
+			args = append(args, n.row.Kind)
 		}
 	}
 	return args
@@ -2415,6 +2474,21 @@ func (n *Ins) AddUpdatedAtOnConflict(v int64) {
 	n.add |= iUpdatedAt
 }
 
+func (n *Ins) SetKind(v int16) {
+	n.row.Kind = v
+	n.set |= iKind
+	n.add &^= iKind
+}
+
+// AddKindOnConflict inserts v or, when an OnConflict target updates the
+// existing row, adds v to it in the same statement. Without a target, or
+// with DoNothing, it is SetKind.
+func (n *Ins) AddKindOnConflict(v int16) {
+	n.row.Kind = v
+	n.set |= iKind
+	n.add |= iKind
+}
+
 // The conflict encoding: 0 none, 1 DO NOTHING on any unique index,
 // 2+2*i target i DO UPDATE, 3+2*i target i DO NOTHING.
 const conflictAny = 1
@@ -2451,7 +2525,7 @@ var conflictSpecs = []string{
 
 // assignable is the columns target i may overwrite, given the mask.
 func assignable(i uint8, mask uint64) []string {
-	set := make([]string, 0, 18)
+	set := make([]string, 0, 19)
 	for j, bit := range assignBits[i] {
 		if mask&(1<<bit) != 0 {
 			set = append(set, assignNames[i][j])
@@ -2464,13 +2538,13 @@ func assignable(i uint8, mask uint64) []string {
 // of each column it may overwrite. An empty row is a target whose key
 // covers every updatable column.
 var assignBits = [2][]uint8{
-	{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18},
-	{3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18},
+	{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19},
+	{3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19},
 }
 
 var assignNames = [2][]string{
-	{"tenant_id", "name", "client_id", "credentials", "base_url", "channel_integration_id", "phone_number", "account_name", "cloud", "rate_limit_per_minute", "webhook_secret_hash", "webhook_base_url", "webhook_connected_at", "health", "health_since", "health_note", "created_at", "updated_at"},
-	{"client_id", "credentials", "base_url", "channel_integration_id", "phone_number", "account_name", "cloud", "rate_limit_per_minute", "webhook_secret_hash", "webhook_base_url", "webhook_connected_at", "health", "health_since", "health_note", "created_at", "updated_at"},
+	{"tenant_id", "name", "client_id", "credentials", "base_url", "channel_integration_id", "phone_number", "account_name", "cloud", "rate_limit_per_minute", "webhook_secret_hash", "webhook_base_url", "webhook_connected_at", "health", "health_since", "health_note", "created_at", "updated_at", "kind"},
+	{"client_id", "credentials", "base_url", "channel_integration_id", "phone_number", "account_name", "cloud", "rate_limit_per_minute", "webhook_secret_hash", "webhook_base_url", "webhook_connected_at", "health", "health_since", "health_note", "created_at", "updated_at", "kind"},
 }
 
 // OnConflictID upserts on the unique index over (id).
@@ -2534,6 +2608,8 @@ func assignAdded(c string, add uint64) (string, bool) {
 		return "\"created_at\" = \"whatsapp_providers\".\"created_at\" + EXCLUDED.\"created_at\"", add&iCreatedAt != 0
 	case "updated_at":
 		return "\"updated_at\" = \"whatsapp_providers\".\"updated_at\" + EXCLUDED.\"updated_at\"", add&iUpdatedAt != 0
+	case "kind":
+		return "\"kind\" = \"whatsapp_providers\".\"kind\" + EXCLUDED.\"kind\"", add&iKind != 0
 	}
 	return "", false
 }
@@ -2557,6 +2633,7 @@ var assignFor = map[string]string{
 	"health_note":            "\"health_note\" = EXCLUDED.\"health_note\"",
 	"created_at":             "\"created_at\" = EXCLUDED.\"created_at\"",
 	"updated_at":             "\"updated_at\" = EXCLUDED.\"updated_at\"",
+	"kind":                   "\"kind\" = EXCLUDED.\"kind\"",
 }
 
 func assignExcluded(c string) string { return assignFor[c] }
@@ -2644,7 +2721,7 @@ func Inserts() int { return insCache.Masks() }
 // the row back so database defaults land in r.
 func Insert(ctx context.Context, ex runtime.Executor, r *Row) error {
 	if Hooks.BeforeCreate != nil {
-		n := Ins{row: *r, set: 0x7ffff}
+		n := Ins{row: *r, set: 0xfffff}
 		if err := hooks.Apply(ctx, ex, Hooks.BeforeCreate, &n); err != nil {
 			return err
 		}
@@ -2657,7 +2734,7 @@ func Insert(ctx context.Context, ex runtime.Executor, r *Row) error {
 }
 
 func insertRow(ctx context.Context, ex runtime.Executor, r *Row) error {
-	args := make([]any, 0, 19)
+	args := make([]any, 0, 20)
 	args = append(args, r.ID)
 	args = append(args, r.TenantID)
 	args = append(args, r.Name)
@@ -2677,6 +2754,7 @@ func insertRow(ctx context.Context, ex runtime.Executor, r *Row) error {
 	args = append(args, r.HealthNote)
 	args = append(args, r.CreatedAt)
 	args = append(args, r.UpdatedAt)
+	args = append(args, r.Kind)
 	rows, err := ex.Query(ctx, insertSQL, args)
 	if err != nil {
 		return err
@@ -2722,13 +2800,14 @@ var copyCols = []string{
 	"health_note",
 	"created_at",
 	"updated_at",
+	"kind",
 }
 
 // rowSource walks a []Row for CopyFrom without copying any of it.
 type rowSource struct {
 	rows []Row
 	i    int
-	buf  [19]any
+	buf  [20]any
 }
 
 func (s *rowSource) Next() bool {
@@ -2759,6 +2838,7 @@ func (s *rowSource) Values() []any {
 	s.buf[16] = &r.HealthNote
 	s.buf[17] = &r.CreatedAt
 	s.buf[18] = &r.UpdatedAt
+	s.buf[19] = &r.Kind
 	return s.buf[:]
 }
 
@@ -2779,7 +2859,7 @@ func InsertAll(ctx context.Context, ex runtime.Executor, rows []Row) (int64, err
 func InsertOp(r Row) runtime.BatchOp {
 	const mask = 1<<nInsertable - 1 // every insertable column
 	st := stmtForInsertNoReturn(mask, 0, 0)
-	args := make([]any, 0, 19)
+	args := make([]any, 0, 20)
 	args = append(args, r.ID)
 	args = append(args, r.TenantID)
 	args = append(args, r.Name)
@@ -2799,6 +2879,7 @@ func InsertOp(r Row) runtime.BatchOp {
 	args = append(args, r.HealthNote)
 	args = append(args, r.CreatedAt)
 	args = append(args, r.UpdatedAt)
+	args = append(args, r.Kind)
 	return runtime.BatchOp{SQL: st.SQL, Args: args}
 }
 
@@ -3074,6 +3155,8 @@ func (m Mut) updateArgs(args []any) []any {
 			args = append(args, m.row.CreatedAt)
 		case 17:
 			args = append(args, m.row.UpdatedAt)
+		case 18:
+			args = append(args, m.row.Kind)
 		}
 	}
 	return args

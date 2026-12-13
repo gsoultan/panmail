@@ -1,6 +1,7 @@
 package usecases
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -14,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	qontak "github.com/gsoultan/qontak-sdk"
 
+	"github.com/gsoultan/panmail/internal/whatsapp/channels"
 	"github.com/gsoultan/panmail/internal/whatsapp/entities"
 	"github.com/gsoultan/panmail/internal/whatsapp/repositories"
 )
@@ -26,11 +28,25 @@ const (
 	maxRatePerMin   = 6_000
 )
 
-// WebhookPath is where Qontak's webhooks arrive:
-// WebhookPath + "<provider id>/<secret>".
+// WebhookPath is where the providers' webhooks arrive:
+// WebhookPath + "<provider id>/<secret>". Twilio's status callbacks come to
+// WebhookPath + "<provider id>/status", signed by the auth token.
 const WebhookPath = "/hooks/whatsapp/"
 
-// Providers manages a tenant's Qontak numbers.
+// StatusSegment is the last path segment of Twilio's status callbacks.
+const StatusSegment = "status"
+
+// StatusURL is where Twilio reports the status of a provider's messages,
+// or "" without a public base URL.
+func StatusURL(publicURL, providerID string) string {
+	base := strings.TrimRight(strings.TrimSpace(publicURL), "/")
+	if base == "" {
+		return ""
+	}
+	return base + WebhookPath + providerID + "/" + StatusSegment
+}
+
+// Providers manages a tenant's WhatsApp numbers.
 type Providers struct {
 	repo                repositories.Repository
 	gateway             *Gateway
@@ -59,54 +75,68 @@ type Number struct {
 	Cloud                bool
 }
 
-// Credentials are Mekari API credentials to try before they are saved.
+// Credentials are API credentials to try before they are saved. What
+// ClientID and ClientSecret hold depends on Kind (see entities.Provider).
 type Credentials struct {
+	Kind         entities.Kind
 	ClientID     string
 	ClientSecret string
 	BaseURL      string
 }
 
-// Discover lists the WhatsApp numbers of a stored provider's organization
-// (providerID) or of credentials not saved yet.
+// Discover lists the WhatsApp numbers of a stored provider's account
+// (providerID) or of credentials not saved yet. Twilio lists none: its
+// sender number is typed in.
 func (u *Providers) Discover(ctx context.Context, tenantID, providerID string, creds Credentials) ([]Number, error) {
 	var (
-		c   *qontak.Client
-		err error
+		d    channels.Driver
+		kind = creds.Kind.Or0()
+		err  error
 	)
 	if providerID != "" {
 		p, err := u.withSecret(ctx, tenantID, providerID)
 		if err != nil {
 			return nil, err
 		}
-		if c, err = u.gateway.Client(p); err != nil {
+		kind = p.Kind.Or0()
+		if d, err = u.gateway.Driver(p); err != nil {
 			return nil, err
 		}
 	} else {
+		if !kind.Valid() {
+			return nil, invalid("kind must be QONTAK, META or TWILIO")
+		}
 		if creds.ClientID == "" || creds.ClientSecret == "" {
 			return nil, invalid("give a provider_id, or a client_id and client_secret")
 		}
-		if c, err = u.gateway.Draft(strings.TrimSpace(creds.ClientID), creds.ClientSecret, strings.TrimSpace(creds.BaseURL)); err != nil {
+		creds.ClientID, creds.BaseURL, creds.Kind = strings.TrimSpace(creds.ClientID), strings.TrimSpace(creds.BaseURL), kind
+		if d, err = u.gateway.Draft(creds); err != nil {
 			return nil, err
 		}
 	}
 	ctx, cancel := withTimeout(ctx)
 	defer cancel()
-	list, err := c.ListWhatsAppIntegrations(ctx)
+	list, err := d.Numbers(ctx)
+	if errors.Is(err, channels.ErrCannotList) {
+		return nil, invalid("%s", err.Error())
+	}
 	if err != nil {
-		return nil, &QontakError{Err: err}
+		return nil, providerError(kind, err)
 	}
 	out := make([]Number, len(list))
-	for i, in := range list {
-		out[i] = numberOf(in)
+	for i, n := range list {
+		out[i] = numberOf(n)
 	}
 	return out, nil
 }
 
-func numberOf(in qontak.Integration) Number {
-	return Number{
-		ChannelIntegrationID: in.ID, PhoneNumber: Digits(in.Settings.ServerWaID),
-		AccountName: in.Settings.AccountName, Cloud: in.Cloud(),
-	}
+func numberOf(n channels.Number) Number {
+	return Number{ChannelIntegrationID: n.SenderID, PhoneNumber: n.PhoneNumber, AccountName: n.AccountName, Cloud: n.Cloud}
+}
+
+// providerError wraps an API's refusal with the API's name.
+func providerError(kind entities.Kind, err error) error {
+	return &ProviderError{API: kind.Label(), Err: err}
 }
 
 // List returns the tenant's providers, without their secrets.
@@ -139,11 +169,23 @@ func (u *Providers) withSecret(ctx context.Context, tenantID, id string) (*entit
 
 // normalise checks and trims the settings an administrator edits.
 func (u *Providers) normalise(p *entities.Provider) error {
+	p.Kind = p.Kind.Or0()
 	p.Name = strings.TrimSpace(p.Name)
 	p.ClientID = strings.TrimSpace(p.ClientID)
 	p.BaseURL = strings.TrimRight(strings.TrimSpace(p.BaseURL), "/")
 	p.ChannelIntegrationID = strings.TrimSpace(p.ChannelIntegrationID)
+	if p.Kind == entities.KindTwilio {
+		// Twilio's sender is a number; keep it the way statuses name it.
+		p.ChannelIntegrationID = Digits(p.ChannelIntegrationID)
+	}
+	if p.Kind != entities.KindMeta {
+		p.SigningSecret = ""
+	}
 	switch {
+	case !p.Kind.Valid():
+		return invalid("kind must be QONTAK, META or TWILIO")
+	case len(p.SigningSecret) > maxClientSecret:
+		return invalid("signing_secret is too long")
 	case p.Name == "" || utf8.RuneCountInString(p.Name) > maxProviderName || !utf8.ValidString(p.Name):
 		return invalid("name is required and must be at most %d characters", maxProviderName)
 	case p.ClientID == "" || len(p.ClientID) > maxClientID:
@@ -153,33 +195,32 @@ func (u *Providers) normalise(p *entities.Provider) error {
 	case p.ChannelIntegrationID == "":
 		return invalid("channel_integration_id is required: pick the WhatsApp number to send from")
 	case p.RateLimitPerMinute < 0 || p.RateLimitPerMinute > maxRatePerMin:
-		return invalid("rate_limit_per_minute must be between 0 (Qontak's 100) and %d", maxRatePerMin)
+		return invalid("rate_limit_per_minute must be between 0 (the default, 100) and %d", maxRatePerMin)
 	}
-	return u.gateway.CheckBaseURL(p.BaseURL)
+	return u.gateway.CheckBaseURL(p.Kind, p.BaseURL)
 }
 
-// lookUp asks Qontak for the provider's number and fills in what it says.
+// lookUp asks the API for the provider's number and fills in what it says.
 // It is how credentials are checked.
 func (u *Providers) lookUp(ctx context.Context, p *entities.Provider) error {
-	c, err := u.gateway.Draft(p.ClientID, p.ClientSecret, p.BaseURL)
+	d, err := u.gateway.Draft(credentialsOf(p))
 	if err != nil {
 		return err
 	}
 	ctx, cancel := withTimeout(ctx)
 	defer cancel()
-	in, err := c.GetIntegration(ctx, p.ChannelIntegrationID)
+	n, err := d.LookUp(ctx, p.ChannelIntegrationID)
 	if err != nil {
-		return &InvalidError{Err: &QontakError{Err: err}}
+		if isValidation(err) {
+			return invalid("%s", err.Error())
+		}
+		return &InvalidError{Err: providerError(p.Kind, err)}
 	}
-	if !in.IsWhatsApp() {
-		return invalid("channel integration %s is %q, not a WhatsApp number", in.ID, in.TargetChannel)
-	}
-	n := numberOf(in)
 	p.PhoneNumber, p.AccountName, p.Cloud = n.PhoneNumber, n.AccountName, n.Cloud
 	return nil
 }
 
-// Create checks the credentials and the number with Qontak and stores the
+// Create checks the credentials and the number with the API and stores the
 // provider.
 func (u *Providers) Create(ctx context.Context, tenantID string, in *entities.Provider) (*entities.Provider, error) {
 	if !u.encryptionAvailable {
@@ -192,6 +233,9 @@ func (u *Providers) Create(ctx context.Context, tenantID string, in *entities.Pr
 	}
 	if p.ClientSecret == "" {
 		return nil, invalid("client_secret is required")
+	}
+	if p.Kind == entities.KindMeta && p.SigningSecret == "" {
+		return nil, invalid("signing_secret is required: the Meta app's secret, which signs its webhooks")
 	}
 	if err := u.lookUp(ctx, &p); err != nil {
 		return nil, err
@@ -206,12 +250,13 @@ func (u *Providers) Create(ctx context.Context, tenantID string, in *entities.Pr
 		}
 		return nil, err
 	}
-	p.ClientSecret = ""
+	p.ClientSecret, p.SigningSecret = "", ""
 	return &p, nil
 }
 
 // Update changes a provider. An empty secret keeps the stored one. A change
-// of credentials, gateway or number is checked with Qontak first.
+// of credentials, gateway or number is checked with the API first. The kind
+// does not change: a provider of another API is a new provider.
 func (u *Providers) Update(ctx context.Context, tenantID string, in *entities.Provider) (*entities.Provider, error) {
 	cur, err := u.withSecret(ctx, tenantID, in.ID)
 	if err != nil {
@@ -219,14 +264,25 @@ func (u *Providers) Update(ctx context.Context, tenantID string, in *entities.Pr
 	}
 	p := *in
 	p.TenantID = tenantID
+	if p.Kind != 0 && p.Kind.Or0() != cur.Kind.Or0() {
+		return nil, invalid("kind cannot change; add a new provider for %s", p.Kind.Label())
+	}
+	p.Kind = cur.Kind
 	if err := u.normalise(&p); err != nil {
 		return nil, err
 	}
-	if p.ClientSecret != "" && !u.encryptionAvailable {
+	if (p.ClientSecret != "" || p.SigningSecret != "") && !u.encryptionAvailable {
 		return nil, ErrEncryptionUnavailable
 	}
-	changed := p.ClientSecret != "" || p.ClientID != cur.ClientID || p.BaseURL != cur.BaseURL ||
-		p.ChannelIntegrationID != cur.ChannelIntegrationID
+	signingChanged := p.SigningSecret != "" && p.SigningSecret != cur.SigningSecret
+	if p.ClientSecret != "" || signingChanged {
+		// The two secrets are sealed together: a change of one keeps the
+		// other.
+		p.ClientSecret = cmp.Or(p.ClientSecret, cur.ClientSecret)
+		p.SigningSecret = cmp.Or(p.SigningSecret, cur.SigningSecret)
+	}
+	changed := (p.ClientSecret != "" && p.ClientSecret != cur.ClientSecret) || p.ClientID != cur.ClientID ||
+		p.BaseURL != cur.BaseURL || p.ChannelIntegrationID != cur.ChannelIntegrationID
 	if changed {
 		check := p
 		if check.ClientSecret == "" {
@@ -253,7 +309,7 @@ func (u *Providers) Update(ctx context.Context, tenantID string, in *entities.Pr
 		u.worker.markHealthy(ctx, &p)
 		p.Health, p.HealthSince, p.HealthNote = entities.HealthHealthy, p.UpdatedAt, ""
 	}
-	p.ClientSecret = ""
+	p.ClientSecret, p.SigningSecret = "", ""
 	return &p, nil
 }
 
@@ -286,7 +342,7 @@ type VerifyResult struct {
 	Provider *entities.Provider
 }
 
-// Verify asks Qontak for the provider's number. A provider that passes is
+// Verify asks the API for the provider's number. A provider that passes is
 // marked healthy and its waiting sends resume.
 func (u *Providers) Verify(ctx context.Context, tenantID, id string) (*VerifyResult, error) {
 	p, err := u.withSecret(ctx, tenantID, id)
@@ -297,7 +353,7 @@ func (u *Providers) Verify(ctx context.Context, tenantID, id string) (*VerifyRes
 	if err := u.lookUp(ctx, &check); err != nil {
 		var inv *InvalidError
 		if errors.As(err, &inv) {
-			p.ClientSecret = ""
+			p.ClientSecret, p.SigningSecret = "", ""
 			return &VerifyResult{Message: inv.Error(), Provider: p}, nil
 		}
 		return nil, err
@@ -306,14 +362,30 @@ func (u *Providers) Verify(ctx context.Context, tenantID, id string) (*VerifyRes
 		u.worker.markHealthy(ctx, p)
 		p.Health, p.HealthSince, p.HealthNote = entities.HealthHealthy, u.now().UTC(), ""
 	}
-	p.ClientSecret = ""
-	return &VerifyResult{OK: true, Message: "Qontak accepted these credentials for " + check.PhoneNumber + ".", Provider: p}, nil
+	p.ClientSecret, p.SigningSecret = "", ""
+	return &VerifyResult{OK: true, Message: p.Kind.Label() + " accepted these credentials for " + check.PhoneNumber + ".", Provider: p}, nil
 }
 
-// ConnectWebhooks points the organization's Qontak webhooks at this
-// gateway, under a new secret. Qontak calls the URL once to check it, so
-// the gateway must be reachable at its public URL.
-func (u *Providers) ConnectWebhooks(ctx context.Context, tenantID, id string) (*entities.Provider, error) {
+// WebhookSetup is a provider's webhook address, under a new secret.
+type WebhookSetup struct {
+	Provider *entities.Provider
+	// URL is the callback address. For Meta and Twilio the administrator
+	// pastes it into the API's console; Qontak was told it already.
+	URL string
+	// VerifyToken is what Meta's console asks for with the URL. Empty for
+	// the others.
+	VerifyToken string
+	// StatusURL is where Twilio reports statuses; Panmail names it on each
+	// message, so it needs no setting.
+	StatusURL string
+}
+
+// ConnectWebhooks gives the provider a webhook URL under a new secret. For
+// Qontak it points the organization's webhooks at it, and Qontak calls the
+// URL once to check it, so the gateway must be reachable at its public URL.
+// Meta and Twilio have no API for it here: the URL comes back to paste into
+// their consoles, and the old URL stops working.
+func (u *Providers) ConnectWebhooks(ctx context.Context, tenantID, id string) (*WebhookSetup, error) {
 	p, err := u.withSecret(ctx, tenantID, id)
 	if err != nil {
 		return nil, err
@@ -328,16 +400,36 @@ func (u *Providers) ConnectWebhooks(ctx context.Context, tenantID, id string) (*
 		return nil, err
 	}
 	hook := base + WebhookPath + p.ID + "/" + secret
+	setup := &WebhookSetup{Provider: p, URL: hook}
+	now := u.now().UTC()
+	switch p.Kind.Or0() {
+	case entities.KindMeta:
+		setup.VerifyToken = secret
+	case entities.KindTwilio:
+		setup.StatusURL = StatusURL(base, p.ID)
+	default:
+		if err := u.connectQontak(ctx, p, base, secret, hook); err != nil {
+			return nil, err
+		}
+	}
+	if err := u.repo.SetWebhook(ctx, tenantID, p.ID, HashSecret(secret), base, now); err != nil {
+		return nil, err
+	}
+	p.WebhookSecretHash, p.WebhookBaseURL, p.WebhookConnectedAt = HashSecret(secret), base, now
+	p.ClientSecret, p.SigningSecret = "", ""
+	return setup, nil
+}
+
+func (u *Providers) connectQontak(ctx context.Context, p *entities.Provider, base, secret, hook string) error {
 	c, err := u.gateway.Client(p)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	// The hash is stored first: Qontak checks the URL while it is being set.
 	// A failure below leaves the old URL in Qontak with a secret Panmail no
 	// longer accepts, until the administrator connects again.
-	now := u.now().UTC()
-	if err := u.repo.SetWebhook(ctx, tenantID, p.ID, HashSecret(secret), base, time.Time{}); err != nil {
-		return nil, err
+	if err := u.repo.SetWebhook(ctx, p.TenantID, p.ID, HashSecret(secret), base, time.Time{}); err != nil {
+		return err
 	}
 	cctx, cancel := withTimeout(ctx)
 	defer cancel()
@@ -345,17 +437,12 @@ func (u *Providers) ConnectWebhooks(ctx context.Context, tenantID, id string) (*
 		ReceiveMessageFromAgent: true, ReceiveMessageFromCustomer: true,
 		BroadcastLogStatus: true, StatusMessage: true, URL: hook,
 	}); err != nil {
-		return nil, &QontakError{Err: err}
+		return &ProviderError{Err: err}
 	}
 	if _, err := c.SetWABAInteractions(cctx, true, hook); err != nil {
-		return nil, &QontakError{Err: err}
+		return &ProviderError{Err: err}
 	}
-	if err := u.repo.SetWebhook(ctx, tenantID, p.ID, HashSecret(secret), base, now); err != nil {
-		return nil, err
-	}
-	p.WebhookSecretHash, p.WebhookBaseURL, p.WebhookConnectedAt = HashSecret(secret), base, now
-	p.ClientSecret = ""
-	return p, nil
+	return nil
 }
 
 // newSecret is a webhook secret: 32 random bytes, hex.

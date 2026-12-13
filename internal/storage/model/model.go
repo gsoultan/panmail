@@ -747,10 +747,12 @@ type WhatsappProvider struct {
 	HealthNote           string
 	CreatedAt            int64
 	UpdatedAt            int64
+	Kind                 int16
 }
 
 func (m *WhatsappProvider) Schema(t *storm.Table) {
 	t.PrimaryKey(&m.ID)
+	t.Col(&m.Kind).Default("1")
 	t.Col(&m.BaseURL).Default("''::text")
 	t.Col(&m.PhoneNumber).Default("''::text")
 	t.Col(&m.AccountName).Default("''::text")

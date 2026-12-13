@@ -1,5 +1,4 @@
-// Package services exposes WhatsApp over Connect, and takes Qontak's
-// webhooks over plain HTTP.
+// Package services exposes WhatsApp over Connect.
 //
 // Access is decided by the RBAC interceptor from the procedure table in
 // internal/auth/middlewares/policy.go. The tenant is always the one the
@@ -13,12 +12,12 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	qontak "github.com/gsoultan/qontak-sdk"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	panmailv1 "github.com/gsoultan/panmail/api/panmail/v1"
 	"github.com/gsoultan/panmail/api/panmail/v1/panmailv1connect"
 	authmiddlewares "github.com/gsoultan/panmail/internal/auth/middlewares"
+	"github.com/gsoultan/panmail/internal/whatsapp/channels"
 	"github.com/gsoultan/panmail/internal/whatsapp/entities"
 	"github.com/gsoultan/panmail/internal/whatsapp/usecases"
 )
@@ -39,7 +38,7 @@ func NewWhatsAppService(providers *usecases.Providers, templates *usecases.Templ
 func mapError(err error) error {
 	var (
 		inv *usecases.InvalidError
-		qe  *usecases.QontakError
+		qe  *usecases.ProviderError
 	)
 	switch {
 	case errors.As(err, &inv):
@@ -83,7 +82,7 @@ func tenant(ctx context.Context) string { return authmiddlewares.GetTenantID(ctx
 
 func providerToProto(p *entities.Provider) *panmailv1.WhatsAppProvider {
 	return &panmailv1.WhatsAppProvider{
-		Id: p.ID, Name: p.Name, ClientId: p.ClientID, BaseUrl: p.BaseURL,
+		Id: p.ID, Name: p.Name, Kind: panmailv1.WhatsAppProviderKind(p.Kind.Or0()), ClientId: p.ClientID, BaseUrl: p.BaseURL,
 		ChannelIntegrationId: p.ChannelIntegrationID, PhoneNumber: p.PhoneNumber,
 		AccountName: p.AccountName, Cloud: p.Cloud, RateLimitPerMinute: int32(p.RateLimitPerMinute),
 		WebhookConnected: !p.WebhookConnectedAt.IsZero(), WebhookConnectedAt: ts(p.WebhookConnectedAt),
@@ -95,7 +94,8 @@ func providerToProto(p *entities.Provider) *panmailv1.WhatsAppProvider {
 
 func providerFromProto(in *panmailv1.WhatsAppProvider) *entities.Provider {
 	return &entities.Provider{
-		ID: in.GetId(), Name: in.GetName(), ClientID: in.GetClientId(), ClientSecret: in.GetClientSecret(),
+		ID: in.GetId(), Name: in.GetName(), Kind: entities.Kind(in.GetKind()),
+		ClientID: in.GetClientId(), ClientSecret: in.GetClientSecret(), SigningSecret: in.GetSigningSecret(),
 		BaseURL: in.GetBaseUrl(), ChannelIntegrationID: in.GetChannelIntegrationId(),
 		RateLimitPerMinute: int(in.GetRateLimitPerMinute()),
 	}
@@ -104,7 +104,7 @@ func providerFromProto(in *panmailv1.WhatsAppProvider) *entities.Provider {
 func (s *whatsAppService) DiscoverWhatsAppNumbers(ctx context.Context, req *connect.Request[panmailv1.DiscoverWhatsAppNumbersRequest]) (*connect.Response[panmailv1.DiscoverWhatsAppNumbersResponse], error) {
 	m := req.Msg
 	nums, err := s.providers.Discover(ctx, tenant(ctx), m.GetProviderId(), usecases.Credentials{
-		ClientID: m.GetClientId(), ClientSecret: m.GetClientSecret(), BaseURL: m.GetBaseUrl(),
+		Kind: entities.Kind(m.GetKind()), ClientID: m.GetClientId(), ClientSecret: m.GetClientSecret(), BaseURL: m.GetBaseUrl(),
 	})
 	if err != nil {
 		return nil, mapError(err)
@@ -184,12 +184,15 @@ func (s *whatsAppService) VerifyWhatsAppProvider(ctx context.Context, req *conne
 }
 
 func (s *whatsAppService) ConnectWhatsAppWebhooks(ctx context.Context, req *connect.Request[panmailv1.ConnectWhatsAppWebhooksRequest]) (*connect.Response[panmailv1.ConnectWhatsAppWebhooksResponse], error) {
-	p, err := s.providers.ConnectWebhooks(ctx, tenant(ctx), req.Msg.GetProviderId())
+	setup, err := s.providers.ConnectWebhooks(ctx, tenant(ctx), req.Msg.GetProviderId())
 	if err != nil {
 		return nil, mapError(err)
 	}
+	p := setup.Provider
 	slog.Info("whatsapp webhooks connected", "tenant_id", tenant(ctx), "provider_id", p.ID, "base_url", p.WebhookBaseURL)
-	return connect.NewResponse(&panmailv1.ConnectWhatsAppWebhooksResponse{Provider: providerToProto(p)}), nil
+	return connect.NewResponse(&panmailv1.ConnectWhatsAppWebhooksResponse{
+		Provider: providerToProto(p), WebhookUrl: setup.URL, VerifyToken: setup.VerifyToken, StatusUrl: setup.StatusURL,
+	}), nil
 }
 
 // --- templates --------------------------------------------------------------
@@ -275,10 +278,10 @@ func (s *whatsAppService) SendWhatsApp(ctx context.Context, req *connect.Request
 		in.Recipients = append(in.Recipients, usecases.Recipient{Number: r.GetNumber(), Name: r.GetName(), Values: r.GetValues()})
 	}
 	for _, h := range m.GetHeaderParams() {
-		in.HeaderParams = append(in.HeaderParams, qontak.KeyValue{Key: h.GetKey(), Value: h.GetValue()})
+		in.HeaderParams = append(in.HeaderParams, channels.KeyValue{Key: h.GetKey(), Value: h.GetValue()})
 	}
 	for _, b := range m.GetButtons() {
-		in.Buttons = append(in.Buttons, qontak.ButtonParam{Index: b.GetIndex(), Type: b.GetType(), Value: b.GetValue()})
+		in.Buttons = append(in.Buttons, channels.Button{Index: b.GetIndex(), Type: b.GetType(), Value: b.GetValue()})
 	}
 	res, err := s.sends.Send(ctx, tenant(ctx), in)
 	if err != nil {

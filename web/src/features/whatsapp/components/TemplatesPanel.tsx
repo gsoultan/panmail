@@ -38,7 +38,7 @@ export const TemplatesPanel: React.FC = () => {
     mutationFn: () => whatsappService.syncTemplates(providerId!),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ['whatsapp-templates'] });
-      notifications.show({ title: 'Templates synced', message: `${r.templates.length} template(s) from Qontak.`, color: 'green' });
+      notifications.show({ title: 'Templates synced', message: `${r.templates.length} template(s) from the provider.`, color: 'green' });
     },
     onError: fail('Could not sync templates'),
   });
@@ -72,7 +72,7 @@ export const TemplatesPanel: React.FC = () => {
         <Group>
           <Button variant="default" leftSection={<IconRefresh size={16} />} disabled={!providerId}
             loading={sync.isPending} onClick={() => sync.mutate()}>
-            Sync from Qontak
+            Sync from provider
           </Button>
           <Button leftSection={<IconPlus size={16} />} disabled={!providerId} onClick={() => setDraft({ ...emptyDraft })}>
             New template
@@ -96,7 +96,7 @@ export const TemplatesPanel: React.FC = () => {
         <Table.Tbody>
           {templates.length === 0 && (
             <Table.Tr><Table.Td colSpan={6}><Text c="dimmed" ta="center" py="md">
-              {isLoading ? 'Loading…' : 'No templates yet. Sync to fetch the ones made in Qontak.'}
+              {isLoading ? 'Loading…' : 'No templates yet. Sync to fetch the ones made with your provider.'}
             </Text></Table.Td></Table.Tr>
           )}
           {templates.map((t) => (

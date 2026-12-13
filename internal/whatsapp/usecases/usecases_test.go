@@ -120,6 +120,12 @@ func (e *env) provider() *entities.Provider {
 	return p
 }
 
+// hook posts body to providerID's webhook URL under secret, as Qontak does.
+func (e *env) hook(ctx context.Context, providerID, secret string, body []byte) error {
+	_, err := e.inbox.HandleWebhook(ctx, providerID, secret, WebhookCall{Method: "POST", Body: body})
+	return err
+}
+
 func recipients(numbers ...string) []Recipient {
 	out := make([]Recipient, len(numbers))
 	for i, n := range numbers {
@@ -172,8 +178,13 @@ func TestBaseURLIsLimitedToMekari(t *testing.T) {
 		"http://api.mekari.com": false, "https://evil.example/qontak": false, "https://mekari.com.evil.example": false,
 		"https://api.mekari.com:8443/x": false,
 	} {
-		if err := g.CheckBaseURL(raw); (err == nil) != ok {
+		if err := g.CheckBaseURL(entities.KindQontak, raw); (err == nil) != ok {
 			t.Errorf("CheckBaseURL(%q) = %v", raw, err)
+		}
+	}
+	for _, k := range []entities.Kind{entities.KindMeta, entities.KindTwilio} {
+		if err := g.CheckBaseURL(k, "https://api.mekari.com/qontak/chat/v1"); err == nil {
+			t.Errorf("%s took a base URL", k.Label())
 		}
 	}
 }
@@ -426,13 +437,13 @@ func TestWebhooksNeedAPublicURLAndTheSecret(t *testing.T) {
 	}
 	e.publicURL = "https://panmail.example"
 	secret := connect(t, e, p)
-	if err := e.inbox.HandleWebhook(ctx, p.ID, "wrong", qontaktest.Verify()); !errors.Is(err, ErrWebhookRefused) {
+	if err := e.hook(ctx, p.ID, "wrong", qontaktest.Verify()); !errors.Is(err, ErrWebhookRefused) {
 		t.Errorf("wrong secret: %v", err)
 	}
-	if err := e.inbox.HandleWebhook(ctx, storetest.ID("other"), secret, qontaktest.Verify()); !errors.Is(err, ErrWebhookRefused) {
+	if err := e.hook(ctx, storetest.ID("other"), secret, qontaktest.Verify()); !errors.Is(err, ErrWebhookRefused) {
 		t.Errorf("wrong provider: %v", err)
 	}
-	if err := e.inbox.HandleWebhook(ctx, p.ID, secret, qontaktest.Verify()); err != nil {
+	if err := e.hook(ctx, p.ID, secret, qontaktest.Verify()); err != nil {
 		t.Errorf("verify call: %v", err)
 	}
 	got, _ := e.providers.Get(ctx, storetest.TenantA, p.ID)
@@ -451,7 +462,7 @@ func TestInboxReceivesAndRepliesWithinTheWindow(t *testing.T) {
 	at := e.clock.now()
 	body := qontaktest.CustomerMessage("room-1", "msg-1", "628110001", "Budi", "Is my order ready?", false, at)
 	for range 2 { // Qontak may call twice.
-		if err := e.inbox.HandleWebhook(ctx, p.ID, secret, body); err != nil {
+		if err := e.hook(ctx, p.ID, secret, body); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -478,7 +489,7 @@ func TestInboxReceivesAndRepliesWithinTheWindow(t *testing.T) {
 	if len(sess) != 1 || sess[0].Form["room_id"] != "room-1" || sess[0].Form["text"] != "Yes, it ships today." {
 		t.Fatalf("session sends = %+v", sess)
 	}
-	if err := e.inbox.HandleWebhook(ctx, p.ID, secret, qontaktest.MessageStatus("room-1", reply.QontakID, "read", at)); err != nil {
+	if err := e.hook(ctx, p.ID, secret, qontaktest.MessageStatus("room-1", reply.QontakID, "read", at)); err != nil {
 		t.Fatal(err)
 	}
 	_, msgs, _ := e.inbox.Messages(ctx, storetest.TenantA, c.ID, 0, time.Time{})
@@ -507,7 +518,7 @@ func TestStatusAndTemplateWebhooks(t *testing.T) {
 	e.worker.RunOnce(ctx)
 	_, ds, _ := e.sends.Get(ctx, storetest.TenantA, res.Message.ID)
 
-	if err := e.inbox.HandleWebhook(ctx, p.ID, secret, qontaktest.BroadcastStatus(ds[0].BroadcastID, "log-1", "+628110001", "failed", "Message undeliverable", e.clock.now())); err != nil {
+	if err := e.hook(ctx, p.ID, secret, qontaktest.BroadcastStatus(ds[0].BroadcastID, "log-1", "+628110001", "failed", "Message undeliverable", e.clock.now())); err != nil {
 		t.Fatal(err)
 	}
 	_, ds, _ = e.sends.Get(ctx, storetest.TenantA, res.Message.ID)
@@ -518,7 +529,7 @@ func TestStatusAndTemplateWebhooks(t *testing.T) {
 		t.Errorf("status events = %+v", got)
 	}
 
-	if err := e.inbox.HandleWebhook(ctx, p.ID, secret, qontaktest.TemplateStatus("tpl-2", "promo", "APPROVED")); err != nil {
+	if err := e.hook(ctx, p.ID, secret, qontaktest.TemplateStatus("tpl-2", "promo", "APPROVED")); err != nil {
 		t.Fatal(err)
 	}
 	if tpl, _ := e.repo.GetTemplate(ctx, storetest.TenantA, p.ID, "tpl-2"); tpl == nil || !tpl.Approved() || tpl.Variables != 1 {

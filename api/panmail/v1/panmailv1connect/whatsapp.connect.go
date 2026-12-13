@@ -109,16 +109,20 @@ type WhatsAppServiceClient interface {
 	CreateWhatsAppProvider(context.Context, *connect.Request[v1.CreateWhatsAppProviderRequest]) (*connect.Response[v1.CreateWhatsAppProviderResponse], error)
 	UpdateWhatsAppProvider(context.Context, *connect.Request[v1.UpdateWhatsAppProviderRequest]) (*connect.Response[v1.UpdateWhatsAppProviderResponse], error)
 	DeleteWhatsAppProvider(context.Context, *connect.Request[v1.DeleteWhatsAppProviderRequest]) (*connect.Response[v1.DeleteWhatsAppProviderResponse], error)
-	// VerifyWhatsAppProvider checks the credentials and the number with Qontak.
+	// VerifyWhatsAppProvider checks the credentials and the number with the
+	// provider's API.
 	VerifyWhatsAppProvider(context.Context, *connect.Request[v1.VerifyWhatsAppProviderRequest]) (*connect.Response[v1.VerifyWhatsAppProviderResponse], error)
-	// ConnectWhatsAppWebhooks points the Qontak organization's webhooks at
-	// Panmail, so incoming messages, delivery statuses and template reviews
-	// arrive. Qontak keeps one webhook URL per organization: this replaces
-	// whatever URL was set before.
+	// ConnectWhatsAppWebhooks gives the provider a webhook URL under a new
+	// secret, so incoming messages, delivery statuses and template reviews
+	// arrive. For Qontak it points the organization's webhooks at Panmail
+	// (Qontak keeps one URL per organization: this replaces whatever was set
+	// before). For Meta and Twilio the answer carries the URL, and Meta's
+	// verify token, to paste into their consoles.
 	ConnectWhatsAppWebhooks(context.Context, *connect.Request[v1.ConnectWhatsAppWebhooksRequest]) (*connect.Response[v1.ConnectWhatsAppWebhooksResponse], error)
-	// ListWhatsAppTemplates reads the templates Panmail last copied from Qontak.
+	// ListWhatsAppTemplates reads the templates Panmail last copied from the
+	// provider's API.
 	ListWhatsAppTemplates(context.Context, *connect.Request[v1.ListWhatsAppTemplatesRequest]) (*connect.Response[v1.ListWhatsAppTemplatesResponse], error)
-	// SyncWhatsAppTemplates copies the provider's templates from Qontak again.
+	// SyncWhatsAppTemplates copies the provider's templates from its API again.
 	SyncWhatsAppTemplates(context.Context, *connect.Request[v1.SyncWhatsAppTemplatesRequest]) (*connect.Response[v1.SyncWhatsAppTemplatesResponse], error)
 	// CreateWhatsAppTemplate submits a template for Meta's review.
 	CreateWhatsAppTemplate(context.Context, *connect.Request[v1.CreateWhatsAppTemplateRequest]) (*connect.Response[v1.CreateWhatsAppTemplateResponse], error)
@@ -421,16 +425,20 @@ type WhatsAppServiceHandler interface {
 	CreateWhatsAppProvider(context.Context, *connect.Request[v1.CreateWhatsAppProviderRequest]) (*connect.Response[v1.CreateWhatsAppProviderResponse], error)
 	UpdateWhatsAppProvider(context.Context, *connect.Request[v1.UpdateWhatsAppProviderRequest]) (*connect.Response[v1.UpdateWhatsAppProviderResponse], error)
 	DeleteWhatsAppProvider(context.Context, *connect.Request[v1.DeleteWhatsAppProviderRequest]) (*connect.Response[v1.DeleteWhatsAppProviderResponse], error)
-	// VerifyWhatsAppProvider checks the credentials and the number with Qontak.
+	// VerifyWhatsAppProvider checks the credentials and the number with the
+	// provider's API.
 	VerifyWhatsAppProvider(context.Context, *connect.Request[v1.VerifyWhatsAppProviderRequest]) (*connect.Response[v1.VerifyWhatsAppProviderResponse], error)
-	// ConnectWhatsAppWebhooks points the Qontak organization's webhooks at
-	// Panmail, so incoming messages, delivery statuses and template reviews
-	// arrive. Qontak keeps one webhook URL per organization: this replaces
-	// whatever URL was set before.
+	// ConnectWhatsAppWebhooks gives the provider a webhook URL under a new
+	// secret, so incoming messages, delivery statuses and template reviews
+	// arrive. For Qontak it points the organization's webhooks at Panmail
+	// (Qontak keeps one URL per organization: this replaces whatever was set
+	// before). For Meta and Twilio the answer carries the URL, and Meta's
+	// verify token, to paste into their consoles.
 	ConnectWhatsAppWebhooks(context.Context, *connect.Request[v1.ConnectWhatsAppWebhooksRequest]) (*connect.Response[v1.ConnectWhatsAppWebhooksResponse], error)
-	// ListWhatsAppTemplates reads the templates Panmail last copied from Qontak.
+	// ListWhatsAppTemplates reads the templates Panmail last copied from the
+	// provider's API.
 	ListWhatsAppTemplates(context.Context, *connect.Request[v1.ListWhatsAppTemplatesRequest]) (*connect.Response[v1.ListWhatsAppTemplatesResponse], error)
-	// SyncWhatsAppTemplates copies the provider's templates from Qontak again.
+	// SyncWhatsAppTemplates copies the provider's templates from its API again.
 	SyncWhatsAppTemplates(context.Context, *connect.Request[v1.SyncWhatsAppTemplatesRequest]) (*connect.Response[v1.SyncWhatsAppTemplatesResponse], error)
 	// CreateWhatsAppTemplate submits a template for Meta's review.
 	CreateWhatsAppTemplate(context.Context, *connect.Request[v1.CreateWhatsAppTemplateRequest]) (*connect.Response[v1.CreateWhatsAppTemplateResponse], error)

@@ -12,6 +12,7 @@ import (
 
 	qontak "github.com/gsoultan/qontak-sdk"
 
+	"github.com/gsoultan/panmail/internal/whatsapp/channels"
 	"github.com/gsoultan/panmail/internal/whatsapp/entities"
 	"github.com/gsoultan/panmail/internal/whatsapp/repositories"
 )
@@ -30,7 +31,7 @@ var templateName = regexp.MustCompile(`^[a-z0-9_]+$`)
 // templateCategories are the categories Meta takes.
 var templateCategories = []string{"MARKETING", "UTILITY", "AUTHENTICATION"}
 
-// Templates copies a provider's templates from Qontak and submits new ones.
+// Templates copies a provider's templates from its API and submits new ones.
 type Templates struct {
 	repo    repositories.Repository
 	gateway *Gateway
@@ -42,7 +43,7 @@ func NewTemplates(repo repositories.Repository, gateway *Gateway) *Templates {
 	return &Templates{repo: repo, gateway: gateway, now: time.Now}
 }
 
-// List reads the templates last copied from Qontak.
+// List reads the templates last copied from the provider's API.
 func (u *Templates) List(ctx context.Context, tenantID, providerID string) ([]*entities.Template, error) {
 	p, err := u.repo.GetProvider(ctx, tenantID, providerID, false)
 	if err != nil {
@@ -54,7 +55,7 @@ func (u *Templates) List(ctx context.Context, tenantID, providerID string) ([]*e
 	return u.repo.ListTemplates(ctx, tenantID, providerID)
 }
 
-// Sync copies the organization's templates from Qontak again.
+// Sync copies the account's templates from its API again.
 func (u *Templates) Sync(ctx context.Context, tenantID, providerID string) ([]*entities.Template, error) {
 	p, err := u.repo.GetProvider(ctx, tenantID, providerID, true)
 	if err != nil {
@@ -63,15 +64,15 @@ func (u *Templates) Sync(ctx context.Context, tenantID, providerID string) ([]*e
 	if p == nil {
 		return nil, ErrProviderNotFound
 	}
-	c, err := u.gateway.Client(p)
+	d, err := u.gateway.Driver(p)
 	if err != nil {
 		return nil, err
 	}
 	cctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
-	list, err := c.AllWhatsAppTemplates(cctx)
+	list, err := d.Templates(cctx)
 	if err != nil {
-		return nil, &QontakError{Err: err}
+		return nil, providerError(p.Kind, err)
 	}
 	now := u.now().UTC()
 	out := make([]*entities.Template, 0, len(list))
@@ -79,7 +80,7 @@ func (u *Templates) Sync(ctx context.Context, tenantID, providerID string) ([]*e
 		if t.ID == "" {
 			continue
 		}
-		out = append(out, TemplateFrom(t, tenantID, providerID, now))
+		out = append(out, templateOf(t, tenantID, providerID, now))
 	}
 	if err := u.repo.ReplaceTemplates(ctx, tenantID, providerID, out); err != nil {
 		return nil, err
@@ -89,20 +90,17 @@ func (u *Templates) Sync(ctx context.Context, tenantID, providerID string) ([]*e
 
 // TemplateFrom copies a Qontak template.
 func TemplateFrom(t qontak.Template, tenantID, providerID string, now time.Time) *entities.Template {
-	out := &entities.Template{
+	return templateOf(channels.QontakTemplate(t), tenantID, providerID, now)
+}
+
+// templateOf copies a template as a driver lists it.
+func templateOf(t channels.Template, tenantID, providerID string, now time.Time) *entities.Template {
+	return &entities.Template{
 		ProviderID: providerID, ID: t.ID, TenantID: tenantID,
 		Name: t.Name, Language: t.Language, Category: t.Category,
-		Status: strings.ToUpper(t.Status), Body: t.Body,
-		Variables: len(qontak.Placeholders(t.Body)), UpdatedAt: now,
+		Status: t.Status, Body: t.Body, Header: t.Header, Footer: t.Footer, Buttons: t.Buttons,
+		Variables: t.Variables, UpdatedAt: now,
 	}
-	if raw := rawJSON(t.Header); raw != "" {
-		out.Header = raw
-	}
-	if t.Footer != nil {
-		out.Footer = *t.Footer
-	}
-	out.Buttons = rawJSON(t.Buttons)
-	return out
 }
 
 // rawJSON keeps a JSON value as text, dropping null.
@@ -173,29 +171,20 @@ func (u *Templates) Create(ctx context.Context, tenantID, providerID string, n N
 	if p == nil {
 		return ErrProviderNotFound
 	}
-	c, err := u.gateway.Client(p)
+	if p.Kind.Or0() == entities.KindTwilio && (n.HeaderText != "" || n.Footer != "") {
+		return invalid("Twilio text templates have a body only; leave header_text and footer empty")
+	}
+	d, err := u.gateway.Driver(p)
 	if err != nil {
 		return err
 	}
-	body := qontak.TemplateComponent{Type: "BODY", Text: n.Body}
-	if len(n.BodyExamples) > 0 {
-		body.Example = &qontak.TemplateExample{BodyText: [][]string{n.BodyExamples}}
-	}
-	comps := []qontak.TemplateComponent{}
-	if n.HeaderText != "" {
-		comps = append(comps, qontak.TemplateComponent{Type: "HEADER", Format: "TEXT", Text: n.HeaderText})
-	}
-	comps = append(comps, body)
-	if n.Footer != "" {
-		comps = append(comps, qontak.TemplateComponent{Type: "FOOTER", Text: n.Footer})
-	}
 	cctx, cancel := withTimeout(ctx)
 	defer cancel()
-	if _, err := c.CreateWhatsAppTemplate(cctx, qontak.CreateTemplateRequest{
-		Name: n.Name, Category: n.Category, HSM: true,
-		Attributes: []qontak.TemplateTranslation{{Language: n.Language, Components: comps}},
-	}); err != nil {
-		return &QontakError{Err: err}
+	if err := d.CreateTemplate(cctx, channels.NewTemplate(n)); err != nil {
+		if isValidation(err) {
+			return invalid("%s", err.Error())
+		}
+		return providerError(p.Kind, err)
 	}
 	return nil
 }

@@ -17,6 +17,7 @@ import (
 
 	panmailv1 "github.com/gsoultan/panmail/api/panmail/v1"
 	"github.com/gsoultan/panmail/internal/ratelimit"
+	"github.com/gsoultan/panmail/internal/whatsapp/channels"
 	"github.com/gsoultan/panmail/internal/whatsapp/entities"
 	"github.com/gsoultan/panmail/internal/whatsapp/repositories"
 )
@@ -77,6 +78,21 @@ type Worker struct {
 	providers map[string]cachedProvider
 
 	lastPrune time.Time
+	// publicURL is this gateway's public base URL, for status callbacks of
+	// an API that takes one per message (Twilio). Nil sends none.
+	publicURL func() string
+}
+
+// SetPublicURL gives the worker the gateway's public base URL, read at each
+// send.
+func (w *Worker) SetPublicURL(f func() string) { w.publicURL = f }
+
+// statusURL is where Twilio should report a message's status, or "".
+func (w *Worker) statusURL(p *entities.Provider) string {
+	if p.Kind.Or0() != entities.KindTwilio || w.publicURL == nil {
+		return ""
+	}
+	return StatusURL(w.publicURL(), p.ID)
 }
 
 // NewWorker builds the worker. notifier and subscribed may be nil, which
@@ -219,9 +235,8 @@ func (w *Worker) RunOnce(ctx context.Context) int {
 	return len(ds)
 }
 
-// bodyParams turns a delivery's values into Qontak's body parameters. On a
-// direct send the text goes in value_text.
-func bodyParams(params map[string]string) []qontak.BodyParam {
+// bodyValues orders a delivery's values by their place, {{1}} first.
+func bodyValues(params map[string]string) []string {
 	keys := make([]int, 0, len(params))
 	for k := range params {
 		if n, err := strconv.Atoi(k); err == nil {
@@ -229,10 +244,9 @@ func bodyParams(params map[string]string) []qontak.BodyParam {
 		}
 	}
 	slices.Sort(keys)
-	out := make([]qontak.BodyParam, len(keys))
+	out := make([]string, len(keys))
 	for i, n := range keys {
-		k := strconv.Itoa(n)
-		out[i] = qontak.BodyParam{Key: k, Value: "var_" + k, ValueText: params[k]}
+		out[i] = params[strconv.Itoa(n)]
 	}
 	return out
 }
@@ -258,12 +272,12 @@ func (w *Worker) deliver(ctx context.Context, d *entities.Delivery, m *entities.
 		// until a verification or an edit marks the provider healthy.
 		d.Outcome, d.NextAttemptAt, d.UpdatedAt = entities.OutcomeRetrying, w.now().Add(retrySchedule[1]), w.now()
 		if d.ErrorText == "" {
-			d.ErrorText = "waiting: Qontak refused the provider's credentials"
+			d.ErrorText = "waiting: " + p.Kind.Label() + " refused the provider's credentials"
 		}
 		w.commit(ctx, d)
 		return
 	}
-	c, err := w.gateway.Client(p)
+	drv, err := w.gateway.Driver(p)
 	if err != nil {
 		w.settle(ctx, d, m, entities.OutcomeFailed, clip(err.Error()))
 		return
@@ -272,11 +286,11 @@ func (w *Worker) deliver(ctx context.Context, d *entities.Delivery, m *entities.
 		return
 	}
 	ex := messageExtras(m)
-	b, err := c.SendDirect(ctx, qontak.DirectBroadcast{
-		ToName: cmp.Or(d.ToName, d.ToNumber), ToNumber: d.ToNumber,
-		MessageTemplateID: m.TemplateID, ChannelIntegrationID: p.ChannelIntegrationID,
-		Language:   qontak.Language{Code: m.Language},
-		Parameters: qontak.Parameters{Header: ex.Header, Body: bodyParams(d.Params), Buttons: ex.Buttons},
+	b, err := drv.SendTemplate(ctx, p.ChannelIntegrationID, channels.TemplateSend{
+		ToNumber: d.ToNumber, ToName: cmp.Or(d.ToName, d.ToNumber),
+		TemplateID: m.TemplateID, TemplateName: m.TemplateName, Language: m.Language,
+		Values: bodyValues(d.Params), Header: ex.Header, Buttons: ex.Buttons,
+		StatusURL: w.statusURL(p),
 	})
 	if ctx.Err() != nil && err != nil {
 		if classify(err).retry {
@@ -429,6 +443,10 @@ func (w *Worker) stepBulk(ctx context.Context, m *entities.Message) {
 		w.failBulk(ctx, m, clip(err.Error()))
 		return
 	}
+	if c == nil {
+		w.failBulk(ctx, m, "broadcasts to a contact list go through Qontak only; this provider is "+p.Kind.Label())
+		return
+	}
 	now := w.now()
 	if now.Sub(m.CreatedAt) > bulkGiveUp {
 		w.failBulk(ctx, m, "gave up: Qontak did not take the contact list within a day")
@@ -471,7 +489,7 @@ func (w *Worker) upload(ctx context.Context, c *qontak.Client, p *entities.Provi
 	}
 	vars := 0
 	for _, d := range rs {
-		vars = max(vars, len(bodyParams(d.Params)))
+		vars = max(vars, len(bodyValues(d.Params)))
 	}
 	cols := make([]string, vars)
 	for i := range cols {
@@ -480,8 +498,8 @@ func (w *Worker) upload(ctx context.Context, c *qontak.Client, p *entities.Provi
 	rows := make([]qontak.Recipient, len(rs))
 	for i, d := range rs {
 		vals := make(map[string]string, vars)
-		for _, bp := range bodyParams(d.Params) {
-			vals[bp.Value] = bp.ValueText
+		for j, v := range bodyValues(d.Params) {
+			vals["var_"+strconv.Itoa(j+1)] = v
 		}
 		rows[i] = qontak.Recipient{PhoneNumber: d.ToNumber, FullName: cmp.Or(d.ToName, d.ToNumber), Variables: vals}
 	}
@@ -537,7 +555,9 @@ func (w *Worker) importing(ctx context.Context, c *qontak.Client, p *entities.Pr
 	bb := qontak.BulkBroadcast{
 		Name: bulkName(m), MessageTemplateID: m.TemplateID, ContactListID: m.ContactListID,
 		ChannelIntegrationID: p.ChannelIntegrationID,
-		Parameters:           qontak.Parameters{Header: ex.Header, Body: body, Buttons: ex.Buttons},
+		Parameters: qontak.Parameters{
+			Header: channels.QontakHeader(ex.Header), Body: body, Buttons: channels.QontakButtons(ex.Buttons),
+		},
 	}
 	if !m.SendAt.IsZero() && m.SendAt.After(w.now()) {
 		at := m.SendAt
