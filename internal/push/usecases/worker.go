@@ -2,12 +2,15 @@ package usecases
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	panmailv1 "github.com/gsoultan/panmail/api/panmail/v1"
+	"github.com/gsoultan/panmail/internal/delivery"
 	"github.com/gsoultan/panmail/internal/push/deadtokens"
 	"github.com/gsoultan/panmail/internal/push/entities"
 	"github.com/gsoultan/panmail/internal/push/fcm"
@@ -67,6 +70,11 @@ type Worker struct {
 	limiter  *ratelimit.Limiter
 	now      func() time.Time
 	trigger  chan struct{}
+	// leaseEvery is how often a running batch's claim is renewed; zero is
+	// claimLease/3. Tests shorten it.
+	leaseEvery time.Duration
+	// parallel is how many sends run at once; concurrency outside tests.
+	parallel int
 
 	rebuildSoon atomic.Bool
 
@@ -91,6 +99,7 @@ func NewWorker(repo repositories.Repository, sender Sender, notifier Notifier, s
 		limiter:   ratelimit.New(),
 		now:       time.Now,
 		trigger:   make(chan struct{}, 1),
+		parallel:  concurrency,
 		providers: map[string]cachedProvider{},
 		down:      map[string]bool{},
 		errs:      map[string][]time.Time{},
@@ -308,20 +317,35 @@ func (w *Worker) RunOnce(ctx context.Context) int {
 		providers[d.ProviderID] = p
 	}
 
+	// The claim is kept alive while the batch runs: at a low provider rate
+	// a batch can outlast claimLease, and a lapsed claim is another
+	// instance's to send again.
+	claimedAt := w.now()
+	lease := delivery.HoldLease(ctx, claimedAt, delivery.LeaseConfig{
+		Lease: claimLease, Every: w.leaseEvery, Now: w.now, Name: "push",
+		Renew: func(ctx context.Context, now time.Time) (bool, error) {
+			n, err := w.repo.RenewClaim(ctx, ds[0].ClaimToken, now)
+			// No row moved: every delivery is finished, or another
+			// instance took the batch over. Either way, send no more.
+			return n > 0, err
+		},
+	})
+	defer lease.Stop()
+
 	// A fixed set of goroutines takes deliveries in turn; all are done
 	// before RunOnce returns, so none outlives the batch.
 	var next atomic.Int64
 	var wg sync.WaitGroup
-	for range min(concurrency, len(ds)) {
+	for range min(w.parallel, len(ds)) {
 		wg.Go(func() {
 			for {
 				i := int(next.Add(1) - 1)
-				if i >= len(ds) || ctx.Err() != nil {
+				if i >= len(ds) || ctx.Err() != nil || !lease.Valid() {
 					return
 				}
 				d := ds[i]
 				tmpl, hasMsg := templates[d.MessageID]
-				w.deliver(ctx, d, msgs[d.MessageID], tmpl, hasMsg, providers[d.ProviderID])
+				w.deliverSafely(ctx, lease, d, msgs[d.MessageID], tmpl, hasMsg, providers[d.ProviderID])
 			}
 		})
 	}
@@ -329,7 +353,22 @@ func (w *Worker) RunOnce(ctx context.Context) int {
 	return len(ds)
 }
 
-func (w *Worker) deliver(ctx context.Context, d *entities.Delivery, m *entities.Message, tmpl fcm.Template, hasMsg bool, p *entities.Provider) {
+// deliverSafely is deliver with a panic contained to its delivery: the
+// delivery fails on its own, rather than the process exiting and, once its
+// claim lapses, exiting again on the same poisoned delivery.
+func (w *Worker) deliverSafely(ctx context.Context, lease *delivery.Lease, d *entities.Delivery, m *entities.Message, tmpl fcm.Template, hasMsg bool, p *entities.Provider) {
+	err := delivery.Guard(func() { w.deliver(ctx, lease, d, m, tmpl, hasMsg, p) })
+	var pe *delivery.PanicError
+	if !errors.As(err, &pe) {
+		return
+	}
+	slog.Error("push: a delivery panicked; failing it", "id", d.ID, "panic", pe.Value, "stack", string(pe.Stack))
+	_ = delivery.Guard(func() {
+		w.settle(ctx, d, m, d.Target, entities.OutcomeFailed, entities.CodeOther, clip(fmt.Sprintf("internal error: %v", pe.Value)))
+	})
+}
+
+func (w *Worker) deliver(ctx context.Context, lease *delivery.Lease, d *entities.Delivery, m *entities.Message, tmpl fcm.Template, hasMsg bool, p *entities.Provider) {
 	now := w.now()
 	target := d.Target
 
@@ -348,7 +387,7 @@ func (w *Worker) deliver(ctx context.Context, d *entities.Delivery, m *entities.
 		// recover, and does not spend an attempt doing so.
 		d.NextAttemptAt = now.Add(probeEvery)
 		d.UpdatedAt = now
-		if _, err := w.repo.Finish(ctx, d); err != nil {
+		if _, err := delivery.Persist(ctx, func(ctx context.Context) (bool, error) { return w.repo.Finish(ctx, d) }); err != nil {
 			slog.Error("push: failed to postpone a delivery", "id", d.ID, "error", err)
 		}
 		return
@@ -358,7 +397,9 @@ func (w *Worker) deliver(ctx context.Context, d *entities.Delivery, m *entities.
 		return
 	}
 
-	if !w.wait(ctx, p) {
+	if !w.wait(ctx, p) || !lease.Valid() {
+		// Shutting down, or the claim can no longer be relied on: leave
+		// the delivery to whoever holds it next.
 		return
 	}
 	buf := fcm.GetBuffer()
@@ -366,11 +407,15 @@ func (w *Worker) deliver(ctx context.Context, d *entities.Delivery, m *entities.
 	r := w.sender.Send(ctx, p, body)
 	*buf = body[:0]
 	fcm.PutBuffer(buf)
-	if ctx.Err() != nil {
-		// Shutting down mid-send: leave the claim to lapse rather than
-		// charge an attempt to a call that was cut off.
+	if ctx.Err() != nil && r.HTTPStatus == 0 {
+		// Shutting down cut the call off before FCM answered: leave the
+		// claim to lapse rather than charge an attempt to it.
 		return
 	}
+	// FCM answered. From here on the answer is written even if shutdown
+	// has begun: dropping it would let the claim lapse and the push go out
+	// a second time.
+	ctx = context.WithoutCancel(ctx)
 
 	now = w.now()
 	d.Attempts++
@@ -420,7 +465,7 @@ func (w *Worker) settle(ctx context.Context, d *entities.Delivery, m *entities.M
 func (w *Worker) commit(ctx context.Context, d *entities.Delivery, o entities.Outcome, now time.Time) bool {
 	d.Outcome = o
 	d.UpdatedAt = now
-	ok, err := w.repo.Finish(ctx, d)
+	ok, err := delivery.Persist(ctx, func(ctx context.Context) (bool, error) { return w.repo.Finish(ctx, d) })
 	if err != nil {
 		slog.Error("push: failed to record an attempt", "id", d.ID, "error", err)
 		return false

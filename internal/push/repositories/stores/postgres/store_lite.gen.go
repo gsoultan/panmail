@@ -491,6 +491,15 @@ func (s liteTables) finish(ctx context.Context, d *entities.Delivery) (bool, err
 	return n == 1, err
 }
 
+// renewClaim keeps a batch's claim alive. Finished deliveries have no
+// token, so only the ones still being worked on move.
+func (s liteTables) renewClaim(ctx context.Context, token string, now int64) (int, error) {
+	m := pushdelivery.Mutate(pushdelivery.Row{})
+	m.SetClaimedAt(now)
+	n, err := pushdelivery.New().ClaimTokenEq(token).UpdateAll(ctx, s.ex, m)
+	return int(n), err
+}
+
 func (s liteTables) requeue(ctx context.Context, tenantID string, idList []string, now int64) (int, error) {
 	tid, err := ids.Lookup(tenantID)
 	if err != nil {
