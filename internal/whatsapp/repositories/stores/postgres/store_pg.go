@@ -1121,6 +1121,31 @@ func (s pgTables) listConversations(ctx context.Context, tenantID, providerID, q
 	return out, nil
 }
 
+func (s pgTables) searchChatMessages(ctx context.Context, tenantID, providerID, query string, limit int) ([]*entities.ChatMessage, error) {
+	tid, err := ids.Lookup(tenantID)
+	if err != nil {
+		return nil, nil
+	}
+	var pid *[16]byte
+	if providerID != "" {
+		p, err := ids.Lookup(providerID)
+		if err != nil {
+			return nil, nil
+		}
+		pid = &p
+	}
+	statement, args := searchChatSQL(tid, pid, query, limit, pgSearchFullText)
+	rows, err := pgQueryChat(ctx, s.ex, statement, args)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*entities.ChatMessage, len(rows))
+	for i, r := range rows {
+		out[i] = pgChatMessageFromRow(r)
+	}
+	return out, nil
+}
+
 func (s pgTables) getConversation(ctx context.Context, tenantID, id string) (*entities.Conversation, error) {
 	tid, err := ids.Lookup(tenantID)
 	if err != nil {

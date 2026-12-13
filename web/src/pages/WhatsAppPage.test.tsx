@@ -17,6 +17,7 @@ import {
 const sends: unknown[] = [];
 const retried: string[][] = [];
 const replies: unknown[] = [];
+const histories: Array<{ number: string; query: string }> = [];
 const created: Array<Record<string, unknown>> = [];
 const hour = 3_600_000;
 
@@ -59,6 +60,31 @@ mock.module('../features/whatsapp/services/whatsapp', () => ({
         ? { id: 'c1', customerName: 'Ana', customerNumber: '6281234567890', windowOpen: true, windowClosesAt: timestampFromDate(new Date(Date.now() + 5 * hour)) }
         : { id: 'c2', customerName: 'Budi', customerNumber: '6289876543210', windowOpen: false },
       messages: [{ id: 'x1', direction: WhatsAppDirection.INBOUND, text: id === 'c1' ? 'Hello' : 'Old', type: 'text', status: 0 }],
+    }),
+    history: async (_p: string, number: string, query: string) => {
+      const ana = number === '6281234567890';
+      const items = ana
+        ? [
+          { id: 'h3', providerId: 'p1', conversationId: 'c1', direction: WhatsAppDirection.INBOUND, type: 'text', text: 'Hello', status: 0, outcome: 0 },
+          { id: 'h1', providerId: 'p1', messageId: 'm1', direction: WhatsAppDirection.OUTBOUND, type: 'template', templateName: 'invoice_ready', text: 'Hi {{1}}, invoice {{2}}', status: WhatsAppStatus.READ, outcome: WhatsAppOutcome.ACCEPTED },
+        ]
+        : [
+          { id: 'h2', providerId: 'p1', messageId: 'm1', direction: WhatsAppDirection.OUTBOUND, type: 'template', templateName: 'invoice_ready', text: 'Hi {{1}}', status: WhatsAppStatus.FAILED, outcome: WhatsAppOutcome.ACCEPTED, errorMessage: 'Not on WhatsApp: this number cannot receive WhatsApp messages (code 131026)' },
+        ];
+      histories.push({ number, query });
+      return {
+        number, customerName: ana ? 'Ana' : 'Budi',
+        conversations: ana
+          ? [{ id: 'c1', providerId: 'p1', customerName: 'Ana', customerNumber: number, windowOpen: true, unread: 0, windowClosesAt: timestampFromDate(new Date(Date.now() + 5 * hour)) }]
+          : [{ id: 'c2', providerId: 'p1', customerName: 'Budi', customerNumber: number, windowOpen: false, unread: 0 }],
+        items: query ? items.filter((i) => i.text.toLowerCase().includes(query.toLowerCase())) : items,
+      };
+    },
+    search: async (_p: string, query: string) => ({
+      hits: query === 'hello' ? [{
+        message: { id: 'x1', conversationId: 'c1', text: 'Hello', type: 'text' },
+        conversation: { id: 'c1', customerName: 'Ana', customerNumber: '6281234567890' },
+      }] : [],
     }),
     reply: async (req: unknown) => { replies.push(req); return {}; },
     markRead: async () => ({}),
@@ -158,6 +184,7 @@ describe('WhatsAppPage', () => {
     await act(async () => { fireEvent.click(screen.getByText('Ana')); });
     await act(async () => {});
     expect(await screen.findByText(/left$/)).toBeTruthy();
+    expect(screen.getByText(/Template · invoice_ready/)).toBeTruthy();
     await act(async () => { fireEvent.change(await screen.findByLabelText('Reply'), { target: { value: 'Thanks!' } }); });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^Reply$/ })); });
     expect(replies).toEqual([{ conversationId: 'c1', type: 'text', text: 'Thanks!' }]);
@@ -166,5 +193,32 @@ describe('WhatsAppPage', () => {
     await act(async () => {});
     expect(await screen.findByText('The 24-hour window is closed')).toBeTruthy();
     expect(screen.queryByLabelText('Reply')).toBeNull();
+    expect(screen.getByText(/Not on WhatsApp/)).toBeTruthy();
+  });
+
+  test('the inbox searches messages and opens a number history', async () => {
+    await renderPage();
+    await openTab(/Inbox/);
+    const box = screen.getByPlaceholderText('Words of a message, a name or a number');
+    await act(async () => { fireEvent.change(box, { target: { value: 'hello' } }); });
+    await act(async () => { fireEvent.keyDown(box, { key: 'Enter' }); });
+    await act(async () => {});
+    expect(await screen.findByText(/1 message\(s\) match/)).toBeTruthy();
+
+    // A number opens its history even with no conversation.
+    await act(async () => { fireEvent.change(box, { target: { value: '+62 899 0000 1111' } }); });
+    await act(async () => { fireEvent.keyDown(box, { key: 'Enter' }); });
+    await act(async () => {});
+    expect(histories.at(-1)).toEqual({ number: '6289900001111', query: '' });
+  });
+
+  test('a closed window hands the customer to the Send tab', async () => {
+    await renderPage();
+    await openTab(/Inbox/);
+    await act(async () => { fireEvent.click(screen.getByText('Budi')); });
+    await act(async () => {});
+    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: /Send a template to Budi/ })); });
+    await act(async () => {});
+    expect((screen.getByLabelText('Recipients') as HTMLTextAreaElement).value).toBe('6289876543210, Budi');
   });
 });

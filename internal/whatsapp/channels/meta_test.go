@@ -263,7 +263,7 @@ func TestParseMeta(t *testing.T) {
 	if m := in.Messages[2]; m.Type != TypeText || m.Text != "Ya" {
 		t.Errorf("button reply %+v", m)
 	}
-	if s := in.Statuses[1]; s.Status != "failed" || !strings.Contains(s.Error, "Receiver is incapable") || s.Recipient != "628110002" {
+	if s := in.Statuses[1]; s.Status != "failed" || !strings.HasPrefix(s.Error, "Not on WhatsApp") || !strings.Contains(s.Error, "Receiver is incapable") || s.Recipient != "628110002" {
 		t.Errorf("failed status %+v", s)
 	}
 	if tu := in.Templates[0]; tu.ID != "594425479261596" || tu.Status != "APPROVED" || tu.Reason != "" {
@@ -271,5 +271,24 @@ func TestParseMeta(t *testing.T) {
 	}
 	if in, err := ParseMeta([]byte(`{"object":"page","entry":[]}`)); err != nil || len(in.Messages) != 0 {
 		t.Errorf("another object: %+v %v", in, err)
+	}
+}
+
+func TestFailureReason(t *testing.T) {
+	cases := []struct {
+		code int
+		text string
+		want string
+	}{
+		{131026, "Receiver is incapable", "Not on WhatsApp: this number cannot receive WhatsApp messages. Receiver is incapable (code 131026)"},
+		{63003, "", "Not on WhatsApp: this number cannot receive WhatsApp messages (code 63003)"},
+		{131047, "Re-engagement message", "Outside the 24-hour window: send an approved template instead. Re-engagement message (code 131047)"},
+		{131000, "Something went wrong", "Something went wrong (code 131000)"},
+		{0, "rate limited", "rate limited"},
+	}
+	for _, c := range cases {
+		if got := FailureReason(c.code, c.text); got != c.want {
+			t.Errorf("FailureReason(%d, %q) = %q, want %q", c.code, c.text, got, c.want)
+		}
 	}
 }

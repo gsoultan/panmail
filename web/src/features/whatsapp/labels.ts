@@ -91,7 +91,11 @@ export interface Recipient {
  * line whose number is not digits is taken as a header and skipped. Returns
  * the first problem instead, by line, so the person can find it.
  */
-export function parseRecipients(text: string, variables: number): { recipients: Recipient[] } | { error: string } {
+export function parseRecipients(
+  text: string, variables: number, defaults: string[] = [],
+): { recipients: Recipient[] } | { error: string } {
+  const shared = defaults.length === variables && defaults.every((v) => v.trim() !== '')
+    ? defaults.map((v) => v.trim()) : null;
   const recipients: Recipient[] = [];
   const seen = new Set<string>();
   const lines = text.split(/\r?\n/);
@@ -109,9 +113,13 @@ export function parseRecipients(text: string, variables: number): { recipients: 
     }
     if (seen.has(digits)) return { error: `Line ${i + 1}: ${digits} is listed twice.` };
     seen.add(digits);
-    const values = cells.slice(2);
+    let values = cells.slice(2);
+    if (values.length === 0 && shared) values = shared;
     if (values.length !== variables) {
-      return { error: `Line ${i + 1}: the template takes ${variables} value(s); this line has ${values.length}.` };
+      return {
+        error: `Line ${i + 1}: the template takes ${variables} value(s); this line has ${values.length}.`
+          + (variables > 0 && !shared ? ' Fill the values above to use them for every line.' : ''),
+      };
     }
     if (values.some((v) => !v)) return { error: `Line ${i + 1}: a value is empty.` };
     recipients.push({ number: digits, name: cells[1] ?? '', values });
@@ -121,6 +129,62 @@ export function parseRecipients(text: string, variables: number): { recipients: 
 
 function firstFilled(lines: string[]): number {
   return lines.findIndex((l) => l.trim() !== '');
+}
+
+/** A template's header, read from the provider's JSON. format is TEXT,
+ *  IMAGE, VIDEO, DOCUMENT or LOCATION; text is a TEXT header's words. */
+export function templateHeader(headerJson: string): { format: string; text: string } | null {
+  if (!headerJson) return null;
+  try {
+    const h = JSON.parse(headerJson) as { format?: unknown; text?: unknown };
+    const format = String(h.format ?? '').toUpperCase();
+    const text = typeof h.text === 'string' ? h.text : '';
+    if (!format && !text) return null;
+    return { format: format || 'TEXT', text };
+  } catch {
+    return null;
+  }
+}
+
+/** A template's buttons, read from the provider's JSON. */
+export function templateButtons(buttonsJson: string): { type: string; text: string; url: string }[] {
+  if (!buttonsJson) return [];
+  try {
+    const list = JSON.parse(buttonsJson) as unknown;
+    if (!Array.isArray(list)) return [];
+    return list.filter((b): b is Record<string, unknown> => !!b && typeof b === 'object').map((b) => ({
+      type: String(b.type ?? '').toUpperCase(),
+      text: String(b.text ?? b.title ?? ''),
+      url: typeof b.url === 'string' ? b.url : '',
+    }));
+  } catch {
+    return [];
+  }
+}
+
+/** A template text cut into its words and its {{n}} placeholders, in order. */
+export function templateParts(text: string): ({ text: string } | { variable: number })[] {
+  const parts: ({ text: string } | { variable: number })[] = [];
+  const re = /\{\{\s*(\d+)\s*\}\}/g;
+  let last = 0;
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    if (m.index > last) parts.push({ text: text.slice(last, m.index) });
+    parts.push({ variable: Number(m[1]) });
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) parts.push({ text: text.slice(last) });
+  return parts;
+}
+
+/** The words around {{n}} in a template body, so the person can tell what
+ *  the value is for: "…invoice {{2}} is due…". */
+export function variableContext(body: string, n: number, around = 24): string {
+  const m = new RegExp(`\\{\\{\\s*${n}\\s*\\}\\}`).exec(body);
+  if (!m) return '';
+  const start = Math.max(0, m.index - around);
+  const end = Math.min(body.length, m.index + m[0].length + around);
+  const flat = (s: string) => s.replace(/\s+/g, ' ');
+  return `${start > 0 ? '…' : ''}${flat(body.slice(start, end)).trim()}${end < body.length ? '…' : ''}`;
 }
 
 /** What is left of WhatsApp's 24-hour reply window, for a badge. */

@@ -44,5 +44,14 @@ export const whatsappService = {
     client.listWhatsAppConversations({ providerId, query, pageSize: 50 }),
   listChat: (conversationId: string) => client.listWhatsAppChatMessages({ conversationId, pageSize: 100 }),
   reply: (req: ReplyInit) => client.replyWhatsApp(req),
+  // Everything exchanged with one customer number, templates included, through
+  // one of your numbers or all of them.
+  history: (providerId: string, number: string, query: string) =>
+    client.getWhatsAppHistory({ providerId, number, query }),
+  search: (providerId: string, query: string) => client.searchWhatsAppMessages({ providerId, query, pageSize: 50 }),
   markRead: (conversationId: string) => client.markWhatsAppConversationRead({ conversationId }),
+  // Stores a file on a Qontak provider's storage, which is the only place
+  // Qontak sends media from, and returns the URL to send it by.
+  uploadMedia: async (providerId: string, file: File) =>
+    (await client.uploadWhatsAppMedia({ providerId, fileName: file.name, content: new Uint8Array(await file.arrayBuffer()) })).url,
 };

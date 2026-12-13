@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -366,5 +367,69 @@ func TestRotateSecretsReseals(t *testing.T) {
 	got, err := NewStore(conn, ring).ProviderByID(ctx, storetest.ID(storetest.TenantA+"r"))
 	if err != nil || got.ClientSecret != "s3cret" {
 		t.Fatal(fmt.Sprint(got, err))
+	}
+}
+
+func TestSearchChatMessages(t *testing.T) {
+	ctx := context.Background()
+	s, p := newStore(t)
+	other := provider(storetest.TenantA, "second")
+	other.ChannelIntegrationID = "integration-2"
+	if err := s.CreateProvider(ctx, other); err != nil {
+		t.Fatal(err)
+	}
+	add := func(prov *entities.Provider, conv, room, number, name, qid, text string, at time.Time) {
+		t.Helper()
+		if _, _, err := s.RecordMessage(ctx, repositories.InboundMessage{
+			TenantID: prov.TenantID, ProviderID: prov.ID, ConversationID: storetest.ID(conv),
+			RoomID: room, CustomerNumber: number, CustomerName: name,
+			Message: &entities.ChatMessage{
+				ID: storetest.ID(qid), TenantID: prov.TenantID, QontakID: qid, Direction: entities.DirectionInbound,
+				Type: "text", Text: text, CreatedAt: at,
+			},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add(p, "c1", "room-1", "628001", "Budi Santoso", "q1", "Where is my invoice?", now)
+	add(p, "c1", "room-1", "628001", "Budi Santoso", "q2", "The parcel arrived, thanks", now.Add(time.Minute))
+	add(other, "c2", "room-2", "628002", "Ana", "q3", "Invoice 50% paid_today", now.Add(2*time.Minute))
+
+	ids := func(list []*entities.ChatMessage) []string {
+		out := make([]string, len(list))
+		for i, m := range list {
+			out[i] = m.QontakID
+		}
+		return out
+	}
+	cases := []struct {
+		provider, query string
+		want            []string
+	}{
+		{"", "invoice", []string{"q3", "q1"}},
+		{p.ID, "invoice", []string{"q1"}},
+		{"", "parcel", []string{"q2"}},
+		{"", "santoso", []string{"q2", "q1"}},
+		{"", "8002", []string{"q3"}},
+		{"", "50%", []string{"q3"}},
+		{"", "di_sa", nil}, // _ is literal: "di sa" in Budi Santoso does not match
+		{"", "nothing like it", nil},
+	}
+	for _, c := range cases {
+		got, err := s.SearchChatMessages(ctx, storetest.TenantA, c.provider, c.query, 10)
+		if err != nil {
+			t.Fatalf("%q: %v", c.query, err)
+		}
+		if g := ids(got); !slices.Equal(g, c.want) {
+			t.Errorf("search %q (provider %q) = %v, want %v", c.query, c.provider, g, c.want)
+		}
+		for _, m := range got {
+			if m.ConversationID == "" {
+				t.Errorf("%q: a hit without its conversation", c.query)
+			}
+		}
+	}
+	if got, _ := s.SearchChatMessages(ctx, storetest.TenantB, "", "invoice", 10); len(got) != 0 {
+		t.Errorf("tenant B found %d", len(got))
 	}
 }

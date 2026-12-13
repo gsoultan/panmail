@@ -406,6 +406,18 @@ func (u *Inbox) message(ctx context.Context, p *entities.Provider, ev event.Even
 	return nil
 }
 
+// qontakFailure words a failed Qontak status, with WhatsApp's own error code
+// when Qontak relays it.
+func qontakFailure(b *event.BroadcastStatus) string {
+	text := b.ErrorText()
+	for _, e := range b.Errors() {
+		if e.Code != 0 {
+			return channels.FailureReason(e.Code, text)
+		}
+	}
+	return text
+}
+
 func (u *Inbox) broadcastStatus(ctx context.Context, p *entities.Provider, b *event.BroadcastStatus) error {
 	if b == nil || b.MessagesBroadcastID == "" {
 		return nil
@@ -416,7 +428,7 @@ func (u *Inbox) broadcastStatus(ctx context.Context, p *entities.Provider, b *ev
 	}
 	d, err := u.repo.ApplyStatus(ctx, repositories.StatusUpdate{
 		TenantID: p.TenantID, BroadcastID: b.MessagesBroadcastID, ToNumber: Digits(b.ContactPhoneNumber),
-		Status: st, WaMessageID: b.WhatsAppMessageID, ErrorText: clip(b.ErrorText()), At: u.now().UTC(),
+		Status: st, WaMessageID: b.WhatsAppMessageID, ErrorText: clip(qontakFailure(b)), At: u.now().UTC(),
 	})
 	if err != nil || d == nil {
 		return err
@@ -587,6 +599,14 @@ func (u *Inbox) Reply(ctx context.Context, tenantID, conversationID string, r Re
 	d, err := u.gateway.Driver(p)
 	if err != nil {
 		return nil, err
+	}
+	if r.Type != qontak.MessageText {
+		// Qontak sends media only from its own storage.
+		hosted, err := u.gateway.rehost(ctx, p.Kind, d, r.MediaURL, "")
+		if err != nil {
+			return nil, err
+		}
+		r.MediaURL = hosted
 	}
 	id := u.newID()
 	statusURL := ""

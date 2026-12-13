@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"strconv"
 	"strings"
 
@@ -117,6 +119,18 @@ func QontakTemplate(t qontak.Template) Template {
 		out.Footer = *t.Footer
 	}
 	return out
+}
+
+// HostMedia uploads a file through Qontak's file uploader.
+func (q *Qontak) HostMedia(ctx context.Context, fileName string, r io.Reader) (string, error) {
+	f, err := q.C.UploadFile(ctx, fileName, r)
+	if err != nil {
+		return "", err
+	}
+	if f.URL == "" {
+		return "", errors.New("qontak: the file uploader answered without a URL")
+	}
+	return f.URL, nil
 }
 
 func (q *Qontak) Templates(ctx context.Context) ([]Template, error) {

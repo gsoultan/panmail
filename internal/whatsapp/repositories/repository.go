@@ -114,6 +114,10 @@ type Repository interface {
 	// returns it, or nil when none matches.
 	ApplyChatStatus(ctx context.Context, tenantID, qontakID string, s entities.Status, errorText string, at time.Time) (*entities.ChatMessage, error)
 	ListConversations(ctx context.Context, tenantID, providerID, query string, limit int, before time.Time) ([]*entities.Conversation, error)
+	// SearchChatMessages finds messages whose text, or whose conversation's
+	// customer name or number, holds query, newest first; providerID empty
+	// is every number of the tenant.
+	SearchChatMessages(ctx context.Context, tenantID, providerID, query string, limit int) ([]*entities.ChatMessage, error)
 	GetConversation(ctx context.Context, tenantID, id string) (*entities.Conversation, error)
 	ListChatMessages(ctx context.Context, tenantID, conversationID string, limit int, before time.Time) ([]*entities.ChatMessage, error)
 	MarkConversationRead(ctx context.Context, tenantID, id string) error

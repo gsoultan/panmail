@@ -3928,6 +3928,552 @@ func (*MarkWhatsAppConversationReadResponse) Descriptor() ([]byte, []int) {
 	return file_panmail_v1_whatsapp_proto_rawDescGZIP(), []int{52}
 }
 
+type UploadWhatsAppMediaRequest struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	ProviderId string                 `protobuf:"bytes,1,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	// The file's name as the customer sees it, such as invoice.pdf.
+	FileName string `protobuf:"bytes,2,opt,name=file_name,json=fileName,proto3" json:"file_name,omitempty"`
+	// The file, at most 40 MiB through this call.
+	Content       []byte `protobuf:"bytes,3,opt,name=content,proto3" json:"content,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UploadWhatsAppMediaRequest) Reset() {
+	*x = UploadWhatsAppMediaRequest{}
+	mi := &file_panmail_v1_whatsapp_proto_msgTypes[53]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UploadWhatsAppMediaRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UploadWhatsAppMediaRequest) ProtoMessage() {}
+
+func (x *UploadWhatsAppMediaRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_panmail_v1_whatsapp_proto_msgTypes[53]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UploadWhatsAppMediaRequest.ProtoReflect.Descriptor instead.
+func (*UploadWhatsAppMediaRequest) Descriptor() ([]byte, []int) {
+	return file_panmail_v1_whatsapp_proto_rawDescGZIP(), []int{53}
+}
+
+func (x *UploadWhatsAppMediaRequest) GetProviderId() string {
+	if x != nil {
+		return x.ProviderId
+	}
+	return ""
+}
+
+func (x *UploadWhatsAppMediaRequest) GetFileName() string {
+	if x != nil {
+		return x.FileName
+	}
+	return ""
+}
+
+func (x *UploadWhatsAppMediaRequest) GetContent() []byte {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+type UploadWhatsAppMediaResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Url           string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UploadWhatsAppMediaResponse) Reset() {
+	*x = UploadWhatsAppMediaResponse{}
+	mi := &file_panmail_v1_whatsapp_proto_msgTypes[54]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UploadWhatsAppMediaResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UploadWhatsAppMediaResponse) ProtoMessage() {}
+
+func (x *UploadWhatsAppMediaResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_panmail_v1_whatsapp_proto_msgTypes[54]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UploadWhatsAppMediaResponse.ProtoReflect.Descriptor instead.
+func (*UploadWhatsAppMediaResponse) Descriptor() ([]byte, []int) {
+	return file_panmail_v1_whatsapp_proto_rawDescGZIP(), []int{54}
+}
+
+func (x *UploadWhatsAppMediaResponse) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+type GetWhatsAppHistoryRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Empty is every WhatsApp number of the tenant.
+	ProviderId string `protobuf:"bytes,1,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	// The customer's number, in international form.
+	Number string `protobuf:"bytes,2,opt,name=number,proto3" json:"number,omitempty"`
+	// Keeps only the messages whose text or template name holds these words.
+	Query         string `protobuf:"bytes,3,opt,name=query,proto3" json:"query,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetWhatsAppHistoryRequest) Reset() {
+	*x = GetWhatsAppHistoryRequest{}
+	mi := &file_panmail_v1_whatsapp_proto_msgTypes[55]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWhatsAppHistoryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWhatsAppHistoryRequest) ProtoMessage() {}
+
+func (x *GetWhatsAppHistoryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_panmail_v1_whatsapp_proto_msgTypes[55]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWhatsAppHistoryRequest.ProtoReflect.Descriptor instead.
+func (*GetWhatsAppHistoryRequest) Descriptor() ([]byte, []int) {
+	return file_panmail_v1_whatsapp_proto_rawDescGZIP(), []int{55}
+}
+
+func (x *GetWhatsAppHistoryRequest) GetProviderId() string {
+	if x != nil {
+		return x.ProviderId
+	}
+	return ""
+}
+
+func (x *GetWhatsAppHistoryRequest) GetNumber() string {
+	if x != nil {
+		return x.Number
+	}
+	return ""
+}
+
+func (x *GetWhatsAppHistoryRequest) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+// WhatsAppHistoryItem is one message to or from a customer: a chat message
+// (theirs, or a reply) or a template delivery.
+type WhatsAppHistoryItem struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Which of your numbers it went through.
+	ProviderId string `protobuf:"bytes,2,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	// Set for a chat message.
+	ConversationId string `protobuf:"bytes,3,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
+	// Set for a template delivery: the send it belongs to.
+	MessageId string            `protobuf:"bytes,4,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	Direction WhatsAppDirection `protobuf:"varint,5,opt,name=direction,proto3,enum=panmail.v1.WhatsAppDirection" json:"direction,omitempty"`
+	// text, image, document, audio, video, or template.
+	Type string `protobuf:"bytes,6,opt,name=type,proto3" json:"type,omitempty"`
+	// A template's body, with its values while the delivery is in flight.
+	Text         string `protobuf:"bytes,7,opt,name=text,proto3" json:"text,omitempty"`
+	MediaUrl     string `protobuf:"bytes,8,opt,name=media_url,json=mediaUrl,proto3" json:"media_url,omitempty"`
+	TemplateName string `protobuf:"bytes,9,opt,name=template_name,json=templateName,proto3" json:"template_name,omitempty"`
+	// A template delivery's outcome; unspecified for a chat message.
+	Outcome       WhatsAppOutcome        `protobuf:"varint,10,opt,name=outcome,proto3,enum=panmail.v1.WhatsAppOutcome" json:"outcome,omitempty"`
+	Status        WhatsAppStatus         `protobuf:"varint,11,opt,name=status,proto3,enum=panmail.v1.WhatsAppStatus" json:"status,omitempty"`
+	ErrorMessage  string                 `protobuf:"bytes,12,opt,name=error_message,json=errorMessage,proto3" json:"error_message,omitempty"`
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WhatsAppHistoryItem) Reset() {
+	*x = WhatsAppHistoryItem{}
+	mi := &file_panmail_v1_whatsapp_proto_msgTypes[56]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WhatsAppHistoryItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WhatsAppHistoryItem) ProtoMessage() {}
+
+func (x *WhatsAppHistoryItem) ProtoReflect() protoreflect.Message {
+	mi := &file_panmail_v1_whatsapp_proto_msgTypes[56]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WhatsAppHistoryItem.ProtoReflect.Descriptor instead.
+func (*WhatsAppHistoryItem) Descriptor() ([]byte, []int) {
+	return file_panmail_v1_whatsapp_proto_rawDescGZIP(), []int{56}
+}
+
+func (x *WhatsAppHistoryItem) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *WhatsAppHistoryItem) GetProviderId() string {
+	if x != nil {
+		return x.ProviderId
+	}
+	return ""
+}
+
+func (x *WhatsAppHistoryItem) GetConversationId() string {
+	if x != nil {
+		return x.ConversationId
+	}
+	return ""
+}
+
+func (x *WhatsAppHistoryItem) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
+}
+
+func (x *WhatsAppHistoryItem) GetDirection() WhatsAppDirection {
+	if x != nil {
+		return x.Direction
+	}
+	return WhatsAppDirection_WHATS_APP_DIRECTION_UNSPECIFIED
+}
+
+func (x *WhatsAppHistoryItem) GetType() string {
+	if x != nil {
+		return x.Type
+	}
+	return ""
+}
+
+func (x *WhatsAppHistoryItem) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *WhatsAppHistoryItem) GetMediaUrl() string {
+	if x != nil {
+		return x.MediaUrl
+	}
+	return ""
+}
+
+func (x *WhatsAppHistoryItem) GetTemplateName() string {
+	if x != nil {
+		return x.TemplateName
+	}
+	return ""
+}
+
+func (x *WhatsAppHistoryItem) GetOutcome() WhatsAppOutcome {
+	if x != nil {
+		return x.Outcome
+	}
+	return WhatsAppOutcome_WHATS_APP_OUTCOME_UNSPECIFIED
+}
+
+func (x *WhatsAppHistoryItem) GetStatus() WhatsAppStatus {
+	if x != nil {
+		return x.Status
+	}
+	return WhatsAppStatus_WHATS_APP_STATUS_UNSPECIFIED
+}
+
+func (x *WhatsAppHistoryItem) GetErrorMessage() string {
+	if x != nil {
+		return x.ErrorMessage
+	}
+	return ""
+}
+
+func (x *WhatsAppHistoryItem) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+type GetWhatsAppHistoryResponse struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Number       string                 `protobuf:"bytes,1,opt,name=number,proto3" json:"number,omitempty"`
+	CustomerName string                 `protobuf:"bytes,2,opt,name=customer_name,json=customerName,proto3" json:"customer_name,omitempty"`
+	// The conversations with this number, one per number of yours it wrote to.
+	Conversations []*WhatsAppConversation `protobuf:"bytes,3,rep,name=conversations,proto3" json:"conversations,omitempty"`
+	Items         []*WhatsAppHistoryItem  `protobuf:"bytes,4,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetWhatsAppHistoryResponse) Reset() {
+	*x = GetWhatsAppHistoryResponse{}
+	mi := &file_panmail_v1_whatsapp_proto_msgTypes[57]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWhatsAppHistoryResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWhatsAppHistoryResponse) ProtoMessage() {}
+
+func (x *GetWhatsAppHistoryResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_panmail_v1_whatsapp_proto_msgTypes[57]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWhatsAppHistoryResponse.ProtoReflect.Descriptor instead.
+func (*GetWhatsAppHistoryResponse) Descriptor() ([]byte, []int) {
+	return file_panmail_v1_whatsapp_proto_rawDescGZIP(), []int{57}
+}
+
+func (x *GetWhatsAppHistoryResponse) GetNumber() string {
+	if x != nil {
+		return x.Number
+	}
+	return ""
+}
+
+func (x *GetWhatsAppHistoryResponse) GetCustomerName() string {
+	if x != nil {
+		return x.CustomerName
+	}
+	return ""
+}
+
+func (x *GetWhatsAppHistoryResponse) GetConversations() []*WhatsAppConversation {
+	if x != nil {
+		return x.Conversations
+	}
+	return nil
+}
+
+func (x *GetWhatsAppHistoryResponse) GetItems() []*WhatsAppHistoryItem {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type SearchWhatsAppMessagesRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Empty is every WhatsApp number of the tenant.
+	ProviderId string `protobuf:"bytes,1,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	// Words of a message, or part of a customer's name or number. 2 to 100
+	// bytes.
+	Query string `protobuf:"bytes,2,opt,name=query,proto3" json:"query,omitempty"`
+	// 1 to 100; 0 means 50.
+	PageSize      int32 `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchWhatsAppMessagesRequest) Reset() {
+	*x = SearchWhatsAppMessagesRequest{}
+	mi := &file_panmail_v1_whatsapp_proto_msgTypes[58]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchWhatsAppMessagesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchWhatsAppMessagesRequest) ProtoMessage() {}
+
+func (x *SearchWhatsAppMessagesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_panmail_v1_whatsapp_proto_msgTypes[58]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchWhatsAppMessagesRequest.ProtoReflect.Descriptor instead.
+func (*SearchWhatsAppMessagesRequest) Descriptor() ([]byte, []int) {
+	return file_panmail_v1_whatsapp_proto_rawDescGZIP(), []int{58}
+}
+
+func (x *SearchWhatsAppMessagesRequest) GetProviderId() string {
+	if x != nil {
+		return x.ProviderId
+	}
+	return ""
+}
+
+func (x *SearchWhatsAppMessagesRequest) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+func (x *SearchWhatsAppMessagesRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+type WhatsAppSearchHit struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Message       *WhatsAppChatMessage   `protobuf:"bytes,1,opt,name=message,proto3" json:"message,omitempty"`
+	Conversation  *WhatsAppConversation  `protobuf:"bytes,2,opt,name=conversation,proto3" json:"conversation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WhatsAppSearchHit) Reset() {
+	*x = WhatsAppSearchHit{}
+	mi := &file_panmail_v1_whatsapp_proto_msgTypes[59]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WhatsAppSearchHit) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WhatsAppSearchHit) ProtoMessage() {}
+
+func (x *WhatsAppSearchHit) ProtoReflect() protoreflect.Message {
+	mi := &file_panmail_v1_whatsapp_proto_msgTypes[59]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WhatsAppSearchHit.ProtoReflect.Descriptor instead.
+func (*WhatsAppSearchHit) Descriptor() ([]byte, []int) {
+	return file_panmail_v1_whatsapp_proto_rawDescGZIP(), []int{59}
+}
+
+func (x *WhatsAppSearchHit) GetMessage() *WhatsAppChatMessage {
+	if x != nil {
+		return x.Message
+	}
+	return nil
+}
+
+func (x *WhatsAppSearchHit) GetConversation() *WhatsAppConversation {
+	if x != nil {
+		return x.Conversation
+	}
+	return nil
+}
+
+type SearchWhatsAppMessagesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Hits          []*WhatsAppSearchHit   `protobuf:"bytes,1,rep,name=hits,proto3" json:"hits,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchWhatsAppMessagesResponse) Reset() {
+	*x = SearchWhatsAppMessagesResponse{}
+	mi := &file_panmail_v1_whatsapp_proto_msgTypes[60]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchWhatsAppMessagesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchWhatsAppMessagesResponse) ProtoMessage() {}
+
+func (x *SearchWhatsAppMessagesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_panmail_v1_whatsapp_proto_msgTypes[60]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchWhatsAppMessagesResponse.ProtoReflect.Descriptor instead.
+func (*SearchWhatsAppMessagesResponse) Descriptor() ([]byte, []int) {
+	return file_panmail_v1_whatsapp_proto_rawDescGZIP(), []int{60}
+}
+
+func (x *SearchWhatsAppMessagesResponse) GetHits() []*WhatsAppSearchHit {
+	if x != nil {
+		return x.Hits
+	}
+	return nil
+}
+
 var File_panmail_v1_whatsapp_proto protoreflect.FileDescriptor
 
 const file_panmail_v1_whatsapp_proto_rawDesc = "" +
@@ -4237,7 +4783,52 @@ const file_panmail_v1_whatsapp_proto_rawDesc = "" +
 	"\amessage\x18\x01 \x01(\v2\x1f.panmail.v1.WhatsAppChatMessageR\amessage\"N\n" +
 	"#MarkWhatsAppConversationReadRequest\x12'\n" +
 	"\x0fconversation_id\x18\x01 \x01(\tR\x0econversationId\"&\n" +
-	"$MarkWhatsAppConversationReadResponse*\xb0\x01\n" +
+	"$MarkWhatsAppConversationReadResponse\"t\n" +
+	"\x1aUploadWhatsAppMediaRequest\x12\x1f\n" +
+	"\vprovider_id\x18\x01 \x01(\tR\n" +
+	"providerId\x12\x1b\n" +
+	"\tfile_name\x18\x02 \x01(\tR\bfileName\x12\x18\n" +
+	"\acontent\x18\x03 \x01(\fR\acontent\"/\n" +
+	"\x1bUploadWhatsAppMediaResponse\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\"j\n" +
+	"\x19GetWhatsAppHistoryRequest\x12\x1f\n" +
+	"\vprovider_id\x18\x01 \x01(\tR\n" +
+	"providerId\x12\x16\n" +
+	"\x06number\x18\x02 \x01(\tR\x06number\x12\x14\n" +
+	"\x05query\x18\x03 \x01(\tR\x05query\"\x80\x04\n" +
+	"\x13WhatsAppHistoryItem\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
+	"\vprovider_id\x18\x02 \x01(\tR\n" +
+	"providerId\x12'\n" +
+	"\x0fconversation_id\x18\x03 \x01(\tR\x0econversationId\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x04 \x01(\tR\tmessageId\x12;\n" +
+	"\tdirection\x18\x05 \x01(\x0e2\x1d.panmail.v1.WhatsAppDirectionR\tdirection\x12\x12\n" +
+	"\x04type\x18\x06 \x01(\tR\x04type\x12\x12\n" +
+	"\x04text\x18\a \x01(\tR\x04text\x12\x1b\n" +
+	"\tmedia_url\x18\b \x01(\tR\bmediaUrl\x12#\n" +
+	"\rtemplate_name\x18\t \x01(\tR\ftemplateName\x125\n" +
+	"\aoutcome\x18\n" +
+	" \x01(\x0e2\x1b.panmail.v1.WhatsAppOutcomeR\aoutcome\x122\n" +
+	"\x06status\x18\v \x01(\x0e2\x1a.panmail.v1.WhatsAppStatusR\x06status\x12#\n" +
+	"\rerror_message\x18\f \x01(\tR\ferrorMessage\x129\n" +
+	"\n" +
+	"created_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\xd8\x01\n" +
+	"\x1aGetWhatsAppHistoryResponse\x12\x16\n" +
+	"\x06number\x18\x01 \x01(\tR\x06number\x12#\n" +
+	"\rcustomer_name\x18\x02 \x01(\tR\fcustomerName\x12F\n" +
+	"\rconversations\x18\x03 \x03(\v2 .panmail.v1.WhatsAppConversationR\rconversations\x125\n" +
+	"\x05items\x18\x04 \x03(\v2\x1f.panmail.v1.WhatsAppHistoryItemR\x05items\"s\n" +
+	"\x1dSearchWhatsAppMessagesRequest\x12\x1f\n" +
+	"\vprovider_id\x18\x01 \x01(\tR\n" +
+	"providerId\x12\x14\n" +
+	"\x05query\x18\x02 \x01(\tR\x05query\x12\x1b\n" +
+	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\"\x94\x01\n" +
+	"\x11WhatsAppSearchHit\x129\n" +
+	"\amessage\x18\x01 \x01(\v2\x1f.panmail.v1.WhatsAppChatMessageR\amessage\x12D\n" +
+	"\fconversation\x18\x02 \x01(\v2 .panmail.v1.WhatsAppConversationR\fconversation\"S\n" +
+	"\x1eSearchWhatsAppMessagesResponse\x121\n" +
+	"\x04hits\x18\x01 \x03(\v2\x1d.panmail.v1.WhatsAppSearchHitR\x04hits*\xb0\x01\n" +
 	"\x0fWhatsAppOutcome\x12!\n" +
 	"\x1dWHATS_APP_OUTCOME_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18WHATS_APP_OUTCOME_QUEUED\x10\x01\x12\x1e\n" +
@@ -4273,7 +4864,7 @@ const file_panmail_v1_whatsapp_proto_rawDesc = "" +
 	"\x16WhatsAppProviderHealth\x12)\n" +
 	"%WHATS_APP_PROVIDER_HEALTH_UNSPECIFIED\x10\x00\x12%\n" +
 	"!WHATS_APP_PROVIDER_HEALTH_HEALTHY\x10\x01\x12'\n" +
-	"#WHATS_APP_PROVIDER_HEALTH_UNHEALTHY\x10\x022\x95\x12\n" +
+	"#WHATS_APP_PROVIDER_HEALTH_UNHEALTHY\x10\x022\xd3\x14\n" +
 	"\x0fWhatsAppService\x12r\n" +
 	"\x17DiscoverWhatsAppNumbers\x12*.panmail.v1.DiscoverWhatsAppNumbersRequest\x1a+.panmail.v1.DiscoverWhatsAppNumbersResponse\x12l\n" +
 	"\x15ListWhatsAppProviders\x12(.panmail.v1.ListWhatsAppProvidersRequest\x1a).panmail.v1.ListWhatsAppProvidersResponse\x12f\n" +
@@ -4293,9 +4884,12 @@ const file_panmail_v1_whatsapp_proto_rawDesc = "" +
 	"\x17RetryWhatsAppDeliveries\x12*.panmail.v1.RetryWhatsAppDeliveriesRequest\x1a+.panmail.v1.RetryWhatsAppDeliveriesResponse\x12`\n" +
 	"\x11GetWhatsAppReport\x12$.panmail.v1.GetWhatsAppReportRequest\x1a%.panmail.v1.GetWhatsAppReportResponse\x12x\n" +
 	"\x19ListWhatsAppConversations\x12,.panmail.v1.ListWhatsAppConversationsRequest\x1a-.panmail.v1.ListWhatsAppConversationsResponse\x12u\n" +
-	"\x18ListWhatsAppChatMessages\x12+.panmail.v1.ListWhatsAppChatMessagesRequest\x1a,.panmail.v1.ListWhatsAppChatMessagesResponse\x12T\n" +
+	"\x18ListWhatsAppChatMessages\x12+.panmail.v1.ListWhatsAppChatMessagesRequest\x1a,.panmail.v1.ListWhatsAppChatMessagesResponse\x12c\n" +
+	"\x12GetWhatsAppHistory\x12%.panmail.v1.GetWhatsAppHistoryRequest\x1a&.panmail.v1.GetWhatsAppHistoryResponse\x12o\n" +
+	"\x16SearchWhatsAppMessages\x12).panmail.v1.SearchWhatsAppMessagesRequest\x1a*.panmail.v1.SearchWhatsAppMessagesResponse\x12T\n" +
 	"\rReplyWhatsApp\x12 .panmail.v1.ReplyWhatsAppRequest\x1a!.panmail.v1.ReplyWhatsAppResponse\x12\x81\x01\n" +
-	"\x1cMarkWhatsAppConversationRead\x12/.panmail.v1.MarkWhatsAppConversationReadRequest\x1a0.panmail.v1.MarkWhatsAppConversationReadResponseB\x9e\x01\n" +
+	"\x1cMarkWhatsAppConversationRead\x12/.panmail.v1.MarkWhatsAppConversationReadRequest\x1a0.panmail.v1.MarkWhatsAppConversationReadResponse\x12f\n" +
+	"\x13UploadWhatsAppMedia\x12&.panmail.v1.UploadWhatsAppMediaRequest\x1a'.panmail.v1.UploadWhatsAppMediaResponseB\x9e\x01\n" +
 	"\x0ecom.panmail.v1B\rWhatsappProtoP\x01Z4github.com/gsoultan/panmail/api/panmail/v1;panmailv1\xa2\x02\x03PXX\xaa\x02\n" +
 	"Panmail.V1\xca\x02\n" +
 	"Panmail\\V1\xe2\x02\x16Panmail\\V1\\GPBMetadata\xea\x02\vPanmail::V1b\x06proto3"
@@ -4313,7 +4907,7 @@ func file_panmail_v1_whatsapp_proto_rawDescGZIP() []byte {
 }
 
 var file_panmail_v1_whatsapp_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
-var file_panmail_v1_whatsapp_proto_msgTypes = make([]protoimpl.MessageInfo, 55)
+var file_panmail_v1_whatsapp_proto_msgTypes = make([]protoimpl.MessageInfo, 63)
 var file_panmail_v1_whatsapp_proto_goTypes = []any{
 	(WhatsAppOutcome)(0),                         // 0: panmail.v1.WhatsAppOutcome
 	(WhatsAppStatus)(0),                          // 1: panmail.v1.WhatsAppStatus
@@ -4375,17 +4969,25 @@ var file_panmail_v1_whatsapp_proto_goTypes = []any{
 	(*ReplyWhatsAppResponse)(nil),                // 57: panmail.v1.ReplyWhatsAppResponse
 	(*MarkWhatsAppConversationReadRequest)(nil),  // 58: panmail.v1.MarkWhatsAppConversationReadRequest
 	(*MarkWhatsAppConversationReadResponse)(nil), // 59: panmail.v1.MarkWhatsAppConversationReadResponse
-	nil,                           // 60: panmail.v1.SendWhatsAppRequest.MetadataEntry
-	nil,                           // 61: panmail.v1.WhatsAppMessage.MetadataEntry
-	(*timestamppb.Timestamp)(nil), // 62: google.protobuf.Timestamp
+	(*UploadWhatsAppMediaRequest)(nil),           // 60: panmail.v1.UploadWhatsAppMediaRequest
+	(*UploadWhatsAppMediaResponse)(nil),          // 61: panmail.v1.UploadWhatsAppMediaResponse
+	(*GetWhatsAppHistoryRequest)(nil),            // 62: panmail.v1.GetWhatsAppHistoryRequest
+	(*WhatsAppHistoryItem)(nil),                  // 63: panmail.v1.WhatsAppHistoryItem
+	(*GetWhatsAppHistoryResponse)(nil),           // 64: panmail.v1.GetWhatsAppHistoryResponse
+	(*SearchWhatsAppMessagesRequest)(nil),        // 65: panmail.v1.SearchWhatsAppMessagesRequest
+	(*WhatsAppSearchHit)(nil),                    // 66: panmail.v1.WhatsAppSearchHit
+	(*SearchWhatsAppMessagesResponse)(nil),       // 67: panmail.v1.SearchWhatsAppMessagesResponse
+	nil,                                          // 68: panmail.v1.SendWhatsAppRequest.MetadataEntry
+	nil,                                          // 69: panmail.v1.WhatsAppMessage.MetadataEntry
+	(*timestamppb.Timestamp)(nil),                // 70: google.protobuf.Timestamp
 }
 var file_panmail_v1_whatsapp_proto_depIdxs = []int32{
 	5,  // 0: panmail.v1.WhatsAppProvider.kind:type_name -> panmail.v1.WhatsAppProviderKind
-	62, // 1: panmail.v1.WhatsAppProvider.webhook_connected_at:type_name -> google.protobuf.Timestamp
+	70, // 1: panmail.v1.WhatsAppProvider.webhook_connected_at:type_name -> google.protobuf.Timestamp
 	6,  // 2: panmail.v1.WhatsAppProvider.health:type_name -> panmail.v1.WhatsAppProviderHealth
-	62, // 3: panmail.v1.WhatsAppProvider.health_since:type_name -> google.protobuf.Timestamp
-	62, // 4: panmail.v1.WhatsAppProvider.created_at:type_name -> google.protobuf.Timestamp
-	62, // 5: panmail.v1.WhatsAppProvider.updated_at:type_name -> google.protobuf.Timestamp
+	70, // 3: panmail.v1.WhatsAppProvider.health_since:type_name -> google.protobuf.Timestamp
+	70, // 4: panmail.v1.WhatsAppProvider.created_at:type_name -> google.protobuf.Timestamp
+	70, // 5: panmail.v1.WhatsAppProvider.updated_at:type_name -> google.protobuf.Timestamp
 	5,  // 6: panmail.v1.DiscoverWhatsAppNumbersRequest.kind:type_name -> panmail.v1.WhatsAppProviderKind
 	7,  // 7: panmail.v1.DiscoverWhatsAppNumbersResponse.numbers:type_name -> panmail.v1.WhatsAppNumber
 	8,  // 8: panmail.v1.ListWhatsAppProvidersResponse.providers:type_name -> panmail.v1.WhatsAppProvider
@@ -4396,98 +4998,113 @@ var file_panmail_v1_whatsapp_proto_depIdxs = []int32{
 	8,  // 13: panmail.v1.UpdateWhatsAppProviderResponse.provider:type_name -> panmail.v1.WhatsAppProvider
 	8,  // 14: panmail.v1.VerifyWhatsAppProviderResponse.provider:type_name -> panmail.v1.WhatsAppProvider
 	8,  // 15: panmail.v1.ConnectWhatsAppWebhooksResponse.provider:type_name -> panmail.v1.WhatsAppProvider
-	62, // 16: panmail.v1.WhatsAppTemplate.updated_at:type_name -> google.protobuf.Timestamp
+	70, // 16: panmail.v1.WhatsAppTemplate.updated_at:type_name -> google.protobuf.Timestamp
 	25, // 17: panmail.v1.ListWhatsAppTemplatesResponse.templates:type_name -> panmail.v1.WhatsAppTemplate
 	25, // 18: panmail.v1.SyncWhatsAppTemplatesResponse.templates:type_name -> panmail.v1.WhatsAppTemplate
 	32, // 19: panmail.v1.SendWhatsAppRequest.recipients:type_name -> panmail.v1.WhatsAppRecipient
 	2,  // 20: panmail.v1.SendWhatsAppRequest.mode:type_name -> panmail.v1.WhatsAppSendMode
 	33, // 21: panmail.v1.SendWhatsAppRequest.header_params:type_name -> panmail.v1.WhatsAppHeaderParam
 	34, // 22: panmail.v1.SendWhatsAppRequest.buttons:type_name -> panmail.v1.WhatsAppButtonParam
-	62, // 23: panmail.v1.SendWhatsAppRequest.send_at:type_name -> google.protobuf.Timestamp
-	60, // 24: panmail.v1.SendWhatsAppRequest.metadata:type_name -> panmail.v1.SendWhatsAppRequest.MetadataEntry
+	70, // 23: panmail.v1.SendWhatsAppRequest.send_at:type_name -> google.protobuf.Timestamp
+	68, // 24: panmail.v1.SendWhatsAppRequest.metadata:type_name -> panmail.v1.SendWhatsAppRequest.MetadataEntry
 	38, // 25: panmail.v1.SendWhatsAppResponse.message:type_name -> panmail.v1.WhatsAppMessage
 	0,  // 26: panmail.v1.WhatsAppDelivery.outcome:type_name -> panmail.v1.WhatsAppOutcome
 	1,  // 27: panmail.v1.WhatsAppDelivery.status:type_name -> panmail.v1.WhatsAppStatus
-	62, // 28: panmail.v1.WhatsAppDelivery.status_at:type_name -> google.protobuf.Timestamp
-	62, // 29: panmail.v1.WhatsAppDelivery.next_attempt_at:type_name -> google.protobuf.Timestamp
-	62, // 30: panmail.v1.WhatsAppDelivery.created_at:type_name -> google.protobuf.Timestamp
-	62, // 31: panmail.v1.WhatsAppDelivery.updated_at:type_name -> google.protobuf.Timestamp
+	70, // 28: panmail.v1.WhatsAppDelivery.status_at:type_name -> google.protobuf.Timestamp
+	70, // 29: panmail.v1.WhatsAppDelivery.next_attempt_at:type_name -> google.protobuf.Timestamp
+	70, // 30: panmail.v1.WhatsAppDelivery.created_at:type_name -> google.protobuf.Timestamp
+	70, // 31: panmail.v1.WhatsAppDelivery.updated_at:type_name -> google.protobuf.Timestamp
 	2,  // 32: panmail.v1.WhatsAppMessage.mode:type_name -> panmail.v1.WhatsAppSendMode
 	3,  // 33: panmail.v1.WhatsAppMessage.bulk_state:type_name -> panmail.v1.WhatsAppBulkState
-	62, // 34: panmail.v1.WhatsAppMessage.send_at:type_name -> google.protobuf.Timestamp
-	61, // 35: panmail.v1.WhatsAppMessage.metadata:type_name -> panmail.v1.WhatsAppMessage.MetadataEntry
-	62, // 36: panmail.v1.WhatsAppMessage.created_at:type_name -> google.protobuf.Timestamp
+	70, // 34: panmail.v1.WhatsAppMessage.send_at:type_name -> google.protobuf.Timestamp
+	69, // 35: panmail.v1.WhatsAppMessage.metadata:type_name -> panmail.v1.WhatsAppMessage.MetadataEntry
+	70, // 36: panmail.v1.WhatsAppMessage.created_at:type_name -> google.protobuf.Timestamp
 	37, // 37: panmail.v1.WhatsAppMessage.deliveries:type_name -> panmail.v1.WhatsAppDelivery
 	38, // 38: panmail.v1.GetWhatsAppMessageResponse.message:type_name -> panmail.v1.WhatsAppMessage
-	62, // 39: panmail.v1.ListWhatsAppMessagesRequest.before:type_name -> google.protobuf.Timestamp
+	70, // 39: panmail.v1.ListWhatsAppMessagesRequest.before:type_name -> google.protobuf.Timestamp
 	38, // 40: panmail.v1.ListWhatsAppMessagesResponse.messages:type_name -> panmail.v1.WhatsAppMessage
 	0,  // 41: panmail.v1.ListWhatsAppDeliveriesRequest.outcomes:type_name -> panmail.v1.WhatsAppOutcome
 	1,  // 42: panmail.v1.ListWhatsAppDeliveriesRequest.statuses:type_name -> panmail.v1.WhatsAppStatus
-	62, // 43: panmail.v1.ListWhatsAppDeliveriesRequest.from:type_name -> google.protobuf.Timestamp
-	62, // 44: panmail.v1.ListWhatsAppDeliveriesRequest.to:type_name -> google.protobuf.Timestamp
+	70, // 43: panmail.v1.ListWhatsAppDeliveriesRequest.from:type_name -> google.protobuf.Timestamp
+	70, // 44: panmail.v1.ListWhatsAppDeliveriesRequest.to:type_name -> google.protobuf.Timestamp
 	37, // 45: panmail.v1.ListWhatsAppDeliveriesResponse.deliveries:type_name -> panmail.v1.WhatsAppDelivery
-	62, // 46: panmail.v1.GetWhatsAppReportRequest.from:type_name -> google.protobuf.Timestamp
-	62, // 47: panmail.v1.GetWhatsAppReportRequest.to:type_name -> google.protobuf.Timestamp
+	70, // 46: panmail.v1.GetWhatsAppReportRequest.from:type_name -> google.protobuf.Timestamp
+	70, // 47: panmail.v1.GetWhatsAppReportRequest.to:type_name -> google.protobuf.Timestamp
 	48, // 48: panmail.v1.GetWhatsAppReportResponse.report:type_name -> panmail.v1.WhatsAppReport
-	62, // 49: panmail.v1.WhatsAppConversation.last_inbound_at:type_name -> google.protobuf.Timestamp
-	62, // 50: panmail.v1.WhatsAppConversation.last_message_at:type_name -> google.protobuf.Timestamp
-	62, // 51: panmail.v1.WhatsAppConversation.window_closes_at:type_name -> google.protobuf.Timestamp
+	70, // 49: panmail.v1.WhatsAppConversation.last_inbound_at:type_name -> google.protobuf.Timestamp
+	70, // 50: panmail.v1.WhatsAppConversation.last_message_at:type_name -> google.protobuf.Timestamp
+	70, // 51: panmail.v1.WhatsAppConversation.window_closes_at:type_name -> google.protobuf.Timestamp
 	4,  // 52: panmail.v1.WhatsAppChatMessage.direction:type_name -> panmail.v1.WhatsAppDirection
 	1,  // 53: panmail.v1.WhatsAppChatMessage.status:type_name -> panmail.v1.WhatsAppStatus
-	62, // 54: panmail.v1.WhatsAppChatMessage.created_at:type_name -> google.protobuf.Timestamp
-	62, // 55: panmail.v1.ListWhatsAppConversationsRequest.before:type_name -> google.protobuf.Timestamp
+	70, // 54: panmail.v1.WhatsAppChatMessage.created_at:type_name -> google.protobuf.Timestamp
+	70, // 55: panmail.v1.ListWhatsAppConversationsRequest.before:type_name -> google.protobuf.Timestamp
 	50, // 56: panmail.v1.ListWhatsAppConversationsResponse.conversations:type_name -> panmail.v1.WhatsAppConversation
-	62, // 57: panmail.v1.ListWhatsAppChatMessagesRequest.before:type_name -> google.protobuf.Timestamp
+	70, // 57: panmail.v1.ListWhatsAppChatMessagesRequest.before:type_name -> google.protobuf.Timestamp
 	50, // 58: panmail.v1.ListWhatsAppChatMessagesResponse.conversation:type_name -> panmail.v1.WhatsAppConversation
 	51, // 59: panmail.v1.ListWhatsAppChatMessagesResponse.messages:type_name -> panmail.v1.WhatsAppChatMessage
 	51, // 60: panmail.v1.ReplyWhatsAppResponse.message:type_name -> panmail.v1.WhatsAppChatMessage
-	9,  // 61: panmail.v1.WhatsAppService.DiscoverWhatsAppNumbers:input_type -> panmail.v1.DiscoverWhatsAppNumbersRequest
-	11, // 62: panmail.v1.WhatsAppService.ListWhatsAppProviders:input_type -> panmail.v1.ListWhatsAppProvidersRequest
-	13, // 63: panmail.v1.WhatsAppService.GetWhatsAppProvider:input_type -> panmail.v1.GetWhatsAppProviderRequest
-	15, // 64: panmail.v1.WhatsAppService.CreateWhatsAppProvider:input_type -> panmail.v1.CreateWhatsAppProviderRequest
-	17, // 65: panmail.v1.WhatsAppService.UpdateWhatsAppProvider:input_type -> panmail.v1.UpdateWhatsAppProviderRequest
-	19, // 66: panmail.v1.WhatsAppService.DeleteWhatsAppProvider:input_type -> panmail.v1.DeleteWhatsAppProviderRequest
-	21, // 67: panmail.v1.WhatsAppService.VerifyWhatsAppProvider:input_type -> panmail.v1.VerifyWhatsAppProviderRequest
-	23, // 68: panmail.v1.WhatsAppService.ConnectWhatsAppWebhooks:input_type -> panmail.v1.ConnectWhatsAppWebhooksRequest
-	26, // 69: panmail.v1.WhatsAppService.ListWhatsAppTemplates:input_type -> panmail.v1.ListWhatsAppTemplatesRequest
-	28, // 70: panmail.v1.WhatsAppService.SyncWhatsAppTemplates:input_type -> panmail.v1.SyncWhatsAppTemplatesRequest
-	30, // 71: panmail.v1.WhatsAppService.CreateWhatsAppTemplate:input_type -> panmail.v1.CreateWhatsAppTemplateRequest
-	35, // 72: panmail.v1.WhatsAppService.SendWhatsApp:input_type -> panmail.v1.SendWhatsAppRequest
-	39, // 73: panmail.v1.WhatsAppService.GetWhatsAppMessage:input_type -> panmail.v1.GetWhatsAppMessageRequest
-	41, // 74: panmail.v1.WhatsAppService.ListWhatsAppMessages:input_type -> panmail.v1.ListWhatsAppMessagesRequest
-	43, // 75: panmail.v1.WhatsAppService.ListWhatsAppDeliveries:input_type -> panmail.v1.ListWhatsAppDeliveriesRequest
-	45, // 76: panmail.v1.WhatsAppService.RetryWhatsAppDeliveries:input_type -> panmail.v1.RetryWhatsAppDeliveriesRequest
-	47, // 77: panmail.v1.WhatsAppService.GetWhatsAppReport:input_type -> panmail.v1.GetWhatsAppReportRequest
-	52, // 78: panmail.v1.WhatsAppService.ListWhatsAppConversations:input_type -> panmail.v1.ListWhatsAppConversationsRequest
-	54, // 79: panmail.v1.WhatsAppService.ListWhatsAppChatMessages:input_type -> panmail.v1.ListWhatsAppChatMessagesRequest
-	56, // 80: panmail.v1.WhatsAppService.ReplyWhatsApp:input_type -> panmail.v1.ReplyWhatsAppRequest
-	58, // 81: panmail.v1.WhatsAppService.MarkWhatsAppConversationRead:input_type -> panmail.v1.MarkWhatsAppConversationReadRequest
-	10, // 82: panmail.v1.WhatsAppService.DiscoverWhatsAppNumbers:output_type -> panmail.v1.DiscoverWhatsAppNumbersResponse
-	12, // 83: panmail.v1.WhatsAppService.ListWhatsAppProviders:output_type -> panmail.v1.ListWhatsAppProvidersResponse
-	14, // 84: panmail.v1.WhatsAppService.GetWhatsAppProvider:output_type -> panmail.v1.GetWhatsAppProviderResponse
-	16, // 85: panmail.v1.WhatsAppService.CreateWhatsAppProvider:output_type -> panmail.v1.CreateWhatsAppProviderResponse
-	18, // 86: panmail.v1.WhatsAppService.UpdateWhatsAppProvider:output_type -> panmail.v1.UpdateWhatsAppProviderResponse
-	20, // 87: panmail.v1.WhatsAppService.DeleteWhatsAppProvider:output_type -> panmail.v1.DeleteWhatsAppProviderResponse
-	22, // 88: panmail.v1.WhatsAppService.VerifyWhatsAppProvider:output_type -> panmail.v1.VerifyWhatsAppProviderResponse
-	24, // 89: panmail.v1.WhatsAppService.ConnectWhatsAppWebhooks:output_type -> panmail.v1.ConnectWhatsAppWebhooksResponse
-	27, // 90: panmail.v1.WhatsAppService.ListWhatsAppTemplates:output_type -> panmail.v1.ListWhatsAppTemplatesResponse
-	29, // 91: panmail.v1.WhatsAppService.SyncWhatsAppTemplates:output_type -> panmail.v1.SyncWhatsAppTemplatesResponse
-	31, // 92: panmail.v1.WhatsAppService.CreateWhatsAppTemplate:output_type -> panmail.v1.CreateWhatsAppTemplateResponse
-	36, // 93: panmail.v1.WhatsAppService.SendWhatsApp:output_type -> panmail.v1.SendWhatsAppResponse
-	40, // 94: panmail.v1.WhatsAppService.GetWhatsAppMessage:output_type -> panmail.v1.GetWhatsAppMessageResponse
-	42, // 95: panmail.v1.WhatsAppService.ListWhatsAppMessages:output_type -> panmail.v1.ListWhatsAppMessagesResponse
-	44, // 96: panmail.v1.WhatsAppService.ListWhatsAppDeliveries:output_type -> panmail.v1.ListWhatsAppDeliveriesResponse
-	46, // 97: panmail.v1.WhatsAppService.RetryWhatsAppDeliveries:output_type -> panmail.v1.RetryWhatsAppDeliveriesResponse
-	49, // 98: panmail.v1.WhatsAppService.GetWhatsAppReport:output_type -> panmail.v1.GetWhatsAppReportResponse
-	53, // 99: panmail.v1.WhatsAppService.ListWhatsAppConversations:output_type -> panmail.v1.ListWhatsAppConversationsResponse
-	55, // 100: panmail.v1.WhatsAppService.ListWhatsAppChatMessages:output_type -> panmail.v1.ListWhatsAppChatMessagesResponse
-	57, // 101: panmail.v1.WhatsAppService.ReplyWhatsApp:output_type -> panmail.v1.ReplyWhatsAppResponse
-	59, // 102: panmail.v1.WhatsAppService.MarkWhatsAppConversationRead:output_type -> panmail.v1.MarkWhatsAppConversationReadResponse
-	82, // [82:103] is the sub-list for method output_type
-	61, // [61:82] is the sub-list for method input_type
-	61, // [61:61] is the sub-list for extension type_name
-	61, // [61:61] is the sub-list for extension extendee
-	0,  // [0:61] is the sub-list for field type_name
+	4,  // 61: panmail.v1.WhatsAppHistoryItem.direction:type_name -> panmail.v1.WhatsAppDirection
+	0,  // 62: panmail.v1.WhatsAppHistoryItem.outcome:type_name -> panmail.v1.WhatsAppOutcome
+	1,  // 63: panmail.v1.WhatsAppHistoryItem.status:type_name -> panmail.v1.WhatsAppStatus
+	70, // 64: panmail.v1.WhatsAppHistoryItem.created_at:type_name -> google.protobuf.Timestamp
+	50, // 65: panmail.v1.GetWhatsAppHistoryResponse.conversations:type_name -> panmail.v1.WhatsAppConversation
+	63, // 66: panmail.v1.GetWhatsAppHistoryResponse.items:type_name -> panmail.v1.WhatsAppHistoryItem
+	51, // 67: panmail.v1.WhatsAppSearchHit.message:type_name -> panmail.v1.WhatsAppChatMessage
+	50, // 68: panmail.v1.WhatsAppSearchHit.conversation:type_name -> panmail.v1.WhatsAppConversation
+	66, // 69: panmail.v1.SearchWhatsAppMessagesResponse.hits:type_name -> panmail.v1.WhatsAppSearchHit
+	9,  // 70: panmail.v1.WhatsAppService.DiscoverWhatsAppNumbers:input_type -> panmail.v1.DiscoverWhatsAppNumbersRequest
+	11, // 71: panmail.v1.WhatsAppService.ListWhatsAppProviders:input_type -> panmail.v1.ListWhatsAppProvidersRequest
+	13, // 72: panmail.v1.WhatsAppService.GetWhatsAppProvider:input_type -> panmail.v1.GetWhatsAppProviderRequest
+	15, // 73: panmail.v1.WhatsAppService.CreateWhatsAppProvider:input_type -> panmail.v1.CreateWhatsAppProviderRequest
+	17, // 74: panmail.v1.WhatsAppService.UpdateWhatsAppProvider:input_type -> panmail.v1.UpdateWhatsAppProviderRequest
+	19, // 75: panmail.v1.WhatsAppService.DeleteWhatsAppProvider:input_type -> panmail.v1.DeleteWhatsAppProviderRequest
+	21, // 76: panmail.v1.WhatsAppService.VerifyWhatsAppProvider:input_type -> panmail.v1.VerifyWhatsAppProviderRequest
+	23, // 77: panmail.v1.WhatsAppService.ConnectWhatsAppWebhooks:input_type -> panmail.v1.ConnectWhatsAppWebhooksRequest
+	26, // 78: panmail.v1.WhatsAppService.ListWhatsAppTemplates:input_type -> panmail.v1.ListWhatsAppTemplatesRequest
+	28, // 79: panmail.v1.WhatsAppService.SyncWhatsAppTemplates:input_type -> panmail.v1.SyncWhatsAppTemplatesRequest
+	30, // 80: panmail.v1.WhatsAppService.CreateWhatsAppTemplate:input_type -> panmail.v1.CreateWhatsAppTemplateRequest
+	35, // 81: panmail.v1.WhatsAppService.SendWhatsApp:input_type -> panmail.v1.SendWhatsAppRequest
+	39, // 82: panmail.v1.WhatsAppService.GetWhatsAppMessage:input_type -> panmail.v1.GetWhatsAppMessageRequest
+	41, // 83: panmail.v1.WhatsAppService.ListWhatsAppMessages:input_type -> panmail.v1.ListWhatsAppMessagesRequest
+	43, // 84: panmail.v1.WhatsAppService.ListWhatsAppDeliveries:input_type -> panmail.v1.ListWhatsAppDeliveriesRequest
+	45, // 85: panmail.v1.WhatsAppService.RetryWhatsAppDeliveries:input_type -> panmail.v1.RetryWhatsAppDeliveriesRequest
+	47, // 86: panmail.v1.WhatsAppService.GetWhatsAppReport:input_type -> panmail.v1.GetWhatsAppReportRequest
+	52, // 87: panmail.v1.WhatsAppService.ListWhatsAppConversations:input_type -> panmail.v1.ListWhatsAppConversationsRequest
+	54, // 88: panmail.v1.WhatsAppService.ListWhatsAppChatMessages:input_type -> panmail.v1.ListWhatsAppChatMessagesRequest
+	62, // 89: panmail.v1.WhatsAppService.GetWhatsAppHistory:input_type -> panmail.v1.GetWhatsAppHistoryRequest
+	65, // 90: panmail.v1.WhatsAppService.SearchWhatsAppMessages:input_type -> panmail.v1.SearchWhatsAppMessagesRequest
+	56, // 91: panmail.v1.WhatsAppService.ReplyWhatsApp:input_type -> panmail.v1.ReplyWhatsAppRequest
+	58, // 92: panmail.v1.WhatsAppService.MarkWhatsAppConversationRead:input_type -> panmail.v1.MarkWhatsAppConversationReadRequest
+	60, // 93: panmail.v1.WhatsAppService.UploadWhatsAppMedia:input_type -> panmail.v1.UploadWhatsAppMediaRequest
+	10, // 94: panmail.v1.WhatsAppService.DiscoverWhatsAppNumbers:output_type -> panmail.v1.DiscoverWhatsAppNumbersResponse
+	12, // 95: panmail.v1.WhatsAppService.ListWhatsAppProviders:output_type -> panmail.v1.ListWhatsAppProvidersResponse
+	14, // 96: panmail.v1.WhatsAppService.GetWhatsAppProvider:output_type -> panmail.v1.GetWhatsAppProviderResponse
+	16, // 97: panmail.v1.WhatsAppService.CreateWhatsAppProvider:output_type -> panmail.v1.CreateWhatsAppProviderResponse
+	18, // 98: panmail.v1.WhatsAppService.UpdateWhatsAppProvider:output_type -> panmail.v1.UpdateWhatsAppProviderResponse
+	20, // 99: panmail.v1.WhatsAppService.DeleteWhatsAppProvider:output_type -> panmail.v1.DeleteWhatsAppProviderResponse
+	22, // 100: panmail.v1.WhatsAppService.VerifyWhatsAppProvider:output_type -> panmail.v1.VerifyWhatsAppProviderResponse
+	24, // 101: panmail.v1.WhatsAppService.ConnectWhatsAppWebhooks:output_type -> panmail.v1.ConnectWhatsAppWebhooksResponse
+	27, // 102: panmail.v1.WhatsAppService.ListWhatsAppTemplates:output_type -> panmail.v1.ListWhatsAppTemplatesResponse
+	29, // 103: panmail.v1.WhatsAppService.SyncWhatsAppTemplates:output_type -> panmail.v1.SyncWhatsAppTemplatesResponse
+	31, // 104: panmail.v1.WhatsAppService.CreateWhatsAppTemplate:output_type -> panmail.v1.CreateWhatsAppTemplateResponse
+	36, // 105: panmail.v1.WhatsAppService.SendWhatsApp:output_type -> panmail.v1.SendWhatsAppResponse
+	40, // 106: panmail.v1.WhatsAppService.GetWhatsAppMessage:output_type -> panmail.v1.GetWhatsAppMessageResponse
+	42, // 107: panmail.v1.WhatsAppService.ListWhatsAppMessages:output_type -> panmail.v1.ListWhatsAppMessagesResponse
+	44, // 108: panmail.v1.WhatsAppService.ListWhatsAppDeliveries:output_type -> panmail.v1.ListWhatsAppDeliveriesResponse
+	46, // 109: panmail.v1.WhatsAppService.RetryWhatsAppDeliveries:output_type -> panmail.v1.RetryWhatsAppDeliveriesResponse
+	49, // 110: panmail.v1.WhatsAppService.GetWhatsAppReport:output_type -> panmail.v1.GetWhatsAppReportResponse
+	53, // 111: panmail.v1.WhatsAppService.ListWhatsAppConversations:output_type -> panmail.v1.ListWhatsAppConversationsResponse
+	55, // 112: panmail.v1.WhatsAppService.ListWhatsAppChatMessages:output_type -> panmail.v1.ListWhatsAppChatMessagesResponse
+	64, // 113: panmail.v1.WhatsAppService.GetWhatsAppHistory:output_type -> panmail.v1.GetWhatsAppHistoryResponse
+	67, // 114: panmail.v1.WhatsAppService.SearchWhatsAppMessages:output_type -> panmail.v1.SearchWhatsAppMessagesResponse
+	57, // 115: panmail.v1.WhatsAppService.ReplyWhatsApp:output_type -> panmail.v1.ReplyWhatsAppResponse
+	59, // 116: panmail.v1.WhatsAppService.MarkWhatsAppConversationRead:output_type -> panmail.v1.MarkWhatsAppConversationReadResponse
+	61, // 117: panmail.v1.WhatsAppService.UploadWhatsAppMedia:output_type -> panmail.v1.UploadWhatsAppMediaResponse
+	94, // [94:118] is the sub-list for method output_type
+	70, // [70:94] is the sub-list for method input_type
+	70, // [70:70] is the sub-list for extension type_name
+	70, // [70:70] is the sub-list for extension extendee
+	0,  // [0:70] is the sub-list for field type_name
 }
 
 func init() { file_panmail_v1_whatsapp_proto_init() }
@@ -4501,7 +5118,7 @@ func file_panmail_v1_whatsapp_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_panmail_v1_whatsapp_proto_rawDesc), len(file_panmail_v1_whatsapp_proto_rawDesc)),
 			NumEnums:      7,
-			NumMessages:   55,
+			NumMessages:   63,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
