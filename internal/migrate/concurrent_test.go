@@ -50,6 +50,17 @@ func postgresForMigration(t *testing.T, schema string) *sql.DB {
 	if _, err := admin.Exec("CREATE SCHEMA " + schema); err != nil {
 		t.Fatalf("create schema: %v", err)
 	}
+	// pg_trgm in public, where every test schema sees it: see storetest.
+	for attempt := 0; ; attempt++ {
+		_, err := admin.Exec("CREATE EXTENSION IF NOT EXISTS pg_trgm SCHEMA public")
+		if err == nil {
+			break
+		}
+		if attempt == 2 {
+			t.Fatalf("create extension pg_trgm: %v", err)
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
 	t.Cleanup(func() {
 		cleanup, err := sql.Open("pgx", dsn)
 		if err != nil {
@@ -63,7 +74,7 @@ func postgresForMigration(t *testing.T, schema string) *sql.DB {
 	if containsQuery(dsn) {
 		sep = "&"
 	}
-	db, err := sql.Open("pgx", dsn+sep+"options=-c%20search_path%3D"+schema)
+	db, err := sql.Open("pgx", dsn+sep+"options=-c%20search_path%3D"+schema+"%2Cpublic")
 	if err != nil {
 		t.Fatalf("connect to %s: %v", schema, err)
 	}

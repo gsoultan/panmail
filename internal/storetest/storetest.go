@@ -113,6 +113,19 @@ func newPostgresDB(t testing.TB, dsn string) *sql.DB {
 	}); err != nil {
 		t.Fatalf("create schema %s: %v", schema, err)
 	}
+	// An extension belongs to the database, not to a schema, but its objects
+	// live in the schema it was created in. Left to the migrations, pg_trgm
+	// would land in whichever test schema ran them first: the other schemas
+	// could not see its operator classes, and that schema's cleanup would drop
+	// it. So it goes in public, once, and public follows each schema on the
+	// search path. Packages run in parallel and may race to create it; the
+	// loser sees a duplicate and its retry finds the extension there.
+	if err := retry(3, 250*time.Millisecond, func() error {
+		_, err := admin.Exec("CREATE EXTENSION IF NOT EXISTS pg_trgm SCHEMA public")
+		return err
+	}); err != nil {
+		t.Fatalf("create extension pg_trgm: %v", err)
+	}
 	t.Cleanup(func() {
 		cleanup, err := sql.Open("pgx", dsn)
 		if err != nil {
@@ -133,7 +146,7 @@ func newPostgresDB(t testing.TB, dsn string) *sql.DB {
 	// arguments differently under it: a []byte goes out as a bytea literal,
 	// which a JSON column rejects, so a store that passed here on the extended
 	// protocol could still fail every write in a real deployment.
-	scoped := dsn + sep + "options=" + url.QueryEscape("-c search_path="+schema) +
+	scoped := dsn + sep + "options=" + url.QueryEscape("-c search_path="+schema+",public") +
 		"&default_query_exec_mode=simple_protocol"
 
 	sqlDB, err := sql.Open("pgx", scoped)
