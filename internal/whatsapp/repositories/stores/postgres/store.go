@@ -81,12 +81,14 @@ type waTables interface {
 
 	claimDue(ctx context.Context, token string, now, staleBefore int64, limit int) ([]*entities.Delivery, error)
 	finish(ctx context.Context, d *entities.Delivery) (bool, error)
+	begin(ctx context.Context, d *entities.Delivery, now int64) (bool, error)
 	requeue(ctx context.Context, tenantID string, ids []string, now int64) (int, error)
 	claimBulk(ctx context.Context, token string, now, staleBefore int64, limit int) ([]*entities.Message, error)
 	finishBulk(ctx context.Context, m *entities.Message) (bool, error)
+	noteBulk(ctx context.Context, m *entities.Message, now int64) (bool, error)
 	bulkRecipients(ctx context.Context, messageID string, limit int) ([]*entities.Delivery, error)
 	settleBulk(ctx context.Context, messageID string, outcome entities.Outcome, broadcastID, errorText string, at time.Time) error
-	applyStatus(ctx context.Context, u repositories.StatusUpdate) (*entities.Delivery, error)
+	applyStatus(ctx context.Context, u repositories.StatusUpdate) (*entities.Delivery, bool, error)
 
 	listDeliveries(ctx context.Context, tenantID string, f entities.Filter) ([]*entities.Delivery, error)
 	countDeliveries(ctx context.Context, tenantID, providerID string, from, to time.Time) (entities.Counts, error)
@@ -399,6 +401,24 @@ func (s *store) Finish(ctx context.Context, d *entities.Delivery) (bool, error) 
 	return ok, wrap(err, "record a WhatsApp delivery")
 }
 
+func (s *store) Begin(ctx context.Context, d *entities.Delivery, now time.Time) (bool, error) {
+	t, err := s.tables()
+	if err != nil {
+		return false, err
+	}
+	ok, err := t.begin(ctx, d, now.UnixMilli())
+	return ok, wrap(err, "mark a WhatsApp delivery in flight")
+}
+
+func (s *store) NoteBulk(ctx context.Context, m *entities.Message, now time.Time) (bool, error) {
+	t, err := s.tables()
+	if err != nil {
+		return false, err
+	}
+	ok, err := t.noteBulk(ctx, m, now.UnixMilli())
+	return ok, wrap(err, "record a WhatsApp bulk send's progress")
+}
+
 func (s *store) Requeue(ctx context.Context, tenantID string, ids []string, now time.Time) (int, error) {
 	t, err := s.tables()
 	if err != nil {
@@ -450,13 +470,13 @@ func (s *store) SettleBulk(ctx context.Context, messageID string, outcome entiti
 	return wrap(t.settleBulk(ctx, messageID, outcome, broadcastID, errorText, at), "settle a WhatsApp bulk send")
 }
 
-func (s *store) ApplyStatus(ctx context.Context, u repositories.StatusUpdate) (*entities.Delivery, error) {
+func (s *store) ApplyStatus(ctx context.Context, u repositories.StatusUpdate) (*entities.Delivery, bool, error) {
 	t, err := s.tables()
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	d, err := t.applyStatus(ctx, u)
-	return d, wrap(err, "record a WhatsApp status")
+	d, changed, err := t.applyStatus(ctx, u)
+	return d, changed, wrap(err, "record a WhatsApp status")
 }
 
 func (s *store) ListDeliveries(ctx context.Context, tenantID string, f entities.Filter) ([]*entities.Delivery, error) {

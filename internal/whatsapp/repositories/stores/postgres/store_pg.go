@@ -666,6 +666,20 @@ func (s pgTables) finish(ctx context.Context, d *entities.Delivery) (bool, error
 	return n == 1, err
 }
 
+// begin marks a delivery in flight (http_status entities.HTTPInFlight) and
+// renews its claim, under the claim token.
+func (s pgTables) begin(ctx context.Context, d *entities.Delivery, now int64) (bool, error) {
+	id, err := ids.Lookup(d.ID)
+	if err != nil {
+		return false, nil
+	}
+	m := whatsappdelivery.MutateKey(id)
+	m.SetHttpStatus(entities.HTTPInFlight)
+	m.SetClaimedAt(now)
+	n, err := whatsappdelivery.New().IDEq(id).ClaimTokenEq(d.ClaimToken).UpdateAll(ctx, s.ex, m)
+	return n == 1, err
+}
+
 // requeue queues failed direct deliveries again. A bulk delivery cannot be
 // requeued on its own: it went as part of one Qontak broadcast.
 func (s pgTables) requeue(ctx context.Context, tenantID string, idList []string, now int64) (int, error) {
@@ -727,6 +741,20 @@ func (s pgTables) finishBulk(ctx context.Context, msg *entities.Message) (bool, 
 	return n == 1, err
 }
 
+// noteBulk writes a bulk send's note and renews its claim, keeping it.
+func (s pgTables) noteBulk(ctx context.Context, msg *entities.Message, now int64) (bool, error) {
+	id, err := ids.Lookup(msg.ID)
+	if err != nil {
+		return false, nil
+	}
+	m := whatsappmessage.MutateKey(id)
+	m.SetBulkError(msg.BulkError)
+	m.SetClaimedAt(now)
+	m.SetUpdatedAt(now)
+	n, err := whatsappmessage.New().IDEq(id).ClaimTokenEq(msg.ClaimToken).UpdateAll(ctx, s.ex, m)
+	return n == 1, err
+}
+
 func (s pgTables) bulkRecipients(ctx context.Context, messageID string, limit int) ([]*entities.Delivery, error) {
 	mid, err := ids.Lookup(messageID)
 	if err != nil {
@@ -766,21 +794,21 @@ func (s pgTables) settleBulk(ctx context.Context, messageID string, outcome enti
 // applyStatus advances one delivery's WhatsApp status. The read and the
 // write race other webhooks for the same delivery; the write is guarded by
 // the status read, so a lost race re-reads and tries again.
-func (s pgTables) applyStatus(ctx context.Context, u repositories.StatusUpdate) (*entities.Delivery, error) {
+func (s pgTables) applyStatus(ctx context.Context, u repositories.StatusUpdate) (*entities.Delivery, bool, error) {
 	tid, err := ids.Lookup(u.TenantID)
 	if err != nil || u.BroadcastID == "" || u.ToNumber == "" {
-		return nil, nil
+		return nil, false, nil
 	}
 	for range 3 {
 		r, ok, err := whatsappdelivery.New().BroadcastIDEq(u.BroadcastID).ToNumberEq(u.ToNumber).TenantIDEq(tid).
 			Order(whatsappdelivery.CreatedAt.Desc()).One(ctx, s.ex)
 		if err != nil || !ok {
-			return nil, err
+			return nil, false, err
 		}
 		d := pgDeliveryFromRow(r)
 		next := d.Status.Advance(u.Status)
 		if next == d.Status && (u.WaMessageID == "" || u.WaMessageID == d.WaMessageID) {
-			return d, nil
+			return d, false, nil
 		}
 		m := whatsappdelivery.MutateKey(r.ID)
 		m.SetStatus(int16(next))
@@ -796,16 +824,16 @@ func (s pgTables) applyStatus(ctx context.Context, u repositories.StatusUpdate) 
 		m.SetUpdatedAt(toMillis(u.At))
 		n, err := whatsappdelivery.New().IDEq(r.ID).StatusEq(r.Status).UpdateAll(ctx, s.ex, m)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		if n == 1 {
 			d.Status = next
 			d.StatusAt = u.At
 			d.UpdatedAt = u.At
-			return d, nil
+			return d, true, nil
 		}
 	}
-	return nil, errors.New("delivery status kept changing")
+	return nil, false, errors.New("delivery status kept changing")
 }
 
 func (s pgTables) listDeliveries(ctx context.Context, tenantID string, f entities.Filter) ([]*entities.Delivery, error) {

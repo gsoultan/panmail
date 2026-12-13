@@ -244,7 +244,7 @@ func deliveryToProto(d *entities.Delivery) *panmailv1.WhatsAppDelivery {
 		Id: d.ID, MessageId: d.MessageID, ProviderId: d.ProviderID, ToNumber: d.ToNumber, ToName: d.ToName,
 		Outcome: panmailv1.WhatsAppOutcome(d.Outcome), Status: panmailv1.WhatsAppStatus(d.Status),
 		StatusAt: ts(d.StatusAt), Attempts: int32(d.Attempts), BroadcastId: d.BroadcastID,
-		WhatsappMessageId: d.WaMessageID, HttpStatus: int32(d.HTTPStatus), ErrorMessage: d.ErrorText,
+		WhatsappMessageId: d.WaMessageID, HttpStatus: int32(max(d.HTTPStatus, 0)), ErrorMessage: d.ErrorText,
 		CreatedAt: ts(d.CreatedAt), UpdatedAt: ts(d.UpdatedAt),
 	}
 	if d.Outcome == entities.OutcomeRetrying {

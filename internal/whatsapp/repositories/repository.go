@@ -85,6 +85,12 @@ type Repository interface {
 	// Finish writes an attempt's result and releases the claim, provided the
 	// claim is still d.ClaimToken. It reports whether it was.
 	Finish(ctx context.Context, d *entities.Delivery) (bool, error)
+	// Begin marks a claimed delivery as in flight just before it is sent,
+	// and renews its claim, provided the claim is still d.ClaimToken. It
+	// reports whether it was. A delivery claimed again while marked in
+	// flight was being sent by a worker that died: whether it reached the
+	// provider is unknown.
+	Begin(ctx context.Context, d *entities.Delivery, now time.Time) (bool, error)
 	// Requeue queues failed direct deliveries again.
 	Requeue(ctx context.Context, tenantID string, ids []string, now time.Time) (int, error)
 
@@ -93,6 +99,9 @@ type Repository interface {
 	// FinishBulk writes a bulk send's progress and releases the claim,
 	// provided it is still m.ClaimToken.
 	FinishBulk(ctx context.Context, m *entities.Message) (bool, error)
+	// NoteBulk writes m.BulkError and renews the claim without releasing
+	// it, provided it is still m.ClaimToken.
+	NoteBulk(ctx context.Context, m *entities.Message, now time.Time) (bool, error)
 	// BulkRecipients reads a bulk send's deliveries with their values.
 	BulkRecipients(ctx context.Context, messageID string, limit int) ([]*entities.Delivery, error)
 	// SettleBulk marks every delivery of a bulk send: accepted under a
@@ -100,8 +109,9 @@ type Repository interface {
 	SettleBulk(ctx context.Context, messageID string, outcome entities.Outcome, broadcastID, errorText string, at time.Time) error
 
 	// ApplyStatus advances the delivery Qontak's broadcast log names, and
-	// returns it, or nil when none matches.
-	ApplyStatus(ctx context.Context, u StatusUpdate) (*entities.Delivery, error)
+	// returns it, or nil when none matches. changed is false when the
+	// update said nothing new, such as a webhook delivered twice.
+	ApplyStatus(ctx context.Context, u StatusUpdate) (d *entities.Delivery, changed bool, err error)
 
 	ListDeliveries(ctx context.Context, tenantID string, f entities.Filter) ([]*entities.Delivery, error)
 	CountDeliveries(ctx context.Context, tenantID, providerID string, from, to time.Time) (entities.Counts, error)

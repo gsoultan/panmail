@@ -254,6 +254,11 @@ type Message struct {
 	UpdatedAt time.Time
 }
 
+// HTTPInFlight is a delivery's HTTP status while a worker is sending it.
+// No answer has this status, so a delivery claimed with it was cut off by
+// a crash, and whether it reached the provider is unknown.
+const HTTPInFlight = -1
+
 // Delivery is the message to one number.
 type Delivery struct {
 	ID         string
