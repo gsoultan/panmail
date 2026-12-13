@@ -17,6 +17,7 @@ import (
 
 	"github.com/google/uuid"
 	panmailv1 "github.com/gsoultan/panmail/api/panmail/v1"
+	"github.com/gsoultan/panmail/internal/delivery"
 	"github.com/gsoultan/panmail/internal/webhook/egress"
 	"github.com/gsoultan/panmail/internal/webhook/repositories/entities"
 	"github.com/gsoultan/panmail/internal/webhook/repositories/stores"
@@ -362,7 +363,7 @@ func (w *DurableWorker) processDue(ctx context.Context) bool {
 					w.backOff(ctx, d.WebhookID, group[i:], worst, streak)
 					return
 				}
-				if w.attempt(attemptCtx, d) {
+				if w.attemptSafely(attemptCtx, d) {
 					streak++
 					worst = max(worst, d.AttemptCount)
 				} else {
@@ -451,6 +452,22 @@ func (w *DurableWorker) release(ctx context.Context, rest []*entities.WebhookDel
 // attempt makes one delivery and records what happened. It reports whether
 // the endpoint could not be reached at all -- a timeout or a failed
 // connection, as opposed to an answer of any kind.
+// attemptSafely is attempt with a panic contained to its notification: it
+// fails on its own instead of taking the process down and, once its claim
+// lapses, panicking again.
+func (w *DurableWorker) attemptSafely(ctx context.Context, d *entities.WebhookDelivery) (unreachable bool) {
+	err := delivery.Guard(func() { unreachable = w.attempt(ctx, d) })
+	var pe *delivery.PanicError
+	if errors.As(err, &pe) {
+		slog.Error("webhook: a notification panicked; failing it", "delivery_id", d.ID, "panic", pe.Value, "stack", string(pe.Stack))
+		_ = delivery.Guard(func() {
+			w.finish(ctx, d, entities.DeliveryStatusFailed, fmt.Sprintf("internal error: %v", pe.Value))
+		})
+		return false
+	}
+	return unreachable
+}
+
 func (w *DurableWorker) attempt(ctx context.Context, d *entities.WebhookDelivery) (unreachable bool) {
 	d.AttemptCount++
 

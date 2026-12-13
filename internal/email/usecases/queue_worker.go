@@ -10,6 +10,7 @@ import (
 	"time"
 
 	panmailv1 "github.com/gsoultan/panmail/api/panmail/v1"
+	"github.com/gsoultan/panmail/internal/delivery"
 	"github.com/gsoultan/panmail/internal/email/repositories/entities"
 	"github.com/gsoultan/panmail/internal/email/repositories/stores"
 	suppressionusecases "github.com/gsoultan/panmail/internal/suppression/usecases"
@@ -288,7 +289,21 @@ func (w *queueWorker) processEmail(ctx context.Context, e *entities.OutboxEmail)
 	sendCtx = context.WithValue(sendCtx, SkipOutboxKey, true)
 	sendCtx = context.WithValue(sendCtx, MessageIDKey, e.ID)
 
-	res, err := w.emailUsecase.SendEmail(sendCtx, e.TenantID, &req)
+	// A panic in the send is this message's failure, not the process's.
+	// Recovered further up and nothing else, the row was left claimed with
+	// no attempt charged, so after every lease it panicked again: a poison
+	// message that never left the outbox.
+	var (
+		res *panmailv1.SendEmailResponse
+		err error
+	)
+	if perr := delivery.Guard(func() { res, err = w.emailUsecase.SendEmail(sendCtx, e.TenantID, &req) }); perr != nil {
+		var pe *delivery.PanicError
+		if errors.As(perr, &pe) {
+			slog.Error("sending an outbox message panicked; failing it", "id", e.ID, "panic", pe.Value, "stack", string(pe.Stack))
+		}
+		res, err = nil, &SendPanickedError{Value: fmt.Sprint(pe.Value)}
+	}
 
 	// Another worker owns the message now. Whatever this pass did is in the
 	// event history it will read, and settling the row from here would
