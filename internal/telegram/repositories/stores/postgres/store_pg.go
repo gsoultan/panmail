@@ -959,6 +959,11 @@ func (s pgTables) editMessage(ctx context.Context, e repositories.Edit) (*entiti
 	if err != nil || !ok {
 		return nil, err
 	}
+	// Telegram delivers an update again when the last answer was lost, and
+	// can deliver an older edit after a newer one. Neither is a change.
+	if r.Edited && (r.UpdatedAt >= toMillis(e.At) || r.Text == e.Text) {
+		return nil, nil
+	}
 	m := telegramchatmessage.MutateKey(r.ID)
 	m.SetText(e.Text)
 	m.SetEdited(true)

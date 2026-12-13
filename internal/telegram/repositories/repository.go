@@ -99,7 +99,8 @@ type Repository interface {
 	// id) is not added again; added says which happened.
 	RecordMessage(ctx context.Context, chat ChatInfo, m *entities.ChatMessage) (conv *entities.Conversation, added bool, err error)
 	// EditMessage changes a recorded message's text and marks it edited. It
-	// returns the message, or nil when none matches.
+	// returns the message, or nil when none matches or the edit is one
+	// already recorded (a repeat, or older than the last one).
 	EditMessage(ctx context.Context, e Edit) (*entities.ChatMessage, error)
 	// SetMemberStatus records the bot's standing in a chat, creating the
 	// conversation if need be, and returns the conversation as it was

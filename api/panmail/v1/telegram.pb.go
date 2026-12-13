@@ -1373,7 +1373,7 @@ type UploadTelegramMediaRequest struct {
 	FileName string `protobuf:"bytes,2,opt,name=file_name,json=fileName,proto3" json:"file_name,omitempty"`
 	// Such as image/png. Empty is read from the name.
 	ContentType string `protobuf:"bytes,3,opt,name=content_type,json=contentType,proto3" json:"content_type,omitempty"`
-	// The file: at most 45 MB through this call (Telegram takes 50 MB from a
+	// The file: at most 35 MB through this call (Telegram takes 50 MB from a
 	// bot; the gateway's request limit leaves room for the rest), and at most
 	// 10 MB for a photo.
 	Content       []byte `protobuf:"bytes,4,opt,name=content,proto3" json:"content,omitempty"`

@@ -484,7 +484,7 @@ export type UploadTelegramMediaRequest = Message<"panmail.v1.UploadTelegramMedia
   contentType: string;
 
   /**
-   * The file: at most 45 MB through this call (Telegram takes 50 MB from a
+   * The file: at most 35 MB through this call (Telegram takes 50 MB from a
    * bot; the gateway's request limit leaves room for the rest), and at most
    * 10 MB for a photo.
    *

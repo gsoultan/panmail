@@ -288,6 +288,17 @@ func TestTheInboxRecordsEditsAndSearches(t *testing.T) {
 	if err != nil || edited == nil || !edited.Edited || edited.Text != "Is order A-1042 ready?" {
 		t.Fatalf("edit = %+v, %v", edited, err)
 	}
+	// Telegram repeats an update whose answer was lost, and can deliver an
+	// older edit after a newer one: neither is recorded as a change.
+	if again, err := s.EditMessage(ctx, repositories.Edit{TenantID: b.TenantID, BotID: b.ID, ChatID: "111", ExternalID: "1", Text: "Is order A-1042 ready?", At: now.Add(2 * time.Minute)}); err != nil || again != nil {
+		t.Errorf("repeated edit = %+v, %v", again, err)
+	}
+	if stale, err := s.EditMessage(ctx, repositories.Edit{TenantID: b.TenantID, BotID: b.ID, ChatID: "111", ExternalID: "1", Text: "Is A-1042 ready", At: now.Add(time.Minute)}); err != nil || stale != nil {
+		t.Errorf("older edit = %+v, %v", stale, err)
+	}
+	if later, err := s.EditMessage(ctx, repositories.Edit{TenantID: b.TenantID, BotID: b.ID, ChatID: "111", ExternalID: "1", Text: "Is order A-1042 ready yet?", At: now.Add(3 * time.Minute)}); err != nil || later == nil || later.Text != "Is order A-1042 ready yet?" {
+		t.Errorf("newer edit = %+v, %v", later, err)
+	}
 	if none, err := s.EditMessage(ctx, repositories.Edit{TenantID: b.TenantID, BotID: b.ID, ChatID: "111", ExternalID: "99", Text: "x", At: now}); err != nil || none != nil {
 		t.Errorf("edit of an unknown message = %+v, %v", none, err)
 	}
