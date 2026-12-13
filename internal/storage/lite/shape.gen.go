@@ -411,6 +411,150 @@ func _assertSystemSettingShape(m m0.SystemSetting) {
 	}
 }
 
+// _assertTelegramBotShape fails to compile if m0.TelegramBot gains, loses, renames or
+// reorders a field. Regenerate: `storm generate`.
+func _assertTelegramBotShape(m m0.TelegramBot) {
+	type shape m0.TelegramBot
+	_ = shape{
+		m.ID,
+		m.TenantID,
+		m.Name,
+		m.Credentials,
+		m.TelegramID,
+		m.Username,
+		m.FirstName,
+		m.CanJoinGroups,
+		m.CanReadAllGroupMessages,
+		m.RateLimitPerSecond,
+		m.WebhookSecretHash,
+		m.WebhookBaseURL,
+		m.WebhookConnectedAt,
+		m.Health,
+		m.HealthSince,
+		m.HealthNote,
+		m.CreatedAt,
+		m.UpdatedAt,
+	}
+}
+
+// _assertTelegramChatMessageShape fails to compile if m0.TelegramChatMessage gains, loses, renames or
+// reorders a field. Regenerate: `storm generate`.
+func _assertTelegramChatMessageShape(m m0.TelegramChatMessage) {
+	type shape m0.TelegramChatMessage
+	_ = shape{
+		m.ID,
+		m.TenantID,
+		m.ConversationID,
+		m.BotID,
+		m.ExternalID,
+		m.TelegramMessageID,
+		m.Direction,
+		m.SenderName,
+		m.SenderUsername,
+		m.Type,
+		m.Text,
+		m.FileID,
+		m.FileName,
+		m.MimeType,
+		m.FileSize,
+		m.ReplyToMessageID,
+		m.Edited,
+		m.DeliveryID,
+		m.Outcome,
+		m.ErrorText,
+		m.CreatedAt,
+		m.UpdatedAt,
+	}
+}
+
+// _assertTelegramConversationShape fails to compile if m0.TelegramConversation gains, loses, renames or
+// reorders a field. Regenerate: `storm generate`.
+func _assertTelegramConversationShape(m m0.TelegramConversation) {
+	type shape m0.TelegramConversation
+	_ = shape{
+		m.ID,
+		m.TenantID,
+		m.BotID,
+		m.ChatID,
+		m.ChatType,
+		m.Title,
+		m.Username,
+		m.MemberStatus,
+		m.LastInboundAt,
+		m.LastMessageAt,
+		m.LastPreview,
+		m.Unread,
+		m.CreatedAt,
+		m.UpdatedAt,
+	}
+}
+
+// _assertTelegramDeliveryShape fails to compile if m0.TelegramDelivery gains, loses, renames or
+// reorders a field. Regenerate: `storm generate`.
+func _assertTelegramDeliveryShape(m m0.TelegramDelivery) {
+	type shape m0.TelegramDelivery
+	_ = shape{
+		m.ID,
+		m.TenantID,
+		m.MessageID,
+		m.BotID,
+		m.ChatID,
+		m.ChatName,
+		m.Outcome,
+		m.Failure,
+		m.Attempts,
+		m.NextAttemptAt,
+		m.ClaimToken,
+		m.ClaimedAt,
+		m.SendingAt,
+		m.TelegramMessageID,
+		m.HttpStatus,
+		m.ErrorText,
+		m.SentAt,
+		m.CreatedAt,
+		m.UpdatedAt,
+	}
+}
+
+// _assertTelegramMediaShape fails to compile if m0.TelegramMedia gains, loses, renames or
+// reorders a field. Regenerate: `storm generate`.
+func _assertTelegramMediaShape(m m0.TelegramMedia) {
+	type shape m0.TelegramMedia
+	_ = shape{
+		m.ID,
+		m.TenantID,
+		m.BotID,
+		m.FileName,
+		m.ContentType,
+		m.Size,
+		m.Content,
+		m.FileID,
+		m.CreatedAt,
+	}
+}
+
+// _assertTelegramMessageShape fails to compile if m0.TelegramMessage gains, loses, renames or
+// reorders a field. Regenerate: `storm generate`.
+func _assertTelegramMessageShape(m m0.TelegramMessage) {
+	type shape m0.TelegramMessage
+	_ = shape{
+		m.ID,
+		m.TenantID,
+		m.BotID,
+		m.IdempotencyKey,
+		m.RequestHash,
+		m.Name,
+		m.Content,
+		m.MediaID,
+		m.FileName,
+		m.FileID,
+		m.Recipients,
+		m.Metadata,
+		m.CreatedAt,
+		m.UpdatedAt,
+	}
+}
+
 // _assertTemplateShape fails to compile if m0.Template gains, loses, renames or
 // reorders a field. Regenerate: `storm generate`.
 func _assertTemplateShape(m m0.Template) {

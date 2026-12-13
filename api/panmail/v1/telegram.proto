@@ -1,0 +1,552 @@
+syntax = "proto3";
+
+package panmail.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/gsoultan/panmail/api/panmail/v1;panmailv1";
+
+// TelegramService sends Telegram messages through a bot of the Telegram Bot
+// API and keeps the chats people start with it.
+//
+// A bot is one bot token from @BotFather. A bot can write to a person only
+// after that person has started it (or written to it), and to a group or a
+// channel it was added to. There is no reply window: a chat stays open until
+// the person blocks the bot or the bot leaves the group.
+service TelegramService {
+  rpc ListTelegramBots(ListTelegramBotsRequest) returns (ListTelegramBotsResponse);
+  rpc GetTelegramBot(GetTelegramBotRequest) returns (GetTelegramBotResponse);
+  // CreateTelegramBot checks the token with Telegram (getMe) and stores it.
+  rpc CreateTelegramBot(CreateTelegramBotRequest) returns (CreateTelegramBotResponse);
+  rpc UpdateTelegramBot(UpdateTelegramBotRequest) returns (UpdateTelegramBotResponse);
+  // DeleteTelegramBot removes the bot and its chats, and asks Telegram to stop
+  // calling its webhook. Sends stay for the report until they are pruned.
+  rpc DeleteTelegramBot(DeleteTelegramBotRequest) returns (DeleteTelegramBotResponse);
+  // VerifyTelegramBot checks the token and reads the bot's webhook as
+  // Telegram sees it, with the last error Telegram had calling it.
+  rpc VerifyTelegramBot(VerifyTelegramBotRequest) returns (VerifyTelegramBotResponse);
+  // ConnectTelegramWebhook points the bot's webhook at this gateway under a
+  // new secret, so messages people send the bot arrive in the inbox. It needs
+  // the gateway's public https URL. A bot has one webhook: this replaces
+  // whatever was set before, and stops getUpdates polling elsewhere.
+  rpc ConnectTelegramWebhook(ConnectTelegramWebhookRequest) returns (ConnectTelegramWebhookResponse);
+  // DisconnectTelegramWebhook removes the bot's webhook. Sends still work.
+  rpc DisconnectTelegramWebhook(DisconnectTelegramWebhookRequest) returns (DisconnectTelegramWebhookResponse);
+
+  // UploadTelegramMedia keeps a file for a send or a reply to attach, by the
+  // media_id it returns. It is uploaded to Telegram once, with the first
+  // message, and reused from there. Kept for 7 days.
+  rpc UploadTelegramMedia(UploadTelegramMediaRequest) returns (UploadTelegramMediaResponse);
+
+  // SendTelegram sends one message to one chat or to many. Each chat is a
+  // delivery of its own, queued and paced to the bot's rate.
+  rpc SendTelegram(SendTelegramRequest) returns (SendTelegramResponse);
+  rpc GetTelegramMessage(GetTelegramMessageRequest) returns (GetTelegramMessageResponse);
+  rpc ListTelegramMessages(ListTelegramMessagesRequest) returns (ListTelegramMessagesResponse);
+  rpc ListTelegramDeliveries(ListTelegramDeliveriesRequest) returns (ListTelegramDeliveriesResponse);
+  // RetryTelegramDeliveries queues failed deliveries again.
+  rpc RetryTelegramDeliveries(RetryTelegramDeliveriesRequest) returns (RetryTelegramDeliveriesResponse);
+  rpc GetTelegramReport(GetTelegramReportRequest) returns (GetTelegramReportResponse);
+
+  rpc ListTelegramConversations(ListTelegramConversationsRequest) returns (ListTelegramConversationsResponse);
+  // ListTelegramChatMessages is one chat's history, newest first: what people
+  // wrote, button presses, replies, and every send that reached the chat.
+  // query keeps only the messages whose text holds it.
+  rpc ListTelegramChatMessages(ListTelegramChatMessagesRequest) returns (ListTelegramChatMessagesResponse);
+  // SearchTelegramMessages finds messages by words in their text, or by part
+  // of a chat's title or username, newest first, across every chat (or one
+  // bot's, with bot_id).
+  rpc SearchTelegramMessages(SearchTelegramMessagesRequest) returns (SearchTelegramMessagesResponse);
+  // ReplyTelegram sends a message into a chat now, without the queue.
+  rpc ReplyTelegram(ReplyTelegramRequest) returns (ReplyTelegramResponse);
+  rpc MarkTelegramConversationRead(MarkTelegramConversationReadRequest) returns (MarkTelegramConversationReadResponse);
+  // DownloadTelegramFile fetches a chat message's photo, document, voice note
+  // or other file from Telegram. Telegram serves bots files of up to 20 MB.
+  rpc DownloadTelegramFile(DownloadTelegramFileRequest) returns (DownloadTelegramFileResponse);
+}
+
+// TelegramOutcome is where a delivery stands.
+enum TelegramOutcome {
+  TELEGRAM_OUTCOME_UNSPECIFIED = 0;
+  // Waiting for its turn.
+  TELEGRAM_OUTCOME_QUEUED = 1;
+  // Telegram took the message and put it in the chat. Telegram tells bots
+  // nothing more: there are no delivered or read receipts.
+  TELEGRAM_OUTCOME_SENT = 2;
+  // A temporary error, such as Telegram's flood control; another attempt is
+  // scheduled.
+  TELEGRAM_OUTCOME_RETRYING = 3;
+  // It will not be sent: Telegram refused it, retries ran out, or the answer
+  // never came and sending again could post it twice. failure says why.
+  TELEGRAM_OUTCOME_FAILED = 4;
+}
+
+// TelegramFailure is why a delivery failed, read from Telegram's answer.
+enum TelegramFailure {
+  TELEGRAM_FAILURE_UNSPECIFIED = 0;
+  // The person blocked the bot. Nothing reaches them until they unblock it.
+  TELEGRAM_FAILURE_BLOCKED = 1;
+  // No such chat, or the bot was never started there.
+  TELEGRAM_FAILURE_CHAT_NOT_FOUND = 2;
+  // The bot was removed from the group or channel, or may not post there.
+  TELEGRAM_FAILURE_NOT_A_MEMBER = 3;
+  // The person's account was deleted.
+  TELEGRAM_FAILURE_DEACTIVATED = 4;
+  // Telegram refused the message itself: text too long, bad formatting, a
+  // file it could not fetch, and the like.
+  TELEGRAM_FAILURE_BAD_REQUEST = 5;
+  // Telegram refused the bot token.
+  TELEGRAM_FAILURE_UNAUTHORIZED = 6;
+  // The answer never came; see TELEGRAM_OUTCOME_FAILED.
+  TELEGRAM_FAILURE_UNKNOWN = 7;
+  // Retries ran out.
+  TELEGRAM_FAILURE_GAVE_UP = 8;
+}
+
+enum TelegramDirection {
+  TELEGRAM_DIRECTION_UNSPECIFIED = 0;
+  TELEGRAM_DIRECTION_INBOUND = 1;
+  TELEGRAM_DIRECTION_OUTBOUND = 2;
+}
+
+enum TelegramBotHealth {
+  TELEGRAM_BOT_HEALTH_UNSPECIFIED = 0;
+  TELEGRAM_BOT_HEALTH_HEALTHY = 1;
+  // Telegram refused the token. Sends wait until a check passes.
+  TELEGRAM_BOT_HEALTH_UNHEALTHY = 2;
+}
+
+// TelegramMediaType is what a message carries. TEXT has no file.
+enum TelegramMediaType {
+  TELEGRAM_MEDIA_TYPE_UNSPECIFIED = 0;
+  TELEGRAM_MEDIA_TYPE_TEXT = 1;
+  TELEGRAM_MEDIA_TYPE_PHOTO = 2;
+  TELEGRAM_MEDIA_TYPE_DOCUMENT = 3;
+  TELEGRAM_MEDIA_TYPE_VIDEO = 4;
+  TELEGRAM_MEDIA_TYPE_AUDIO = 5;
+  TELEGRAM_MEDIA_TYPE_VOICE = 6;
+  // A GIF or a silent video.
+  TELEGRAM_MEDIA_TYPE_ANIMATION = 7;
+}
+
+// TelegramParseMode is how Telegram reads the text's formatting.
+enum TelegramParseMode {
+  // Plain text, as typed.
+  TELEGRAM_PARSE_MODE_UNSPECIFIED = 0;
+  TELEGRAM_PARSE_MODE_HTML = 1;
+  TELEGRAM_PARSE_MODE_MARKDOWN_V2 = 2;
+}
+
+message TelegramBot {
+  string id = 1;
+  string name = 2;
+  // Write-only: never returned. Required on create; empty on update keeps
+  // the stored one. Encrypted at rest.
+  string token = 3;
+  // Output only, from Telegram's getMe.
+  int64 telegram_id = 4;
+  string username = 5;
+  string first_name = 6;
+  bool can_join_groups = 7;
+  bool can_read_all_group_messages = 8;
+
+  // Most messages a second. Zero means 25, under Telegram's 30.
+  int32 rate_limit_per_second = 9;
+
+  // Output only. Set once ConnectTelegramWebhook succeeded.
+  bool webhook_connected = 10;
+  google.protobuf.Timestamp webhook_connected_at = 11;
+  string webhook_base_url = 12;
+
+  TelegramBotHealth health = 13;
+  google.protobuf.Timestamp health_since = 14;
+  string health_note = 15;
+  google.protobuf.Timestamp created_at = 16;
+  google.protobuf.Timestamp updated_at = 17;
+}
+
+message ListTelegramBotsRequest {}
+
+message ListTelegramBotsResponse {
+  repeated TelegramBot bots = 1;
+}
+
+message GetTelegramBotRequest {
+  string id = 1;
+}
+
+message GetTelegramBotResponse {
+  TelegramBot bot = 1;
+}
+
+message CreateTelegramBotRequest {
+  TelegramBot bot = 1;
+}
+
+message CreateTelegramBotResponse {
+  TelegramBot bot = 1;
+}
+
+message UpdateTelegramBotRequest {
+  TelegramBot bot = 1;
+}
+
+message UpdateTelegramBotResponse {
+  TelegramBot bot = 1;
+}
+
+message DeleteTelegramBotRequest {
+  string id = 1;
+}
+
+message DeleteTelegramBotResponse {}
+
+message VerifyTelegramBotRequest {
+  string id = 1;
+}
+
+// TelegramWebhookInfo is the bot's webhook as Telegram reports it.
+message TelegramWebhookInfo {
+  // The URL Telegram calls, or empty. The secret is not part of it.
+  string url = 1;
+  // Updates Telegram holds for the bot, not yet delivered.
+  int32 pending_update_count = 2;
+  // The last time a call failed, and why.
+  google.protobuf.Timestamp last_error_at = 3;
+  string last_error_message = 4;
+  // True when the URL is this gateway's webhook for this bot.
+  bool points_here = 5;
+}
+
+message VerifyTelegramBotResponse {
+  bool ok = 1;
+  string error_message = 2;
+  TelegramBot bot = 3;
+  TelegramWebhookInfo webhook = 4;
+}
+
+message ConnectTelegramWebhookRequest {
+  string bot_id = 1;
+  // Drop the updates Telegram is holding instead of delivering them.
+  bool drop_pending_updates = 2;
+}
+
+message ConnectTelegramWebhookResponse {
+  TelegramBot bot = 1;
+  // The URL Telegram now calls.
+  string webhook_url = 2;
+}
+
+message DisconnectTelegramWebhookRequest {
+  string bot_id = 1;
+}
+
+message DisconnectTelegramWebhookResponse {
+  TelegramBot bot = 1;
+}
+
+message UploadTelegramMediaRequest {
+  string bot_id = 1;
+  // The file's name as people see it, such as invoice.pdf.
+  string file_name = 2;
+  // Such as image/png. Empty is read from the name.
+  string content_type = 3;
+  // The file: at most 35 MB through this call (Telegram takes 50 MB from a
+  // bot; the gateway's request limit leaves room for the rest), and at most
+  // 10 MB for a photo.
+  bytes content = 4;
+}
+
+message UploadTelegramMediaResponse {
+  string media_id = 1;
+  int64 size = 2;
+}
+
+// TelegramButton is one button under a message. Exactly one of url and
+// callback_data is set.
+message TelegramButton {
+  string text = 1;
+  // Opens a link.
+  string url = 2;
+  // Sent back to the bot when pressed: arrives in the inbox and as
+  // TELEGRAM_MESSAGE_RECEIVED with type "callback". 1 to 64 bytes.
+  string callback_data = 3;
+}
+
+// TelegramButtonRow is one row of buttons.
+message TelegramButtonRow {
+  repeated TelegramButton buttons = 1;
+}
+
+// TelegramContent is what a message says and carries.
+message TelegramContent {
+  TelegramMediaType type = 1;
+  // The message, or a file's caption. Up to 4096 characters for text, 1024
+  // for a caption.
+  string text = 2;
+  TelegramParseMode parse_mode = 3;
+  // For a file: a public https URL Telegram fetches (photos up to 5 MB,
+  // other files up to 20 MB), or a media_id from UploadTelegramMedia (up to
+  // 50 MB). One of the two.
+  string media_url = 4;
+  string media_id = 5;
+  // Up to 10 rows of up to 8 buttons.
+  repeated TelegramButtonRow buttons = 6;
+  // Arrives without a sound.
+  bool silent = 7;
+  // Cannot be forwarded or saved.
+  bool protect_content = 8;
+  // No preview of the first link in the text.
+  bool disable_link_preview = 9;
+}
+
+// TelegramRecipient is one chat to send to.
+message TelegramRecipient {
+  // The chat's numeric id (a person's user id for a private chat, a
+  // negative id for a group), or @username for a public channel or group.
+  string chat_id = 1;
+  // A label for the report; Telegram does not see it.
+  string name = 2;
+}
+
+message SendTelegramRequest {
+  string bot_id = 1;
+  repeated TelegramRecipient recipients = 2;
+  TelegramContent content = 3;
+  // A label for the report.
+  string name = 4;
+  // The same key with the same request returns the first send; with a
+  // different request it is refused.
+  string idempotency_key = 5;
+  map<string, string> metadata = 6;
+}
+
+message SendTelegramResponse {
+  TelegramMessage message = 1;
+  // An earlier send with this idempotency key.
+  bool duplicate = 2;
+}
+
+message TelegramDelivery {
+  string id = 1;
+  string message_id = 2;
+  string bot_id = 3;
+  string chat_id = 4;
+  string chat_name = 5;
+  TelegramOutcome outcome = 6;
+  TelegramFailure failure = 7;
+  int32 attempts = 8;
+  google.protobuf.Timestamp next_attempt_at = 9;
+  // The message's id in its chat, once sent.
+  int64 telegram_message_id = 10;
+  int32 http_status = 11;
+  string error_message = 12;
+  google.protobuf.Timestamp sent_at = 13;
+  google.protobuf.Timestamp created_at = 14;
+  google.protobuf.Timestamp updated_at = 15;
+}
+
+message TelegramMessage {
+  string id = 1;
+  string bot_id = 2;
+  string idempotency_key = 3;
+  string name = 4;
+  // The file's name, not its bytes or link, for an uploaded file.
+  TelegramContent content = 5;
+  string file_name = 6;
+  int32 recipients = 7;
+  map<string, string> metadata = 8;
+  google.protobuf.Timestamp created_at = 9;
+  // The first deliveries, on GetTelegramMessage and SendTelegram.
+  repeated TelegramDelivery deliveries = 10;
+}
+
+message GetTelegramMessageRequest {
+  string id = 1;
+}
+
+message GetTelegramMessageResponse {
+  TelegramMessage message = 1;
+}
+
+message ListTelegramMessagesRequest {
+  string bot_id = 1;
+  int32 page_size = 2;
+  // Sends created before this, for the next page.
+  google.protobuf.Timestamp before = 3;
+}
+
+message ListTelegramMessagesResponse {
+  repeated TelegramMessage messages = 1;
+}
+
+message ListTelegramDeliveriesRequest {
+  string bot_id = 1;
+  string message_id = 2;
+  repeated TelegramOutcome outcomes = 3;
+  repeated TelegramFailure failures = 4;
+  // The chat id, exactly.
+  string chat_id = 5;
+  google.protobuf.Timestamp from = 6;
+  google.protobuf.Timestamp to = 7;
+  int32 page_size = 8;
+  string page_token = 9;
+}
+
+message ListTelegramDeliveriesResponse {
+  repeated TelegramDelivery deliveries = 1;
+  string next_page_token = 2;
+}
+
+message RetryTelegramDeliveriesRequest {
+  repeated string ids = 1;
+}
+
+message RetryTelegramDeliveriesResponse {
+  int32 requeued = 1;
+}
+
+message GetTelegramReportRequest {
+  string bot_id = 1;
+  google.protobuf.Timestamp from = 2;
+  google.protobuf.Timestamp to = 3;
+}
+
+message TelegramReport {
+  int64 total = 1;
+  int64 queued = 2;
+  int64 retrying = 3;
+  int64 sent = 4;
+  int64 failed = 5;
+  // Of the failed, the ones whose person blocked the bot.
+  int64 blocked = 6;
+  // Messages people wrote to the bots in the period.
+  int64 received = 7;
+}
+
+message GetTelegramReportResponse {
+  TelegramReport report = 1;
+}
+
+message TelegramConversation {
+  string id = 1;
+  string bot_id = 2;
+  // Telegram's chat id.
+  string chat_id = 3;
+  // private, group, supergroup or channel.
+  string chat_type = 4;
+  // The group's or channel's title, or the person's name.
+  string title = 5;
+  string username = 6;
+  // The bot's standing in the chat, as Telegram last reported it: member,
+  // administrator, left or kicked. kicked in a private chat means the person
+  // blocked the bot.
+  string member_status = 7;
+  bool blocked = 8;
+  google.protobuf.Timestamp last_inbound_at = 9;
+  google.protobuf.Timestamp last_message_at = 10;
+  string last_preview = 11;
+  int32 unread = 12;
+  google.protobuf.Timestamp created_at = 13;
+}
+
+message TelegramChatMessage {
+  string id = 1;
+  string conversation_id = 2;
+  TelegramDirection direction = 3;
+  // The message's id in its chat. Zero for a button press.
+  int64 telegram_message_id = 4;
+  string sender_name = 5;
+  string sender_username = 6;
+  // text, photo, document, video, audio, voice, animation, sticker,
+  // location, contact, poll, callback (a button press) or other.
+  string type = 7;
+  // The text, a caption, or a pressed button's callback data.
+  string text = 8;
+  // Set when the message carries a file DownloadTelegramFile can fetch.
+  bool has_file = 9;
+  string file_name = 10;
+  string mime_type = 11;
+  int64 file_size = 12;
+  // The message it answers, if any.
+  int64 reply_to_message_id = 13;
+  bool edited = 14;
+  // For a message sent by a send: its delivery.
+  string delivery_id = 15;
+  TelegramOutcome outcome = 16;
+  string error_message = 17;
+  google.protobuf.Timestamp created_at = 18;
+}
+
+message ListTelegramConversationsRequest {
+  string bot_id = 1;
+  // Matches part of the title, username or chat id.
+  string query = 2;
+  int32 page_size = 3;
+  google.protobuf.Timestamp before = 4;
+}
+
+message ListTelegramConversationsResponse {
+  repeated TelegramConversation conversations = 1;
+}
+
+message ListTelegramChatMessagesRequest {
+  string conversation_id = 1;
+  int32 page_size = 2;
+  google.protobuf.Timestamp before = 3;
+  // Keeps only the messages whose text holds this. Up to 100 bytes.
+  string query = 4;
+}
+
+message ListTelegramChatMessagesResponse {
+  TelegramConversation conversation = 1;
+  // Newest first.
+  repeated TelegramChatMessage messages = 2;
+}
+
+message SearchTelegramMessagesRequest {
+  // Empty is every bot of the tenant.
+  string bot_id = 1;
+  // Words of a message, or part of a chat's title or username. 2 to 100
+  // bytes.
+  string query = 2;
+  // 1 to 100; 0 means 50.
+  int32 page_size = 3;
+}
+
+message TelegramSearchHit {
+  TelegramChatMessage message = 1;
+  TelegramConversation conversation = 2;
+}
+
+message SearchTelegramMessagesResponse {
+  repeated TelegramSearchHit hits = 1;
+}
+
+message ReplyTelegramRequest {
+  string conversation_id = 1;
+  TelegramContent content = 2;
+  // Quote this message of the chat.
+  int64 reply_to_message_id = 3;
+}
+
+message ReplyTelegramResponse {
+  TelegramChatMessage message = 1;
+}
+
+message MarkTelegramConversationReadRequest {
+  string conversation_id = 1;
+}
+
+message MarkTelegramConversationReadResponse {}
+
+message DownloadTelegramFileRequest {
+  // A chat message with has_file.
+  string chat_message_id = 1;
+}
+
+message DownloadTelegramFileResponse {
+  string file_name = 1;
+  string content_type = 2;
+  bytes content = 3;
+}

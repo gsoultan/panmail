@@ -84,6 +84,10 @@ import (
 	settingsstores "github.com/gsoultan/panmail/internal/system_settings/repositories/stores/postgres"
 	settingsservices "github.com/gsoultan/panmail/internal/system_settings/services"
 	settingsusecases "github.com/gsoultan/panmail/internal/system_settings/usecases"
+	telegramstores "github.com/gsoultan/panmail/internal/telegram/repositories/stores/postgres"
+	telegramservices "github.com/gsoultan/panmail/internal/telegram/services"
+	telegramhttp "github.com/gsoultan/panmail/internal/telegram/transports/http"
+	telegramusecases "github.com/gsoultan/panmail/internal/telegram/usecases"
 	templatestores "github.com/gsoultan/panmail/internal/template/repositories/stores/postgres"
 	templateservices "github.com/gsoultan/panmail/internal/template/services"
 	templateusecases "github.com/gsoultan/panmail/internal/template/usecases"
@@ -664,6 +668,21 @@ func main() {
 	whatsappWebhookHandler := whatsapphttp.NewWebhookHandler(whatsappInbox)
 	runWorker(&workers, workerCtx, "whatsapp", func() { whatsappWorker.Start(workerCtx) })
 
+	// Telegram bots. Sends queue per chat and are paced to the bot's rate;
+	// the bots' updates arrive at /hooks/telegram/ once a webhook is
+	// connected, which needs the gateway's public https address.
+	telegramRepo := telegramstores.NewStore(conn, keyring)
+	telegramGateway := telegramusecases.NewGateway()
+	telegramSubscribed := telegramusecases.Subscribed(webhookUsecase.ListActiveByEvent)
+	telegramWorker := telegramusecases.NewWorker(telegramRepo, telegramGateway, outboundWebhookWorker, telegramSubscribed)
+	telegramInbox := telegramusecases.NewInbox(telegramRepo, telegramGateway, telegramWorker, outboundWebhookWorker, telegramSubscribed)
+	telegramService := telegramservices.NewTelegramService(
+		telegramusecases.NewBots(telegramRepo, telegramGateway, telegramWorker, keyring != nil, settingsProvider.BaseURL),
+		telegramusecases.NewSends(telegramRepo, telegramWorker),
+		telegramInbox)
+	telegramWebhookHandler := telegramhttp.NewWebhookHandler(telegramInbox)
+	runWorker(&workers, workerCtx, "telegram", func() { telegramWorker.Start(workerCtx) })
+
 	sendEmailUsecase := emailusecases.NewSendEmailUsecase(emailusecases.SendEmailDeps{
 		ProviderRepo:    providerRepo,
 		TemplateRepo:    templateRepo,
@@ -1112,6 +1131,7 @@ func main() {
 			sentCopyRepo.(settingsusecases.SecretRotator),
 			pushRepo.(settingsusecases.SecretRotator),
 			whatsappRepo.(settingsusecases.SecretRotator),
+			telegramRepo.(settingsusecases.SecretRotator),
 			smtpSubmissionStore.(settingsusecases.SecretRotator),
 		))
 
@@ -1200,6 +1220,9 @@ func main() {
 	rpc.register(func(o connect.Option) (string, http.Handler) {
 		return panmailv1connect.NewWhatsAppServiceHandler(whatsappService, o)
 	})
+	rpc.register(func(o connect.Option) (string, http.Handler) {
+		return panmailv1connect.NewTelegramServiceHandler(telegramService, o)
+	})
 	mux.Handle(grpchealth.NewHandler(healthChecker))
 
 	// Liveness: is this process still working? The answer being no means
@@ -1230,6 +1253,7 @@ func main() {
 	mux.Handle("/webhooks/", webhookHandler)
 	mux.Handle("/inbound/", inboundWebhookHandler)
 	mux.Handle(whatsappusecases.WebhookPath, whatsappWebhookHandler)
+	mux.Handle(telegramusecases.WebhookPath, telegramWebhookHandler)
 	mux.HandleFunc("/track/open/", trackingHandler.HandleOpen)
 	mux.HandleFunc("/track/click/", trackingHandler.HandleClick)
 	mux.Handle("/unsubscribe/", unsubscribeHandler)
@@ -1853,6 +1877,7 @@ func handleRotateSecretsCommand() {
 		{"Sent copies", sentcopystores.NewStore(conn, keyring)},
 		{"push provider", pushstores.NewStore(conn, keyring)},
 		{"WhatsApp provider", whatsappstores.NewStore(conn, keyring)},
+		{"Telegram bot", telegramstores.NewStore(conn, keyring)},
 		{"SMTP submission", smtpsubmissionstores.NewStore(conn, keyring)},
 	}
 

@@ -90,6 +90,16 @@ const (
 	WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_WHATSAPP_MESSAGE_RECEIVED WebhookTriggerEvent = 22
 	// Meta approved, rejected or paused a WhatsApp template.
 	WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_WHATSAPP_TEMPLATE_STATUS WebhookTriggerEvent = 23
+	// Telegram took a message into a chat: one event per chat of a send.
+	WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_TELEGRAM_SENT WebhookTriggerEvent = 24
+	// A Telegram delivery will not go: the person blocked the bot, the chat is
+	// gone, Telegram refused the message, or retries ran out.
+	WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_TELEGRAM_FAILED WebhookTriggerEvent = 25
+	// Someone wrote to a bot, edited a message, or pressed one of its buttons.
+	WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_TELEGRAM_MESSAGE_RECEIVED WebhookTriggerEvent = 26
+	// A bot was blocked or unblocked, or added to or removed from a group or
+	// channel.
+	WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_TELEGRAM_CHAT_STATUS WebhookTriggerEvent = 27
 )
 
 // Enum value maps for WebhookTriggerEvent.
@@ -119,6 +129,10 @@ var (
 		21: "WEBHOOK_TRIGGER_EVENT_WHATSAPP_STATUS",
 		22: "WEBHOOK_TRIGGER_EVENT_WHATSAPP_MESSAGE_RECEIVED",
 		23: "WEBHOOK_TRIGGER_EVENT_WHATSAPP_TEMPLATE_STATUS",
+		24: "WEBHOOK_TRIGGER_EVENT_TELEGRAM_SENT",
+		25: "WEBHOOK_TRIGGER_EVENT_TELEGRAM_FAILED",
+		26: "WEBHOOK_TRIGGER_EVENT_TELEGRAM_MESSAGE_RECEIVED",
+		27: "WEBHOOK_TRIGGER_EVENT_TELEGRAM_CHAT_STATUS",
 	}
 	WebhookTriggerEvent_value = map[string]int32{
 		"WEBHOOK_TRIGGER_EVENT_UNSPECIFIED":               0,
@@ -145,6 +159,10 @@ var (
 		"WEBHOOK_TRIGGER_EVENT_WHATSAPP_STATUS":           21,
 		"WEBHOOK_TRIGGER_EVENT_WHATSAPP_MESSAGE_RECEIVED": 22,
 		"WEBHOOK_TRIGGER_EVENT_WHATSAPP_TEMPLATE_STATUS":  23,
+		"WEBHOOK_TRIGGER_EVENT_TELEGRAM_SENT":             24,
+		"WEBHOOK_TRIGGER_EVENT_TELEGRAM_FAILED":           25,
+		"WEBHOOK_TRIGGER_EVENT_TELEGRAM_MESSAGE_RECEIVED": 26,
+		"WEBHOOK_TRIGGER_EVENT_TELEGRAM_CHAT_STATUS":      27,
 	}
 )
 
@@ -298,7 +316,7 @@ const file_panmail_v1_webhook_proto_rawDesc = "" +
 	"\x06active\x18\x06 \x01(\bR\x06active\x129\n" +
 	"\n" +
 	"created_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x16\n" +
-	"\x06secret\x18\b \x01(\tR\x06secret*\x96\b\n" +
+	"\x06secret\x18\b \x01(\tR\x06secret*\xcf\t\n" +
 	"\x13WebhookTriggerEvent\x12%\n" +
 	"!WEBHOOK_TRIGGER_EVENT_UNSPECIFIED\x10\x00\x12#\n" +
 	"\x1fWEBHOOK_TRIGGER_EVENT_MAIL_SENT\x10\x01\x12(\n" +
@@ -324,7 +342,11 @@ const file_panmail_v1_webhook_proto_rawDesc = "" +
 	"%WEBHOOK_TRIGGER_EVENT_WHATSAPP_FAILED\x10\x14\x12)\n" +
 	"%WEBHOOK_TRIGGER_EVENT_WHATSAPP_STATUS\x10\x15\x123\n" +
 	"/WEBHOOK_TRIGGER_EVENT_WHATSAPP_MESSAGE_RECEIVED\x10\x16\x122\n" +
-	".WEBHOOK_TRIGGER_EVENT_WHATSAPP_TEMPLATE_STATUS\x10\x17B\x9d\x01\n" +
+	".WEBHOOK_TRIGGER_EVENT_WHATSAPP_TEMPLATE_STATUS\x10\x17\x12'\n" +
+	"#WEBHOOK_TRIGGER_EVENT_TELEGRAM_SENT\x10\x18\x12)\n" +
+	"%WEBHOOK_TRIGGER_EVENT_TELEGRAM_FAILED\x10\x19\x123\n" +
+	"/WEBHOOK_TRIGGER_EVENT_TELEGRAM_MESSAGE_RECEIVED\x10\x1a\x12.\n" +
+	"*WEBHOOK_TRIGGER_EVENT_TELEGRAM_CHAT_STATUS\x10\x1bB\x9d\x01\n" +
 	"\x0ecom.panmail.v1B\fWebhookProtoP\x01Z4github.com/gsoultan/panmail/api/panmail/v1;panmailv1\xa2\x02\x03PXX\xaa\x02\n" +
 	"Panmail.V1\xca\x02\n" +
 	"Panmail\\V1\xe2\x02\x16Panmail\\V1\\GPBMetadata\xea\x02\vPanmail::V1b\x06proto3"

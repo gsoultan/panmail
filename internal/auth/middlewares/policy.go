@@ -212,6 +212,29 @@ var procedurePolicy = map[string]access{
 	panmailv1connect.WhatsAppServiceGetWhatsAppHistoryProcedure:           {minRole: RoleViewer, scope: entities.ScopeWhatsAppRead},
 	panmailv1connect.WhatsAppServiceSearchWhatsAppMessagesProcedure:       {minRole: RoleViewer, scope: entities.ScopeWhatsAppRead},
 
+	// --- Telegram -----------------------------------------------------------
+	panmailv1connect.TelegramServiceCreateTelegramBotProcedure:            {minRole: RoleEditor, scope: entities.ScopeTelegramWrite},
+	panmailv1connect.TelegramServiceUpdateTelegramBotProcedure:            {minRole: RoleEditor, scope: entities.ScopeTelegramWrite},
+	panmailv1connect.TelegramServiceDeleteTelegramBotProcedure:            {minRole: RoleEditor, scope: entities.ScopeTelegramWrite},
+	panmailv1connect.TelegramServiceVerifyTelegramBotProcedure:            {minRole: RoleEditor, scope: entities.ScopeTelegramWrite},
+	panmailv1connect.TelegramServiceConnectTelegramWebhookProcedure:       {minRole: RoleEditor, scope: entities.ScopeTelegramWrite},
+	panmailv1connect.TelegramServiceDisconnectTelegramWebhookProcedure:    {minRole: RoleEditor, scope: entities.ScopeTelegramWrite},
+	panmailv1connect.TelegramServiceRetryTelegramDeliveriesProcedure:      {minRole: RoleEditor, scope: entities.ScopeTelegramWrite},
+	panmailv1connect.TelegramServiceSendTelegramProcedure:                 {minRole: RoleEditor, scope: entities.ScopeTelegramSend},
+	panmailv1connect.TelegramServiceReplyTelegramProcedure:                {minRole: RoleEditor, scope: entities.ScopeTelegramSend},
+	panmailv1connect.TelegramServiceUploadTelegramMediaProcedure:          {minRole: RoleEditor, scope: entities.ScopeTelegramSend},
+	panmailv1connect.TelegramServiceMarkTelegramConversationReadProcedure: {minRole: RoleEditor, scope: entities.ScopeTelegramSend},
+	panmailv1connect.TelegramServiceListTelegramBotsProcedure:             {minRole: RoleViewer, scope: entities.ScopeTelegramRead},
+	panmailv1connect.TelegramServiceGetTelegramBotProcedure:               {minRole: RoleViewer, scope: entities.ScopeTelegramRead},
+	panmailv1connect.TelegramServiceGetTelegramMessageProcedure:           {minRole: RoleViewer, scope: entities.ScopeTelegramRead},
+	panmailv1connect.TelegramServiceListTelegramMessagesProcedure:         {minRole: RoleViewer, scope: entities.ScopeTelegramRead},
+	panmailv1connect.TelegramServiceListTelegramDeliveriesProcedure:       {minRole: RoleViewer, scope: entities.ScopeTelegramRead},
+	panmailv1connect.TelegramServiceGetTelegramReportProcedure:            {minRole: RoleViewer, scope: entities.ScopeTelegramRead},
+	panmailv1connect.TelegramServiceListTelegramConversationsProcedure:    {minRole: RoleViewer, scope: entities.ScopeTelegramRead},
+	panmailv1connect.TelegramServiceListTelegramChatMessagesProcedure:     {minRole: RoleViewer, scope: entities.ScopeTelegramRead},
+	panmailv1connect.TelegramServiceSearchTelegramMessagesProcedure:       {minRole: RoleViewer, scope: entities.ScopeTelegramRead},
+	panmailv1connect.TelegramServiceDownloadTelegramFileProcedure:         {minRole: RoleViewer, scope: entities.ScopeTelegramRead},
+
 	// Sending is the one action an API key is expected to perform.
 	panmailv1connect.EmailServiceSendEmailProcedure: {minRole: RoleEditor, scope: entities.ScopeEmailSend},
 
