@@ -94,6 +94,7 @@ type waTables interface {
 	recordMessage(ctx context.Context, in repositories.InboundMessage) (*entities.Conversation, bool, error)
 	applyChatStatus(ctx context.Context, tenantID, qontakID string, s entities.Status, errorText string, at time.Time) (*entities.ChatMessage, error)
 	listConversations(ctx context.Context, tenantID, providerID, query string, limit int, before time.Time) ([]*entities.Conversation, error)
+	searchChatMessages(ctx context.Context, tenantID, providerID, query string, limit int) ([]*entities.ChatMessage, error)
 	getConversation(ctx context.Context, tenantID, id string) (*entities.Conversation, error)
 	listChatMessages(ctx context.Context, tenantID, conversationID string, limit int, before time.Time) ([]*entities.ChatMessage, error)
 	markConversationRead(ctx context.Context, tenantID, id string) error
@@ -504,6 +505,15 @@ func (s *store) ListConversations(ctx context.Context, tenantID, providerID, que
 	}
 	out, err := t.listConversations(ctx, tenantID, providerID, query, clampLimit(limit), before)
 	return out, wrap(err, "list WhatsApp conversations")
+}
+
+func (s *store) SearchChatMessages(ctx context.Context, tenantID, providerID, query string, limit int) ([]*entities.ChatMessage, error) {
+	t, err := s.tables()
+	if err != nil {
+		return nil, err
+	}
+	out, err := t.searchChatMessages(ctx, tenantID, providerID, query, clampLimit(limit))
+	return out, wrap(err, "search WhatsApp chat messages")
 }
 
 func (s *store) GetConversation(ctx context.Context, tenantID, id string) (*entities.Conversation, error) {

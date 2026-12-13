@@ -3,15 +3,16 @@ import {
   Alert, Badge, Button, Card, FileButton, Group, SegmentedControl, Select, SimpleGrid, Stack, Text, Textarea, TextInput,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconFileUpload, IconInfoCircle, IconSend } from '@tabler/icons-react';
+import { IconFileUpload, IconInfoCircle, IconSend, IconUpload } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import {
   WhatsAppProviderKind, WhatsAppSendMode, type WhatsAppMessage, type WhatsAppTemplate,
 } from '../../../api/panmail/v1/whatsapp_pb';
 import { whatsappService, type SendInit } from '../services/whatsapp';
-import { BULK_STATES, MODES, kindOf, parseRecipients } from '../labels';
+import { BULK_STATES, MODES, kindOf, parseRecipients, variableContext } from '../labels';
 import { ProviderSelect } from './ProviderSelect';
+import { TemplatePreview } from './TemplatePreview';
 
 /** A numbered section of the form, so the order of filling it in is plain. */
 const Step: React.FC<{ n: number; title: string; hint?: string; children: React.ReactNode }> = ({ n, title, hint, children }) => (
@@ -39,21 +40,27 @@ function headerFormat(t: WhatsAppTemplate | undefined): string {
 }
 
 interface SendPanelProps {
+  /** A customer to start from, handed over by the Inbox. */
+  prefill?: { providerId: string | null; number: string; name: string };
   onOpenMessage: (id: string) => void;
   /** Opens the Providers tab, from the empty state. */
   onAddProvider?: () => void;
 }
 
-export const SendPanel: React.FC<SendPanelProps> = ({ onOpenMessage, onAddProvider }) => {
+export const SendPanel: React.FC<SendPanelProps> = ({ prefill, onOpenMessage, onAddProvider }) => {
   const providers = useQuery({ queryKey: ['whatsapp-providers'], queryFn: () => whatsappService.listProviders() });
-  const [providerId, setProviderId] = useState<string | null>(null);
+  const [providerId, setProviderId] = useState<string | null>(prefill?.providerId ?? null);
   const [templateId, setTemplateId] = useState<string | null>(null);
-  const [recipients, setRecipients] = useState('');
+  const [recipients, setRecipients] = useState(
+    prefill ? `${prefill.number}${prefill.name ? `, ${prefill.name.replace(/[,;\t]/g, ' ')}` : ''}` : '',
+  );
   const [mode, setMode] = useState<'direct' | 'bulk'>('direct');
   const [name, setName] = useState('');
   const [sendAt, setSendAt] = useState('');
   const [mediaUrl, setMediaUrl] = useState('');
   const [fileName, setFileName] = useState('');
+  // The values for {{1}}, {{2}}…, used for every recipient whose line gives none.
+  const [values, setValues] = useState<string[]>([]);
   const [result, setResult] = useState<{ message?: WhatsAppMessage; duplicate: boolean } | null>(null);
 
   const templates = useQuery({
@@ -67,8 +74,22 @@ export const SendPanel: React.FC<SendPanelProps> = ({ onOpenMessage, onAddProvid
   // Broadcasts to a contact list are Qontak's; the other APIs send one by one.
   const provider = providers.data?.providers.find((p) => p.id === providerId);
   const canBroadcast = kindOf(provider?.kind) === WhatsAppProviderKind.QONTAK;
+  const pickTemplate = (id: string | null) => {
+    setTemplateId(id);
+    const t = approved.find((x) => x.id === id);
+    setValues(Array.from({ length: t?.variables ?? 0 }, () => ''));
+  };
   const sendMode = canBroadcast ? mode : 'direct';
-  const parsed = template ? parseRecipients(recipients, template.variables) : null;
+  const isQontak = kindOf(provider?.kind) === WhatsAppProviderKind.QONTAK;
+  const parsed = template ? parseRecipients(recipients, template.variables, values) : null;
+  const upload = useMutation({
+    mutationFn: (file: File) => whatsappService.uploadMedia(providerId!, file),
+    onSuccess: (url, file) => {
+      setMediaUrl(url);
+      if (!fileName.trim()) setFileName(file.name);
+    },
+    onError: (e: Error) => notifications.show({ title: 'Not uploaded', message: e.message, color: 'red' }),
+  });
   const count = parsed && 'recipients' in parsed ? parsed.recipients.length : 0;
 
   const build = (): SendInit | string => {
@@ -83,7 +104,11 @@ export const SendPanel: React.FC<SendPanelProps> = ({ onOpenMessage, onAddProvid
       idempotencyKey: `console-${crypto.randomUUID()}`,
     };
     if (format) {
-      if (!mediaUrl.trim().startsWith('https://')) return 'The template’s header needs an https:// link to the file.';
+      if (!mediaUrl.trim().startsWith('https://')) {
+        return isQontak
+          ? 'The template’s header needs a file: upload one or give an https:// link.'
+          : 'The template’s header needs an https:// link to the file.';
+      }
       req.headerFormat = format;
       req.headerParams = [{ key: 'url', value: mediaUrl.trim() }];
       if (format === 'DOCUMENT' && fileName.trim()) req.headerParams.push({ key: 'filename', value: fileName.trim() });
@@ -121,17 +146,49 @@ export const SendPanel: React.FC<SendPanelProps> = ({ onOpenMessage, onAddProvid
     <Stack gap="lg">
       <Step n={1} title="Template" hint="A business can only start a WhatsApp conversation with a template WhatsApp approved.">
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
-          <ProviderSelect value={providerId} onChange={(v) => { setProviderId(v); setTemplateId(null); }} label="From" />
+          <ProviderSelect value={providerId} onChange={(v) => { setProviderId(v); pickTemplate(null); }} label="From" />
           <Select label="Template" placeholder={approved.length ? 'Pick a template' : 'No approved templates; sync them first'}
             disabled={approved.length === 0} searchable value={templateId}
             data={approved.map((t) => ({ value: t.id, label: `${t.name} (${t.language})` }))}
-            onChange={setTemplateId} />
+            onChange={pickTemplate} />
         </SimpleGrid>
-        {template && <Text size="sm" c="dimmed" style={{ whiteSpace: 'pre-wrap' }}>{template.body}</Text>}
+        {template && <TemplatePreview template={template} values={values} />}
+        {template && template.variables > 0 && (
+          <Stack gap="xs">
+            <Text size="sm" fw={600}>Values</Text>
+            <Text size="xs" c="dimmed">
+              Fill each one to use it for every recipient, or give each recipient its own values on their line below.
+            </Text>
+            <SimpleGrid cols={{ base: 1, sm: 2 }}>
+              {values.map((v, i) => (
+                <TextInput key={i} label={`{{${i + 1}}}`} description={variableContext(template.body, i + 1)}
+                  placeholder={`Value for {{${i + 1}}}`} value={v}
+                  onChange={(e) => {
+                    const next = [...values];
+                    next[i] = e.currentTarget.value;
+                    setValues(next);
+                  }} />
+              ))}
+            </SimpleGrid>
+          </Stack>
+        )}
         {format && (
           <SimpleGrid cols={{ base: 1, sm: 2 }}>
-            <TextInput label={`Header ${format.toLowerCase()}`} description="A public https:// link." required
-              value={mediaUrl} onChange={(e) => setMediaUrl(e.currentTarget.value)} />
+            <TextInput label={`Header ${format.toLowerCase()}`} required
+              description={isQontak
+                ? 'Upload the file, or give a public https:// link: Panmail stores it on Qontak before sending.'
+                : 'A public https:// link.'}
+              value={mediaUrl} onChange={(e) => setMediaUrl(e.currentTarget.value)}
+              rightSectionWidth={isQontak ? 96 : undefined}
+              rightSection={isQontak ? (
+                <FileButton onChange={(file) => { if (file) upload.mutate(file); }}
+                  accept={format === 'IMAGE' ? 'image/jpeg,image/png' : format === 'VIDEO' ? 'video/mp4,video/3gpp' : undefined}>
+                  {(props) => (
+                    <Button {...props} size="compact-xs" variant="light" loading={upload.isPending}
+                      leftSection={<IconUpload size={12} />}>Upload</Button>
+                  )}
+                </FileButton>
+              ) : undefined} />
             {format === 'DOCUMENT' && (
               <TextInput label="File name" description="What the customer sees." value={fileName}
                 onChange={(e) => setFileName(e.currentTarget.value)} />
@@ -142,7 +199,7 @@ export const SendPanel: React.FC<SendPanelProps> = ({ onOpenMessage, onAddProvid
 
       <Step n={2} title="Recipients"
         hint={template
-          ? `One a line: number, name${template.variables ? `, then ${template.variables} value(s) for {{1}}…` : ''}. Commas, semicolons or tabs.`
+          ? `One a line: number, name${template.variables ? `, then ${template.variables} value(s) for {{1}}… unless the values above are filled` : ''}. Commas, semicolons or tabs.`
           : 'Pick a template first: it sets how many values each line needs.'}>
         <Group justify="space-between">
           <Text size="sm" c="dimmed">{count > 0 ? `${count.toLocaleString()} recipient(s)` : 'Paste the list or upload a CSV.'}</Text>

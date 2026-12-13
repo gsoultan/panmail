@@ -90,12 +90,21 @@ const (
 	// WhatsAppServiceListWhatsAppChatMessagesProcedure is the fully-qualified name of the
 	// WhatsAppService's ListWhatsAppChatMessages RPC.
 	WhatsAppServiceListWhatsAppChatMessagesProcedure = "/panmail.v1.WhatsAppService/ListWhatsAppChatMessages"
+	// WhatsAppServiceGetWhatsAppHistoryProcedure is the fully-qualified name of the WhatsAppService's
+	// GetWhatsAppHistory RPC.
+	WhatsAppServiceGetWhatsAppHistoryProcedure = "/panmail.v1.WhatsAppService/GetWhatsAppHistory"
+	// WhatsAppServiceSearchWhatsAppMessagesProcedure is the fully-qualified name of the
+	// WhatsAppService's SearchWhatsAppMessages RPC.
+	WhatsAppServiceSearchWhatsAppMessagesProcedure = "/panmail.v1.WhatsAppService/SearchWhatsAppMessages"
 	// WhatsAppServiceReplyWhatsAppProcedure is the fully-qualified name of the WhatsAppService's
 	// ReplyWhatsApp RPC.
 	WhatsAppServiceReplyWhatsAppProcedure = "/panmail.v1.WhatsAppService/ReplyWhatsApp"
 	// WhatsAppServiceMarkWhatsAppConversationReadProcedure is the fully-qualified name of the
 	// WhatsAppService's MarkWhatsAppConversationRead RPC.
 	WhatsAppServiceMarkWhatsAppConversationReadProcedure = "/panmail.v1.WhatsAppService/MarkWhatsAppConversationRead"
+	// WhatsAppServiceUploadWhatsAppMediaProcedure is the fully-qualified name of the WhatsAppService's
+	// UploadWhatsAppMedia RPC.
+	WhatsAppServiceUploadWhatsAppMediaProcedure = "/panmail.v1.WhatsAppService/UploadWhatsAppMedia"
 )
 
 // WhatsAppServiceClient is a client for the panmail.v1.WhatsAppService service.
@@ -137,11 +146,26 @@ type WhatsAppServiceClient interface {
 	GetWhatsAppReport(context.Context, *connect.Request[v1.GetWhatsAppReportRequest]) (*connect.Response[v1.GetWhatsAppReportResponse], error)
 	ListWhatsAppConversations(context.Context, *connect.Request[v1.ListWhatsAppConversationsRequest]) (*connect.Response[v1.ListWhatsAppConversationsResponse], error)
 	ListWhatsAppChatMessages(context.Context, *connect.Request[v1.ListWhatsAppChatMessagesRequest]) (*connect.Response[v1.ListWhatsAppChatMessagesResponse], error)
+	// GetWhatsAppHistory is everything exchanged with one customer number,
+	// newest first: the conversation's messages, readable after the 24-hour
+	// window closes, and every template sent to it, whether or not the
+	// customer wrote back. provider_id narrows it to one of your numbers.
+	GetWhatsAppHistory(context.Context, *connect.Request[v1.GetWhatsAppHistoryRequest]) (*connect.Response[v1.GetWhatsAppHistoryResponse], error)
+	// SearchWhatsAppMessages finds chat messages by words in their text, or by
+	// part of the customer's name or number, newest first, across every
+	// conversation (or one number of yours, with provider_id).
+	SearchWhatsAppMessages(context.Context, *connect.Request[v1.SearchWhatsAppMessagesRequest]) (*connect.Response[v1.SearchWhatsAppMessagesResponse], error)
 	// ReplyWhatsApp sends free text or media into a conversation. It is
 	// refused once 24 hours have passed since the customer's last message:
 	// send a template then.
 	ReplyWhatsApp(context.Context, *connect.Request[v1.ReplyWhatsAppRequest]) (*connect.Response[v1.ReplyWhatsAppResponse], error)
 	MarkWhatsAppConversationRead(context.Context, *connect.Request[v1.MarkWhatsAppConversationReadRequest]) (*connect.Response[v1.MarkWhatsAppConversationReadResponse], error)
+	// UploadWhatsAppMedia stores a file on a Qontak provider's storage and
+	// returns the URL a send's media header or a reply then names. Qontak sends
+	// media only from there; a link given to a send or a reply is uploaded the
+	// same way by the gateway. Meta and Twilio fetch a public link themselves,
+	// so for them this is failed_precondition.
+	UploadWhatsAppMedia(context.Context, *connect.Request[v1.UploadWhatsAppMediaRequest]) (*connect.Response[v1.UploadWhatsAppMediaResponse], error)
 }
 
 // NewWhatsAppServiceClient constructs a client for the panmail.v1.WhatsAppService service. By
@@ -269,6 +293,18 @@ func NewWhatsAppServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(whatsAppServiceMethods.ByName("ListWhatsAppChatMessages")),
 			connect.WithClientOptions(opts...),
 		),
+		getWhatsAppHistory: connect.NewClient[v1.GetWhatsAppHistoryRequest, v1.GetWhatsAppHistoryResponse](
+			httpClient,
+			baseURL+WhatsAppServiceGetWhatsAppHistoryProcedure,
+			connect.WithSchema(whatsAppServiceMethods.ByName("GetWhatsAppHistory")),
+			connect.WithClientOptions(opts...),
+		),
+		searchWhatsAppMessages: connect.NewClient[v1.SearchWhatsAppMessagesRequest, v1.SearchWhatsAppMessagesResponse](
+			httpClient,
+			baseURL+WhatsAppServiceSearchWhatsAppMessagesProcedure,
+			connect.WithSchema(whatsAppServiceMethods.ByName("SearchWhatsAppMessages")),
+			connect.WithClientOptions(opts...),
+		),
 		replyWhatsApp: connect.NewClient[v1.ReplyWhatsAppRequest, v1.ReplyWhatsAppResponse](
 			httpClient,
 			baseURL+WhatsAppServiceReplyWhatsAppProcedure,
@@ -279,6 +315,12 @@ func NewWhatsAppServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			httpClient,
 			baseURL+WhatsAppServiceMarkWhatsAppConversationReadProcedure,
 			connect.WithSchema(whatsAppServiceMethods.ByName("MarkWhatsAppConversationRead")),
+			connect.WithClientOptions(opts...),
+		),
+		uploadWhatsAppMedia: connect.NewClient[v1.UploadWhatsAppMediaRequest, v1.UploadWhatsAppMediaResponse](
+			httpClient,
+			baseURL+WhatsAppServiceUploadWhatsAppMediaProcedure,
+			connect.WithSchema(whatsAppServiceMethods.ByName("UploadWhatsAppMedia")),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -305,8 +347,11 @@ type whatsAppServiceClient struct {
 	getWhatsAppReport            *connect.Client[v1.GetWhatsAppReportRequest, v1.GetWhatsAppReportResponse]
 	listWhatsAppConversations    *connect.Client[v1.ListWhatsAppConversationsRequest, v1.ListWhatsAppConversationsResponse]
 	listWhatsAppChatMessages     *connect.Client[v1.ListWhatsAppChatMessagesRequest, v1.ListWhatsAppChatMessagesResponse]
+	getWhatsAppHistory           *connect.Client[v1.GetWhatsAppHistoryRequest, v1.GetWhatsAppHistoryResponse]
+	searchWhatsAppMessages       *connect.Client[v1.SearchWhatsAppMessagesRequest, v1.SearchWhatsAppMessagesResponse]
 	replyWhatsApp                *connect.Client[v1.ReplyWhatsAppRequest, v1.ReplyWhatsAppResponse]
 	markWhatsAppConversationRead *connect.Client[v1.MarkWhatsAppConversationReadRequest, v1.MarkWhatsAppConversationReadResponse]
+	uploadWhatsAppMedia          *connect.Client[v1.UploadWhatsAppMediaRequest, v1.UploadWhatsAppMediaResponse]
 }
 
 // DiscoverWhatsAppNumbers calls panmail.v1.WhatsAppService.DiscoverWhatsAppNumbers.
@@ -404,6 +449,16 @@ func (c *whatsAppServiceClient) ListWhatsAppChatMessages(ctx context.Context, re
 	return c.listWhatsAppChatMessages.CallUnary(ctx, req)
 }
 
+// GetWhatsAppHistory calls panmail.v1.WhatsAppService.GetWhatsAppHistory.
+func (c *whatsAppServiceClient) GetWhatsAppHistory(ctx context.Context, req *connect.Request[v1.GetWhatsAppHistoryRequest]) (*connect.Response[v1.GetWhatsAppHistoryResponse], error) {
+	return c.getWhatsAppHistory.CallUnary(ctx, req)
+}
+
+// SearchWhatsAppMessages calls panmail.v1.WhatsAppService.SearchWhatsAppMessages.
+func (c *whatsAppServiceClient) SearchWhatsAppMessages(ctx context.Context, req *connect.Request[v1.SearchWhatsAppMessagesRequest]) (*connect.Response[v1.SearchWhatsAppMessagesResponse], error) {
+	return c.searchWhatsAppMessages.CallUnary(ctx, req)
+}
+
 // ReplyWhatsApp calls panmail.v1.WhatsAppService.ReplyWhatsApp.
 func (c *whatsAppServiceClient) ReplyWhatsApp(ctx context.Context, req *connect.Request[v1.ReplyWhatsAppRequest]) (*connect.Response[v1.ReplyWhatsAppResponse], error) {
 	return c.replyWhatsApp.CallUnary(ctx, req)
@@ -412,6 +467,11 @@ func (c *whatsAppServiceClient) ReplyWhatsApp(ctx context.Context, req *connect.
 // MarkWhatsAppConversationRead calls panmail.v1.WhatsAppService.MarkWhatsAppConversationRead.
 func (c *whatsAppServiceClient) MarkWhatsAppConversationRead(ctx context.Context, req *connect.Request[v1.MarkWhatsAppConversationReadRequest]) (*connect.Response[v1.MarkWhatsAppConversationReadResponse], error) {
 	return c.markWhatsAppConversationRead.CallUnary(ctx, req)
+}
+
+// UploadWhatsAppMedia calls panmail.v1.WhatsAppService.UploadWhatsAppMedia.
+func (c *whatsAppServiceClient) UploadWhatsAppMedia(ctx context.Context, req *connect.Request[v1.UploadWhatsAppMediaRequest]) (*connect.Response[v1.UploadWhatsAppMediaResponse], error) {
+	return c.uploadWhatsAppMedia.CallUnary(ctx, req)
 }
 
 // WhatsAppServiceHandler is an implementation of the panmail.v1.WhatsAppService service.
@@ -453,11 +513,26 @@ type WhatsAppServiceHandler interface {
 	GetWhatsAppReport(context.Context, *connect.Request[v1.GetWhatsAppReportRequest]) (*connect.Response[v1.GetWhatsAppReportResponse], error)
 	ListWhatsAppConversations(context.Context, *connect.Request[v1.ListWhatsAppConversationsRequest]) (*connect.Response[v1.ListWhatsAppConversationsResponse], error)
 	ListWhatsAppChatMessages(context.Context, *connect.Request[v1.ListWhatsAppChatMessagesRequest]) (*connect.Response[v1.ListWhatsAppChatMessagesResponse], error)
+	// GetWhatsAppHistory is everything exchanged with one customer number,
+	// newest first: the conversation's messages, readable after the 24-hour
+	// window closes, and every template sent to it, whether or not the
+	// customer wrote back. provider_id narrows it to one of your numbers.
+	GetWhatsAppHistory(context.Context, *connect.Request[v1.GetWhatsAppHistoryRequest]) (*connect.Response[v1.GetWhatsAppHistoryResponse], error)
+	// SearchWhatsAppMessages finds chat messages by words in their text, or by
+	// part of the customer's name or number, newest first, across every
+	// conversation (or one number of yours, with provider_id).
+	SearchWhatsAppMessages(context.Context, *connect.Request[v1.SearchWhatsAppMessagesRequest]) (*connect.Response[v1.SearchWhatsAppMessagesResponse], error)
 	// ReplyWhatsApp sends free text or media into a conversation. It is
 	// refused once 24 hours have passed since the customer's last message:
 	// send a template then.
 	ReplyWhatsApp(context.Context, *connect.Request[v1.ReplyWhatsAppRequest]) (*connect.Response[v1.ReplyWhatsAppResponse], error)
 	MarkWhatsAppConversationRead(context.Context, *connect.Request[v1.MarkWhatsAppConversationReadRequest]) (*connect.Response[v1.MarkWhatsAppConversationReadResponse], error)
+	// UploadWhatsAppMedia stores a file on a Qontak provider's storage and
+	// returns the URL a send's media header or a reply then names. Qontak sends
+	// media only from there; a link given to a send or a reply is uploaded the
+	// same way by the gateway. Meta and Twilio fetch a public link themselves,
+	// so for them this is failed_precondition.
+	UploadWhatsAppMedia(context.Context, *connect.Request[v1.UploadWhatsAppMediaRequest]) (*connect.Response[v1.UploadWhatsAppMediaResponse], error)
 }
 
 // NewWhatsAppServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -581,6 +656,18 @@ func NewWhatsAppServiceHandler(svc WhatsAppServiceHandler, opts ...connect.Handl
 		connect.WithSchema(whatsAppServiceMethods.ByName("ListWhatsAppChatMessages")),
 		connect.WithHandlerOptions(opts...),
 	)
+	whatsAppServiceGetWhatsAppHistoryHandler := connect.NewUnaryHandler(
+		WhatsAppServiceGetWhatsAppHistoryProcedure,
+		svc.GetWhatsAppHistory,
+		connect.WithSchema(whatsAppServiceMethods.ByName("GetWhatsAppHistory")),
+		connect.WithHandlerOptions(opts...),
+	)
+	whatsAppServiceSearchWhatsAppMessagesHandler := connect.NewUnaryHandler(
+		WhatsAppServiceSearchWhatsAppMessagesProcedure,
+		svc.SearchWhatsAppMessages,
+		connect.WithSchema(whatsAppServiceMethods.ByName("SearchWhatsAppMessages")),
+		connect.WithHandlerOptions(opts...),
+	)
 	whatsAppServiceReplyWhatsAppHandler := connect.NewUnaryHandler(
 		WhatsAppServiceReplyWhatsAppProcedure,
 		svc.ReplyWhatsApp,
@@ -591,6 +678,12 @@ func NewWhatsAppServiceHandler(svc WhatsAppServiceHandler, opts ...connect.Handl
 		WhatsAppServiceMarkWhatsAppConversationReadProcedure,
 		svc.MarkWhatsAppConversationRead,
 		connect.WithSchema(whatsAppServiceMethods.ByName("MarkWhatsAppConversationRead")),
+		connect.WithHandlerOptions(opts...),
+	)
+	whatsAppServiceUploadWhatsAppMediaHandler := connect.NewUnaryHandler(
+		WhatsAppServiceUploadWhatsAppMediaProcedure,
+		svc.UploadWhatsAppMedia,
+		connect.WithSchema(whatsAppServiceMethods.ByName("UploadWhatsAppMedia")),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/panmail.v1.WhatsAppService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -633,10 +726,16 @@ func NewWhatsAppServiceHandler(svc WhatsAppServiceHandler, opts ...connect.Handl
 			whatsAppServiceListWhatsAppConversationsHandler.ServeHTTP(w, r)
 		case WhatsAppServiceListWhatsAppChatMessagesProcedure:
 			whatsAppServiceListWhatsAppChatMessagesHandler.ServeHTTP(w, r)
+		case WhatsAppServiceGetWhatsAppHistoryProcedure:
+			whatsAppServiceGetWhatsAppHistoryHandler.ServeHTTP(w, r)
+		case WhatsAppServiceSearchWhatsAppMessagesProcedure:
+			whatsAppServiceSearchWhatsAppMessagesHandler.ServeHTTP(w, r)
 		case WhatsAppServiceReplyWhatsAppProcedure:
 			whatsAppServiceReplyWhatsAppHandler.ServeHTTP(w, r)
 		case WhatsAppServiceMarkWhatsAppConversationReadProcedure:
 			whatsAppServiceMarkWhatsAppConversationReadHandler.ServeHTTP(w, r)
+		case WhatsAppServiceUploadWhatsAppMediaProcedure:
+			whatsAppServiceUploadWhatsAppMediaHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -722,10 +821,22 @@ func (UnimplementedWhatsAppServiceHandler) ListWhatsAppChatMessages(context.Cont
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("panmail.v1.WhatsAppService.ListWhatsAppChatMessages is not implemented"))
 }
 
+func (UnimplementedWhatsAppServiceHandler) GetWhatsAppHistory(context.Context, *connect.Request[v1.GetWhatsAppHistoryRequest]) (*connect.Response[v1.GetWhatsAppHistoryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("panmail.v1.WhatsAppService.GetWhatsAppHistory is not implemented"))
+}
+
+func (UnimplementedWhatsAppServiceHandler) SearchWhatsAppMessages(context.Context, *connect.Request[v1.SearchWhatsAppMessagesRequest]) (*connect.Response[v1.SearchWhatsAppMessagesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("panmail.v1.WhatsAppService.SearchWhatsAppMessages is not implemented"))
+}
+
 func (UnimplementedWhatsAppServiceHandler) ReplyWhatsApp(context.Context, *connect.Request[v1.ReplyWhatsAppRequest]) (*connect.Response[v1.ReplyWhatsAppResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("panmail.v1.WhatsAppService.ReplyWhatsApp is not implemented"))
 }
 
 func (UnimplementedWhatsAppServiceHandler) MarkWhatsAppConversationRead(context.Context, *connect.Request[v1.MarkWhatsAppConversationReadRequest]) (*connect.Response[v1.MarkWhatsAppConversationReadResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("panmail.v1.WhatsAppService.MarkWhatsAppConversationRead is not implemented"))
+}
+
+func (UnimplementedWhatsAppServiceHandler) UploadWhatsAppMedia(context.Context, *connect.Request[v1.UploadWhatsAppMediaRequest]) (*connect.Response[v1.UploadWhatsAppMediaResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("panmail.v1.WhatsAppService.UploadWhatsAppMedia is not implemented"))
 }

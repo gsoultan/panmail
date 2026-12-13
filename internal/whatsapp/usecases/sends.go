@@ -92,6 +92,52 @@ func NewSends(repo repositories.Repository, worker *Worker) *Sends {
 	return &Sends{repo: repo, worker: worker, now: time.Now, newID: func() string { return uuid.New().String() }}
 }
 
+// hostHeaderMedia moves a media header's file to the provider's own storage
+// when the provider sends only from there (Qontak), and points the header
+// at the stored copy. The request hash is taken before, so a repeat of the
+// send is still recognised as one.
+func (u *Sends) hostHeaderMedia(ctx context.Context, tenantID string, p *entities.Provider, in *SendInput) error {
+	if u.worker == nil || u.worker.gateway == nil || p.Kind.Or0() != entities.KindQontak {
+		return nil
+	}
+	switch in.HeaderFormat {
+	case "DOCUMENT", "IMAGE", "VIDEO":
+	default:
+		return nil
+	}
+	at, fileName := -1, ""
+	for i, kv := range in.HeaderParams {
+		switch kv.Key {
+		case "url":
+			at = i
+		case "filename":
+			fileName = kv.Value
+		}
+	}
+	if at < 0 {
+		return nil
+	}
+	full, err := u.repo.GetProvider(ctx, tenantID, p.ID, true)
+	if err != nil {
+		return err
+	}
+	if full == nil {
+		return ErrProviderNotFound
+	}
+	d, err := u.worker.gateway.Driver(full)
+	if err != nil {
+		return err
+	}
+	hosted, err := u.worker.gateway.rehost(ctx, full.Kind, d, in.HeaderParams[at].Value, fileName)
+	if err != nil {
+		return err
+	}
+	params := slices.Clone(in.HeaderParams)
+	params[at].Value = hosted
+	in.HeaderParams = params
+	return nil
+}
+
 // checkValue applies WhatsApp's rule for a template value: no line breaks
 // or tabs, and not more than four spaces in a row.
 func checkValue(v string) error {
@@ -229,6 +275,9 @@ func (u *Sends) Send(ctx context.Context, tenantID string, in SendInput) (*SendR
 		}
 	}
 
+	if err := u.hostHeaderMedia(ctx, tenantID, p, &in); err != nil {
+		return nil, err
+	}
 	ex := extras{Buttons: in.Buttons}
 	if in.HeaderFormat != "" {
 		ex.Header = &channels.Header{Format: in.HeaderFormat, Params: in.HeaderParams}

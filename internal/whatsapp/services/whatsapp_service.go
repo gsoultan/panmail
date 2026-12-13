@@ -51,7 +51,7 @@ func mapError(err error) error {
 	case errors.Is(err, usecases.ErrIdempotencyConflict):
 		return connect.NewError(connect.CodeAlreadyExists, err)
 	case errors.Is(err, usecases.ErrEncryptionUnavailable), errors.Is(err, usecases.ErrWindowClosed),
-		errors.Is(err, usecases.ErrNoPublicURL):
+		errors.Is(err, usecases.ErrNoPublicURL), errors.Is(err, usecases.ErrNotMediaHost):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
 	case errors.Is(err, context.Canceled):
 		return connect.NewError(connect.CodeCanceled, err)
@@ -399,6 +399,40 @@ func (s *whatsAppService) ListWhatsAppChatMessages(ctx context.Context, req *con
 	return connect.NewResponse(&panmailv1.ListWhatsAppChatMessagesResponse{Conversation: s.conversationToProto(c), Messages: out}), nil
 }
 
+func (s *whatsAppService) GetWhatsAppHistory(ctx context.Context, req *connect.Request[panmailv1.GetWhatsAppHistoryRequest]) (*connect.Response[panmailv1.GetWhatsAppHistoryResponse], error) {
+	h, err := s.inbox.History(ctx, tenant(ctx), req.Msg.GetProviderId(), req.Msg.GetNumber(), req.Msg.GetQuery())
+	if err != nil {
+		return nil, mapError(err)
+	}
+	out := &panmailv1.GetWhatsAppHistoryResponse{Number: h.Number, CustomerName: h.CustomerName}
+	for _, c := range h.Conversations {
+		out.Conversations = append(out.Conversations, s.conversationToProto(c))
+	}
+	for _, it := range h.Items {
+		out.Items = append(out.Items, &panmailv1.WhatsAppHistoryItem{
+			Id: it.ID, ProviderId: it.ProviderID, ConversationId: it.ConversationID, MessageId: it.MessageID,
+			Direction: panmailv1.WhatsAppDirection(it.Direction), Type: it.Type, Text: it.Text, MediaUrl: it.MediaURL,
+			TemplateName: it.TemplateName, Outcome: panmailv1.WhatsAppOutcome(it.Outcome),
+			Status: panmailv1.WhatsAppStatus(it.Status), ErrorMessage: it.ErrorText, CreatedAt: ts(it.CreatedAt),
+		})
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (s *whatsAppService) SearchWhatsAppMessages(ctx context.Context, req *connect.Request[panmailv1.SearchWhatsAppMessagesRequest]) (*connect.Response[panmailv1.SearchWhatsAppMessagesResponse], error) {
+	m := req.Msg
+	hits, err := s.inbox.Search(ctx, tenant(ctx), m.GetProviderId(), m.GetQuery(), int(m.GetPageSize()))
+	if err != nil {
+		return nil, mapError(err)
+	}
+	out := make([]*panmailv1.WhatsAppSearchHit, len(hits))
+	for i, h := range hits {
+		h.Message.ConversationID = h.Conversation.ID
+		out[i] = &panmailv1.WhatsAppSearchHit{Message: chatToProto(h.Message), Conversation: s.conversationToProto(h.Conversation)}
+	}
+	return connect.NewResponse(&panmailv1.SearchWhatsAppMessagesResponse{Hits: out}), nil
+}
+
 func (s *whatsAppService) ReplyWhatsApp(ctx context.Context, req *connect.Request[panmailv1.ReplyWhatsAppRequest]) (*connect.Response[panmailv1.ReplyWhatsAppResponse], error) {
 	m := req.Msg
 	cm, err := s.inbox.Reply(ctx, tenant(ctx), m.GetConversationId(), usecases.Reply{
@@ -409,6 +443,15 @@ func (s *whatsAppService) ReplyWhatsApp(ctx context.Context, req *connect.Reques
 	}
 	cm.ConversationID = m.GetConversationId()
 	return connect.NewResponse(&panmailv1.ReplyWhatsAppResponse{Message: chatToProto(cm)}), nil
+}
+
+func (s *whatsAppService) UploadWhatsAppMedia(ctx context.Context, req *connect.Request[panmailv1.UploadWhatsAppMediaRequest]) (*connect.Response[panmailv1.UploadWhatsAppMediaResponse], error) {
+	m := req.Msg
+	url, err := s.providers.UploadMedia(ctx, tenant(ctx), m.GetProviderId(), m.GetFileName(), m.GetContent())
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(&panmailv1.UploadWhatsAppMediaResponse{Url: url}), nil
 }
 
 func (s *whatsAppService) MarkWhatsAppConversationRead(ctx context.Context, req *connect.Request[panmailv1.MarkWhatsAppConversationReadRequest]) (*connect.Response[panmailv1.MarkWhatsAppConversationReadResponse], error) {

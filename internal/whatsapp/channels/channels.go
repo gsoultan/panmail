@@ -18,6 +18,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"time"
 )
@@ -140,6 +141,14 @@ type Reply struct {
 	// LocalID is Panmail's id for the message, for an API that echoes one.
 	LocalID   string
 	StatusURL string
+}
+
+// MediaHost is an API that sends media only from its own storage: Qontak,
+// whose file uploader puts a file in its S3 bucket and answers with the URL
+// a send then names. Meta and Twilio fetch a public link themselves.
+type MediaHost interface {
+	// HostMedia stores a file and returns the URL to send it by.
+	HostMedia(ctx context.Context, fileName string, r io.Reader) (string, error)
 }
 
 // Driver is one account on one WhatsApp Business API.

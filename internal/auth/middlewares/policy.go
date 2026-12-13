@@ -198,6 +198,7 @@ var procedurePolicy = map[string]access{
 	panmailv1connect.WhatsAppServiceRetryWhatsAppDeliveriesProcedure:      {minRole: RoleEditor, scope: entities.ScopeWhatsAppWrite},
 	panmailv1connect.WhatsAppServiceSendWhatsAppProcedure:                 {minRole: RoleEditor, scope: entities.ScopeWhatsAppSend},
 	panmailv1connect.WhatsAppServiceReplyWhatsAppProcedure:                {minRole: RoleEditor, scope: entities.ScopeWhatsAppSend},
+	panmailv1connect.WhatsAppServiceUploadWhatsAppMediaProcedure:          {minRole: RoleEditor, scope: entities.ScopeWhatsAppSend},
 	panmailv1connect.WhatsAppServiceMarkWhatsAppConversationReadProcedure: {minRole: RoleEditor, scope: entities.ScopeWhatsAppSend},
 	panmailv1connect.WhatsAppServiceListWhatsAppProvidersProcedure:        {minRole: RoleViewer, scope: entities.ScopeWhatsAppRead},
 	panmailv1connect.WhatsAppServiceGetWhatsAppProviderProcedure:          {minRole: RoleViewer, scope: entities.ScopeWhatsAppRead},
@@ -208,6 +209,8 @@ var procedurePolicy = map[string]access{
 	panmailv1connect.WhatsAppServiceGetWhatsAppReportProcedure:            {minRole: RoleViewer, scope: entities.ScopeWhatsAppRead},
 	panmailv1connect.WhatsAppServiceListWhatsAppConversationsProcedure:    {minRole: RoleViewer, scope: entities.ScopeWhatsAppRead},
 	panmailv1connect.WhatsAppServiceListWhatsAppChatMessagesProcedure:     {minRole: RoleViewer, scope: entities.ScopeWhatsAppRead},
+	panmailv1connect.WhatsAppServiceGetWhatsAppHistoryProcedure:           {minRole: RoleViewer, scope: entities.ScopeWhatsAppRead},
+	panmailv1connect.WhatsAppServiceSearchWhatsAppMessagesProcedure:       {minRole: RoleViewer, scope: entities.ScopeWhatsAppRead},
 
 	// Sending is the one action an API key is expected to perform.
 	panmailv1connect.EmailServiceSendEmailProcedure: {minRole: RoleEditor, scope: entities.ScopeEmailSend},

@@ -22,6 +22,7 @@ var allowedHosts = []string{"mekari.com", "qontak.com"}
 // changes. The drivers share one HTTP client and its connections.
 type Gateway struct {
 	http       *http.Client
+	media      *http.Client
 	extra      []qontak.Option
 	anyBaseURL bool
 	mu         sync.Mutex
@@ -38,6 +39,7 @@ type gatewayEntry struct {
 func NewGateway() *Gateway {
 	return &Gateway{
 		http:    &http.Client{Timeout: 30 * time.Second},
+		media:   newMediaClient(),
 		drivers: map[string]gatewayEntry{},
 	}
 }
@@ -47,7 +49,7 @@ func NewGateway() *Gateway {
 // stands in for the API's address.
 func NewTestGateway(h *http.Client) *Gateway {
 	return &Gateway{
-		http: h, extra: []qontak.Option{qontak.WithInsecureHTTP()},
+		http: h, media: h, extra: []qontak.Option{qontak.WithInsecureHTTP()},
 		anyBaseURL: true, drivers: map[string]gatewayEntry{},
 	}
 }

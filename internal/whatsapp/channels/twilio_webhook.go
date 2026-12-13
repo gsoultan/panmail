@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -80,9 +81,10 @@ func ParseTwilio(form url.Values, now time.Time) Inbound {
 		}
 		if code := form.Get("ErrorCode"); code != "" && code != "0" {
 			su.Status = "failed"
-			su.Error = "Twilio error " + code
-			if msg := form.Get("ErrorMessage"); msg != "" {
-				su.Error = msg + " (code " + code + ")"
+			n, _ := strconv.Atoi(code)
+			su.Error = FailureReason(n, form.Get("ErrorMessage"))
+			if n == 0 {
+				su.Error = strings.TrimSpace(form.Get("ErrorMessage") + " (Twilio error " + code + ")")
 			}
 		}
 		if su.Status != "" {

@@ -1,6 +1,7 @@
 package usecases
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"crypto/rand"
@@ -165,6 +166,22 @@ func (u *Providers) withSecret(ctx context.Context, tenantID, id string) (*entit
 		return nil, ErrProviderNotFound
 	}
 	return p, nil
+}
+
+// UploadMedia stores a file on a provider that sends media only from its
+// own storage (Qontak) and returns the URL to send it by.
+func (u *Providers) UploadMedia(ctx context.Context, tenantID, id, fileName string, content []byte) (string, error) {
+	if len(content) == 0 {
+		return "", invalid("content is required")
+	}
+	if len(content) > maxMediaBytes {
+		return "", invalid("the file is larger than WhatsApp's %d MB", maxMediaBytes>>20)
+	}
+	p, err := u.withSecret(ctx, tenantID, id)
+	if err != nil {
+		return "", err
+	}
+	return u.gateway.Upload(ctx, p, fileName, bytes.NewReader(content))
 }
 
 // normalise checks and trims the settings an administrator edits.

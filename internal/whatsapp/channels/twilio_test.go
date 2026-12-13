@@ -183,6 +183,15 @@ func TestParseTwilio(t *testing.T) {
 		t.Fatalf("status %+v", in)
 	}
 	in = ParseTwilio(url.Values{
+		"MessageSid": {"SM3"}, "MessageStatus": {"undelivered"}, "ErrorCode": {"63003"},
+		"ErrorMessage": {"Channel could not find To address"},
+		"From":         {"whatsapp:+14155238886"}, "To": {"whatsapp:+628110009"},
+	}, now)
+	if len(in.Statuses) != 1 || !strings.HasPrefix(in.Statuses[0].Error, "Not on WhatsApp") ||
+		!strings.Contains(in.Statuses[0].Error, "63003") {
+		t.Fatalf("not on WhatsApp %+v", in)
+	}
+	in = ParseTwilio(url.Values{
 		"MessageSid": {"SM2"}, "SmsStatus": {"received"}, "From": {"whatsapp:+628110001"}, "To": {"whatsapp:+14155238886"},
 		"Body": {"Halo"}, "ProfileName": {"Budi"}, "WaId": {"628110001"},
 		"NumMedia": {"1"}, "MediaUrl0": {"https://api.twilio.com/media/ME1"}, "MediaContentType0": {"image/jpeg"},

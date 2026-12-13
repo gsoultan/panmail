@@ -219,7 +219,7 @@ func metaMessages(in *Inbound, v metaMessagesValue) {
 			if msg == "" {
 				msg = e.Title
 			}
-			su.Error = fmt.Sprintf("%s (code %d)", msg, e.Code)
+			su.Error = FailureReason(e.Code, msg)
 			su.Status = "failed"
 		}
 		in.Statuses = append(in.Statuses, su)

@@ -56,11 +56,26 @@ service WhatsAppService {
 
   rpc ListWhatsAppConversations(ListWhatsAppConversationsRequest) returns (ListWhatsAppConversationsResponse);
   rpc ListWhatsAppChatMessages(ListWhatsAppChatMessagesRequest) returns (ListWhatsAppChatMessagesResponse);
+  // GetWhatsAppHistory is everything exchanged with one customer number,
+  // newest first: the conversation's messages, readable after the 24-hour
+  // window closes, and every template sent to it, whether or not the
+  // customer wrote back. provider_id narrows it to one of your numbers.
+  rpc GetWhatsAppHistory(GetWhatsAppHistoryRequest) returns (GetWhatsAppHistoryResponse);
+  // SearchWhatsAppMessages finds chat messages by words in their text, or by
+  // part of the customer's name or number, newest first, across every
+  // conversation (or one number of yours, with provider_id).
+  rpc SearchWhatsAppMessages(SearchWhatsAppMessagesRequest) returns (SearchWhatsAppMessagesResponse);
   // ReplyWhatsApp sends free text or media into a conversation. It is
   // refused once 24 hours have passed since the customer's last message:
   // send a template then.
   rpc ReplyWhatsApp(ReplyWhatsAppRequest) returns (ReplyWhatsAppResponse);
   rpc MarkWhatsAppConversationRead(MarkWhatsAppConversationReadRequest) returns (MarkWhatsAppConversationReadResponse);
+  // UploadWhatsAppMedia stores a file on a Qontak provider's storage and
+  // returns the URL a send's media header or a reply then names. Qontak sends
+  // media only from there; a link given to a send or a reply is uploaded the
+  // same way by the gateway. Meta and Twilio fetch a public link themselves,
+  // so for them this is failed_precondition.
+  rpc UploadWhatsAppMedia(UploadWhatsAppMediaRequest) returns (UploadWhatsAppMediaResponse);
 }
 
 // WhatsAppOutcome is Panmail's side of a send: did the provider take it.
@@ -544,3 +559,75 @@ message MarkWhatsAppConversationReadRequest {
 }
 
 message MarkWhatsAppConversationReadResponse {}
+
+message UploadWhatsAppMediaRequest {
+  string provider_id = 1;
+  // The file's name as the customer sees it, such as invoice.pdf.
+  string file_name = 2;
+  // The file, at most 40 MiB through this call.
+  bytes content = 3;
+}
+
+message UploadWhatsAppMediaResponse {
+  string url = 1;
+}
+
+message GetWhatsAppHistoryRequest {
+  // Empty is every WhatsApp number of the tenant.
+  string provider_id = 1;
+  // The customer's number, in international form.
+  string number = 2;
+  // Keeps only the messages whose text or template name holds these words.
+  string query = 3;
+}
+
+// WhatsAppHistoryItem is one message to or from a customer: a chat message
+// (theirs, or a reply) or a template delivery.
+message WhatsAppHistoryItem {
+  string id = 1;
+  // Which of your numbers it went through.
+  string provider_id = 2;
+  // Set for a chat message.
+  string conversation_id = 3;
+  // Set for a template delivery: the send it belongs to.
+  string message_id = 4;
+  WhatsAppDirection direction = 5;
+  // text, image, document, audio, video, or template.
+  string type = 6;
+  // A template's body, with its values while the delivery is in flight.
+  string text = 7;
+  string media_url = 8;
+  string template_name = 9;
+  // A template delivery's outcome; unspecified for a chat message.
+  WhatsAppOutcome outcome = 10;
+  WhatsAppStatus status = 11;
+  string error_message = 12;
+  google.protobuf.Timestamp created_at = 13;
+}
+
+message GetWhatsAppHistoryResponse {
+  string number = 1;
+  string customer_name = 2;
+  // The conversations with this number, one per number of yours it wrote to.
+  repeated WhatsAppConversation conversations = 3;
+  repeated WhatsAppHistoryItem items = 4;
+}
+
+message SearchWhatsAppMessagesRequest {
+  // Empty is every WhatsApp number of the tenant.
+  string provider_id = 1;
+  // Words of a message, or part of a customer's name or number. 2 to 100
+  // bytes.
+  string query = 2;
+  // 1 to 100; 0 means 50.
+  int32 page_size = 3;
+}
+
+message WhatsAppSearchHit {
+  WhatsAppChatMessage message = 1;
+  WhatsAppConversation conversation = 2;
+}
+
+message SearchWhatsAppMessagesResponse {
+  repeated WhatsAppSearchHit hits = 1;
+}
