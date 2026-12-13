@@ -57,6 +57,13 @@ export const AppLayout: React.FC = () => {
   const [collapsed, { toggle: toggleCollapsed }] = useDisclosure(false);
   const navigate = useNavigate();
   const location = useLocation();
+  // The main pane is the scroll container (see AppShell.Main below), so a new
+  // page has to start at its top: the window reset browsers do on navigation
+  // never reaches it.
+  const mainRef = React.useRef<HTMLElement>(null);
+  React.useEffect(() => {
+    if (mainRef.current) mainRef.current.scrollTop = 0;
+  }, [location.pathname]);
   const { user, clearAuth, selectedTenantID, setSelectedTenantID } = useAuthStore();
   const { setColorScheme } = useMantineColorScheme();
   const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
@@ -318,7 +325,7 @@ export const AppLayout: React.FC = () => {
         </AppShell.Section>
 
         <AppShell.Section p="md">
-          <Box style={{ borderTop: `1px solid light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-4))`, paddingTop: rem(12) }}>
+          <Box style={{ borderTop: '1px solid var(--panmail-soft-border)', paddingTop: rem(12) }}>
             <Text
               component={Link}
               to="/about"
@@ -340,7 +347,25 @@ export const AppLayout: React.FC = () => {
         </AppShell.Section>
       </AppShell.Navbar>
 
-      <AppShell.Main>
+      {/*
+        The content scrolls inside the main pane, not the window. With the
+        window scrolling, a long page grew past the fixed sidebar and left an
+        empty strip under it; now the shell is exactly the viewport and only
+        this pane moves. It starts below the header, so its scrollbar is whole
+        and always drawn (.mainScroll), rather than an overlay that hides.
+      */}
+      <AppShell.Main
+        ref={mainRef}
+        className={classes.mainScroll}
+        // Inline, because Mantine's own Main rules outrank a class: the pad for
+        // the header becomes a margin, and the pane is the viewport minus it.
+        style={{
+          marginTop: 'var(--app-shell-header-offset, 0rem)',
+          paddingTop: 'var(--app-shell-padding)',
+          height: 'calc(100dvh - var(--app-shell-header-offset, 0rem))',
+          minHeight: 0,
+        }}
+      >
         <Box style={{ maxWidth: rem(1200), margin: '0 auto' }}>
           {/*
             Keyed by tenant so switching remounts the page rather than reusing

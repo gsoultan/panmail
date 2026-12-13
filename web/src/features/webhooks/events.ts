@@ -28,8 +28,8 @@ export const triggerEventOptions = [
   { value: WebhookTriggerEvent.PUSH_FAILED.toString(), label: 'Push Failed' },
   { value: WebhookTriggerEvent.PUSH_TOKEN_INVALID.toString(), label: 'Push Token Invalid' },
 
-  // WhatsApp (Qontak).
-  { value: WebhookTriggerEvent.WHATSAPP_ACCEPTED.toString(), label: 'WhatsApp Accepted by Qontak' },
+  // WhatsApp (Qontak, Meta or Twilio).
+  { value: WebhookTriggerEvent.WHATSAPP_ACCEPTED.toString(), label: 'WhatsApp Accepted by provider' },
   { value: WebhookTriggerEvent.WHATSAPP_FAILED.toString(), label: 'WhatsApp Failed' },
   { value: WebhookTriggerEvent.WHATSAPP_STATUS.toString(), label: 'WhatsApp Status (sent, delivered, read)' },
   { value: WebhookTriggerEvent.WHATSAPP_MESSAGE_RECEIVED.toString(), label: 'WhatsApp Message Received' },

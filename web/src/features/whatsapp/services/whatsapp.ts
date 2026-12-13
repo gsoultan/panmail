@@ -19,7 +19,7 @@ export type ReportQuery = MessageInitShape<typeof GetWhatsAppReportRequestSchema
 export type ReplyInit = MessageInitShape<typeof ReplyWhatsAppRequestSchema>;
 
 export const whatsappService = {
-  // The WhatsApp numbers a Qontak account holds, from stored credentials
+  // The WhatsApp numbers a Qontak or Meta account holds, from stored credentials
   // (providerId) or ones typed into the form and not saved yet.
   discover: (req: DiscoverInit) => client.discoverWhatsAppNumbers(req),
   listProviders: () => client.listWhatsAppProviders({}),

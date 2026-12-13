@@ -543,13 +543,13 @@ export const DashboardPage: React.FC = () => {
             {channel === 'whatsapp' && (
             <SimpleGrid cols={{ base: 1, sm: 2, md: 4 }} spacing="md">
               <StatCard title="Messages" value={whatsappSummary.sent.toLocaleString()} icon={IconBrandWhatsapp} color="green"
-                description="Template messages and replies sent through Qontak." />
+                description="Template messages and replies sent through your WhatsApp provider." />
               <StatCard title="Delivered" value={whatsappSummary.delivered.toLocaleString()} icon={IconMail} color="teal"
                 description="WhatsApp reported them delivered to the phone, or read." />
               <StatCard title="Read" value={Number(whatsappReport?.read ?? 0).toLocaleString()} icon={IconEye} color="blue"
                 description="The customer opened them, where their privacy settings say so." />
               <StatCard title="Failed" value={whatsappSummary.failed.toLocaleString()} icon={IconAlertTriangle} color="red"
-                description="Refused by Qontak, or reported failed by WhatsApp." />
+                description="Refused by the provider, or reported failed by WhatsApp." />
             </SimpleGrid>
             )}
           </Tabs.Panel>

@@ -17,6 +17,7 @@ import (
 	"github.com/google/uuid"
 	qontak "github.com/gsoultan/qontak-sdk"
 
+	"github.com/gsoultan/panmail/internal/whatsapp/channels"
 	"github.com/gsoultan/panmail/internal/whatsapp/entities"
 	"github.com/gsoultan/panmail/internal/whatsapp/repositories"
 )
@@ -57,8 +58,8 @@ type SendInput struct {
 	Mode           entities.Mode
 	Recipients     []Recipient
 	HeaderFormat   string
-	HeaderParams   []qontak.KeyValue
-	Buttons        []qontak.ButtonParam
+	HeaderParams   []channels.KeyValue
+	Buttons        []channels.Button
 	SendAt         time.Time
 	IdempotencyKey string
 	Metadata       map[string]string
@@ -74,8 +75,8 @@ type SendResult struct {
 // extras are a send's header and buttons, the same for every recipient,
 // stored on the message as JSON.
 type extras struct {
-	Header  *qontak.HeaderParams `json:"header,omitempty"`
-	Buttons []qontak.ButtonParam `json:"buttons,omitempty"`
+	Header  *channels.Header  `json:"header,omitempty"`
+	Buttons []channels.Button `json:"buttons,omitempty"`
 }
 
 // Sends queues WhatsApp sends and reports on them.
@@ -215,6 +216,12 @@ func (u *Sends) Send(ctx context.Context, tenantID string, in SendInput) (*SendR
 	if err := in.check(t, now); err != nil {
 		return nil, err
 	}
+	switch kind := p.Kind.Or0(); {
+	case in.Mode == entities.ModeBulk && kind != entities.KindQontak:
+		return nil, invalid("a broadcast to a contact list goes through Qontak only; send %s numbers directly", kind.Label())
+	case kind == entities.KindTwilio && (len(in.HeaderParams) > 0 || len(in.Buttons) > 0):
+		return nil, invalid("Twilio templates here take body values only, not header parameters or button values")
+	}
 	hash := requestHash(&in)
 	if in.IdempotencyKey != "" {
 		if res, err := u.replay(ctx, tenantID, in.IdempotencyKey, hash); res != nil || err != nil {
@@ -224,9 +231,9 @@ func (u *Sends) Send(ctx context.Context, tenantID string, in SendInput) (*SendR
 
 	ex := extras{Buttons: in.Buttons}
 	if in.HeaderFormat != "" {
-		ex.Header = &qontak.HeaderParams{Format: in.HeaderFormat, Params: in.HeaderParams}
+		ex.Header = &channels.Header{Format: in.HeaderFormat, Params: in.HeaderParams}
 		if ex.Header.Params == nil {
-			ex.Header.Params = []qontak.KeyValue{}
+			ex.Header.Params = []channels.KeyValue{}
 		}
 	}
 	exJSON, err := json.Marshal(ex)

@@ -9,7 +9,7 @@ all: build
 # labels itself the way goreleaser labels a release: `2.2.2` on the tag,
 # `2.2.2-3-gabc1234` past it. Both the UI and `panmail --version` get the same
 # value. Override with `make build VERSION=...`.
-VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null | sed 's/^v//')
+VERSION ?= $(shell git describe --tags --dirty 2>/dev/null | sed 's/^v//')
 ifeq ($(strip $(VERSION)),)
 VERSION := development
 endif

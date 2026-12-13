@@ -31,6 +31,7 @@ func pgProviderFromRow(r whatsappprovider.Row) *entities.Provider {
 		ID:                   ids.String(r.ID),
 		TenantID:             ids.String(r.TenantID),
 		Name:                 r.Name,
+		Kind:                 entities.Kind(r.Kind).Or0(),
 		ClientID:             r.ClientID,
 		ClientSecret:         r.Credentials,
 		BaseURL:              r.BaseURL,
@@ -107,6 +108,7 @@ func (s pgTables) createProvider(ctx context.Context, p *entities.Provider, seal
 	ins.SetID(id)
 	ins.SetTenantID(tid)
 	ins.SetName(p.Name)
+	ins.SetKind(int16(p.Kind.Or0()))
 	ins.SetClientID(p.ClientID)
 	ins.SetCredentials(sealed)
 	ins.SetBaseURL(p.BaseURL)

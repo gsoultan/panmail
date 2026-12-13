@@ -232,7 +232,7 @@ export const SendPushPanel: React.FC<SendPushPanelProps> = ({ onOpenMessage, onA
       </Grid.Col>
 
       <Grid.Col span={{ base: 12, lg: 5 }}>
-        <Stack gap="md" style={{ position: 'sticky', top: 80 }}>
+        <Stack gap="md" style={{ position: 'sticky', top: 0 }}>
           <Card withBorder radius="md" padding="lg">
             <NotificationPreview title={title} body={body} imageUrl={imageError ? '' : imageUrl} appName={selected?.name ?? ''} />
           </Card>

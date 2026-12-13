@@ -98,7 +98,7 @@ export const ReportPanel: React.FC<{ onOpenMessage: (id: string) => void }> = ({
 
       <SimpleGrid cols={{ base: 2, md: 5 }}>
         <Stat label="Messages" value={r?.total ?? 0n} />
-        <Stat label="Accepted by Qontak" value={r?.accepted ?? 0n} of={r?.total} color="green" />
+        <Stat label="Accepted by provider" value={r?.accepted ?? 0n} of={r?.total} color="green" />
         <Stat label="Delivered" value={(r?.delivered ?? 0n) + (r?.read ?? 0n)} of={r?.total} color="teal" />
         <Stat label="Read" value={r?.read ?? 0n} of={r?.total} color="green" />
         <Stat label="Failed" value={(r?.failed ?? 0n) + (r?.whatsappFailed ?? 0n)} of={r?.total} color="red" />

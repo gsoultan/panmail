@@ -638,6 +638,7 @@ func _assertWhatsappProviderShape(m m0.WhatsappProvider) {
 		m.HealthNote,
 		m.CreatedAt,
 		m.UpdatedAt,
+		m.Kind,
 	}
 }
 

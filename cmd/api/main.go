@@ -643,14 +643,19 @@ func main() {
 	}
 	runWorker(&workers, workerCtx, "push", func() { pushWorker.Start(workerCtx) })
 
-	// WhatsApp through Qontak. Direct sends queue per recipient and are paced
-	// to the provider's rate; bulk sends upload a Qontak contact list and
-	// make one broadcast. Qontak's webhooks arrive at /hooks/whatsapp/.
+	// WhatsApp through Qontak, Meta's Cloud API or Twilio. Direct sends queue
+	// per recipient and are paced to the provider's rate; bulk sends upload a
+	// Qontak contact list and make one broadcast. Qontak's, Meta's and Twilio's webhooks arrive at
+	// /hooks/whatsapp/.
 	whatsappRepo := whatsappstores.NewStore(conn, keyring)
 	whatsappGateway := whatsappusecases.NewGateway()
 	whatsappSubscribed := whatsappusecases.Subscribed(webhookUsecase.ListActiveByEvent)
 	whatsappWorker := whatsappusecases.NewWorker(whatsappRepo, whatsappGateway, outboundWebhookWorker, whatsappSubscribed)
 	whatsappInbox := whatsappusecases.NewInbox(whatsappRepo, whatsappGateway, outboundWebhookWorker, whatsappSubscribed)
+	// Twilio signs the URL it called and takes a status URL per message:
+	// both need the gateway's public address.
+	whatsappWorker.SetPublicURL(settingsProvider.BaseURL)
+	whatsappInbox.SetPublicURL(settingsProvider.BaseURL)
 	whatsappService := whatsappservices.NewWhatsAppService(
 		whatsappusecases.NewProviders(whatsappRepo, whatsappGateway, whatsappWorker, keyring != nil, settingsProvider.BaseURL),
 		whatsappusecases.NewTemplates(whatsappRepo, whatsappGateway),
@@ -1713,9 +1718,11 @@ func buildUI(version string) {
 
 // gitVersion is the release tag the working tree is on, without the leading
 // "v", the same value the Makefile derives and goreleaser passes: "2.2.2" on the
-// tag, "2.2.2-3-gabc1234" past it. Outside a git checkout it is "development".
+// tag, "2.2.2-3-gabc1234" past it. Outside a git checkout, or in one that has
+// no tags (a shallow clone), it is "development": never a bare commit hash,
+// which reads like a version and is not one.
 func gitVersion() string {
-	out, err := exec.Command("git", "describe", "--tags", "--always", "--dirty").Output()
+	out, err := exec.Command("git", "describe", "--tags", "--dirty").Output()
 	if v := strings.TrimPrefix(strings.TrimSpace(string(out)), "v"); err == nil && v != "" {
 		return v
 	}

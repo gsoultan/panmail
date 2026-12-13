@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/gsoultan/panmail/internal/whatsapp/entities"
@@ -204,12 +205,44 @@ func (s *store) open(p *entities.Provider, withSecret bool) (*entities.Provider,
 	if err != nil {
 		return nil, err
 	}
-	p.ClientSecret = plain
+	p.ClientSecret, p.SigningSecret = unpackSecrets(plain)
 	return p, nil
 }
 
+// packedPrefix marks a credentials value holding more than one secret. A
+// value without it is a single client secret, which is every provider
+// stored before Meta's app secret needed a place.
+const packedPrefix = "panmail.secrets.v1:"
+
+type packedSecrets struct {
+	Client  string `json:"client"`
+	Signing string `json:"signing,omitempty"`
+}
+
+// packSecrets is what is sealed into the credentials column: the client
+// secret alone, or both secrets as JSON behind packedPrefix.
+func packSecrets(client, signing string) string {
+	if signing == "" {
+		return client
+	}
+	b, _ := json.Marshal(packedSecrets{Client: client, Signing: signing})
+	return packedPrefix + string(b)
+}
+
+func unpackSecrets(plain string) (client, signing string) {
+	rest, ok := strings.CutPrefix(plain, packedPrefix)
+	if !ok {
+		return plain, ""
+	}
+	var ps packedSecrets
+	if json.Unmarshal([]byte(rest), &ps) != nil {
+		return plain, ""
+	}
+	return ps.Client, ps.Signing
+}
+
 func (s *store) CreateProvider(ctx context.Context, p *entities.Provider) error {
-	sealed, err := s.seal(p.ClientSecret)
+	sealed, err := s.seal(packSecrets(p.ClientSecret, p.SigningSecret))
 	if err != nil {
 		return err
 	}
@@ -223,8 +256,9 @@ func (s *store) CreateProvider(ctx context.Context, p *entities.Provider) error 
 func (s *store) UpdateProvider(ctx context.Context, p *entities.Provider) error {
 	sealed := ""
 	if p.ClientSecret != "" {
+		// The caller merges a partial change of secrets, so both are whole.
 		var err error
-		if sealed, err = s.seal(p.ClientSecret); err != nil {
+		if sealed, err = s.seal(packSecrets(p.ClientSecret, p.SigningSecret)); err != nil {
 			return err
 		}
 	}

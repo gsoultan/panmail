@@ -5,7 +5,7 @@ import { MantineProvider } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import {
-  WhatsAppDirection, WhatsAppOutcome, WhatsAppProviderHealth, WhatsAppSendMode, WhatsAppStatus,
+  WhatsAppDirection, WhatsAppOutcome, WhatsAppProviderHealth, WhatsAppProviderKind, WhatsAppSendMode, WhatsAppStatus,
 } from '../api/panmail/v1/whatsapp_pb';
 
 /**
@@ -17,6 +17,7 @@ import {
 const sends: unknown[] = [];
 const retried: string[][] = [];
 const replies: unknown[] = [];
+const created: Array<Record<string, unknown>> = [];
 const hour = 3_600_000;
 
 mock.module('../features/whatsapp/services/whatsapp', () => ({
@@ -36,6 +37,11 @@ mock.module('../features/whatsapp/services/whatsapp', () => ({
       nextPageToken: '',
     }),
     listMessages: async () => ({ messages: [{ id: 'm1', name: 'December', templateName: 'invoice_ready', mode: WhatsAppSendMode.DIRECT, recipients: 2, bulkState: 0 }] }),
+    createProvider: async (p: Record<string, unknown>) => { created.push(p); return {}; },
+    connectWebhooks: async () => ({
+      provider: { id: 'p1', name: 'Care', kind: WhatsAppProviderKind.META },
+      webhookUrl: 'https://panmail.example/hooks/whatsapp/p1/s3cret', verifyToken: 's3cret', statusUrl: '',
+    }),
     retry: async (ids: string[]) => { retried.push(ids); return { requeued: ids.length }; },
     listTemplates: async () => ({
       templates: [{ id: 't1', name: 'invoice_ready', language: 'id', category: 'UTILITY', status: 'APPROVED', body: 'Hi {{1}}, invoice {{2}}', variables: 2 }],
@@ -104,6 +110,46 @@ describe('WhatsAppPage', () => {
     await openTab(/Providers/);
     expect(await screen.findByText('Paused')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Connect/ })).toBeTruthy();
+  });
+
+  test('a provider is added for the API it uses, with that API’s fields', async () => {
+    await renderPage();
+    await openTab(/Providers/);
+    expect(screen.getByText('Qontak')).toBeTruthy();
+    await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: /Add WhatsApp number/ })[0]); });
+    expect(await screen.findByText('Qontak API credentials')).toBeTruthy();
+
+    await act(async () => { fireEvent.click(screen.getByLabelText('Meta Cloud API')); });
+    expect(screen.getByText('Meta Cloud API credentials')).toBeTruthy();
+    expect(screen.getByLabelText(/App secret/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Find WhatsApp numbers/ })).toBeTruthy();
+
+    await act(async () => { fireEvent.click(screen.getByLabelText('Twilio')); });
+    expect(screen.queryByLabelText(/App secret/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /Find WhatsApp numbers/ })).toBeNull();
+    const add = screen.getByRole('button', { name: /^Add number$/ });
+    expect((add as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Sales' } });
+      fireEvent.change(screen.getByLabelText(/Account SID/), { target: { value: 'AC123' } });
+      fireEvent.change(screen.getByLabelText(/Auth token/), { target: { value: 'tok' } });
+      fireEvent.change(screen.getByLabelText(/WhatsApp sender/), { target: { value: '+14155238886' } });
+    });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^Add number$/ })); });
+    expect(created).toHaveLength(1);
+    expect(created[0]).toMatchObject({
+      kind: WhatsAppProviderKind.TWILIO, name: 'Sales', clientId: 'AC123', clientSecret: 'tok',
+      signingSecret: '', channelIntegrationId: '+14155238886',
+    });
+  });
+
+  test('connecting a Meta number shows the URL and verify token to paste', async () => {
+    await renderPage();
+    await openTab(/Providers/);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^Connect$/ })); });
+    expect(await screen.findByText(/Paste this into Meta Cloud API/)).toBeTruthy();
+    expect(screen.getByText('https://panmail.example/hooks/whatsapp/p1/s3cret')).toBeTruthy();
+    expect(screen.getByText('s3cret')).toBeTruthy();
   });
 
   test('the inbox replies inside the window and explains a closed one', async () => {

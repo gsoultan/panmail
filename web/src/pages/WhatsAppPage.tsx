@@ -18,7 +18,7 @@ export const WhatsAppPage: React.FC = () => {
       <Stack gap="xl">
         <ChannelHeader
           channel="whatsapp"
-          description="Template messages to one customer or thousands, and two-way chat, through your Qontak WhatsApp Business number."
+          description="Template messages to one customer or thousands, and two-way chat, through your WhatsApp Business number on Qontak, Meta or Twilio."
           actions={tab !== 'send' && (
             <Button leftSection={<IconSend size={16} />} onClick={() => setTab('send')}>Send a message</Button>
           )}

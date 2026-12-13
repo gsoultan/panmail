@@ -1,5 +1,6 @@
-// Package entities holds the WhatsApp feature's types: providers (Qontak
-// credentials and a number), templates, sends, deliveries, and the inbox's
+// Package entities holds the WhatsApp feature's types: providers (a
+// WhatsApp Business API account, through Qontak, Meta's Cloud API or Twilio,
+// and a number), templates, sends, deliveries, and the inbox's
 // conversations and messages.
 //
 // The numeric values of Outcome, Status, Mode, BulkState and Direction are
@@ -110,7 +111,41 @@ const (
 	HealthUnhealthy Health = 2
 )
 
-// DefaultRateLimitPerMinute is Qontak's documented limit for direct sends.
+// Kind is which WhatsApp Business API a provider goes through. Values match
+// panmailv1.WhatsAppProviderKind; 0 is read as Qontak, which every provider
+// was before there was a choice.
+type Kind int16
+
+const (
+	KindQontak Kind = 1
+	KindMeta   Kind = 2
+	KindTwilio Kind = 3
+)
+
+// Valid reports whether k names a known API.
+func (k Kind) Valid() bool { return k == KindQontak || k == KindMeta || k == KindTwilio }
+
+// Or0 reads the unset kind as Qontak.
+func (k Kind) Or0() Kind {
+	if k == 0 {
+		return KindQontak
+	}
+	return k
+}
+
+// Label is the API's name, for messages people read.
+func (k Kind) Label() string {
+	switch k.Or0() {
+	case KindMeta:
+		return "Meta"
+	case KindTwilio:
+		return "Twilio"
+	}
+	return "Qontak"
+}
+
+// DefaultRateLimitPerMinute is Qontak's documented limit for direct sends,
+// and a conservative start for the other APIs.
 const DefaultRateLimitPerMinute = 100
 
 // SessionWindow is how long after a customer's message free replies are
@@ -118,14 +153,28 @@ const DefaultRateLimitPerMinute = 100
 const SessionWindow = 24 * time.Hour
 
 // Provider is one set of Mekari credentials and the number it sends from.
+//
+// What the generic fields hold depends on Kind:
+//
+//	field                 Qontak                  Meta Cloud API          Twilio
+//	ClientID              Mekari HMAC client id   WhatsApp Business       Account SID
+//	                                              Account (WABA) id
+//	ClientSecret          Mekari client secret    access token            auth token
+//	SigningSecret         (none)                  app secret              (none: the auth token signs)
+//	BaseURL               Mekari gateway          (none)                  (none)
+//	ChannelIntegrationID  channel integration     phone number id         sender number, digits
 type Provider struct {
 	ID       string
 	TenantID string
 	Name     string
+	Kind     Kind
 
 	ClientID string
 	// ClientSecret is decrypted; empty on a provider read for display.
 	ClientSecret string
+	// SigningSecret checks the API's webhook signatures (Meta's app
+	// secret). Decrypted like ClientSecret, and stored sealed with it.
+	SigningSecret string
 	// BaseURL is empty for Mekari's gateway.
 	BaseURL string
 
