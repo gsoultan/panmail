@@ -47,6 +47,15 @@ const (
 	// ScopeWhatsAppWrite manages WhatsApp providers, their webhooks and
 	// templates, and retries failed sends.
 	ScopeWhatsAppWrite Scope = "whatsapp:write"
+	// ScopeTelegramSend sends Telegram messages, uploads their files and
+	// replies in conversations.
+	ScopeTelegramSend Scope = "telegram:send"
+	// ScopeTelegramRead reads Telegram bots, sends, the report, the
+	// conversations and their files. Never a bot token.
+	ScopeTelegramRead Scope = "telegram:read"
+	// ScopeTelegramWrite manages Telegram bots and their webhooks, and
+	// retries failed sends.
+	ScopeTelegramWrite Scope = "telegram:write"
 )
 
 // AllScopes is the set a caller may choose from when minting a key.
@@ -71,6 +80,9 @@ var AllScopes = []Scope{
 	ScopeWhatsAppSend,
 	ScopeWhatsAppRead,
 	ScopeWhatsAppWrite,
+	ScopeTelegramSend,
+	ScopeTelegramRead,
+	ScopeTelegramWrite,
 }
 
 // DefaultScopes is what a key receives when none are requested. Sending mail is

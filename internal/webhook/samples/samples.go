@@ -15,6 +15,7 @@ import (
 	"github.com/gsoultan/panmail/internal/emailfilter"
 	evententities "github.com/gsoultan/panmail/internal/event/repositories/entities"
 	pushusecases "github.com/gsoultan/panmail/internal/push/usecases"
+	telegramusecases "github.com/gsoultan/panmail/internal/telegram/usecases"
 	whatsappusecases "github.com/gsoultan/panmail/internal/whatsapp/usecases"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -33,6 +34,8 @@ const (
 	// sampleWhatsAppProvider is a WhatsApp provider's id.
 	sampleWhatsAppProvider = "00000000-0000-4000-8000-000000000008"
 	sampleConversationID   = "00000000-0000-4000-8000-000000000009"
+	// sampleTelegramBot is a Telegram bot's id.
+	sampleTelegramBot = "00000000-0000-4000-8000-00000000000d"
 )
 
 // Events lists every event a subscription can listen for, in the order the
@@ -90,9 +93,17 @@ func Description(event panmailv1.WebhookTriggerEvent) string {
 	case panmailv1.WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_PUSH_TOKEN_INVALID:
 		return "A device token is dead (app uninstalled or token rotated); data.token is the full token to delete. Panmail stops sending to it."
 	case panmailv1.WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_PROVIDER_UNHEALTHY:
-		return "A push or WhatsApp provider's credentials keep failing; data.channel says which. Its sends are paused until a check passes."
+		return "A push or WhatsApp provider's credentials, or a Telegram bot's token, keep failing; data.channel says which. Its sends are paused until a check passes."
 	case panmailv1.WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_PROVIDER_RECOVERED:
-		return "A paused push or WhatsApp provider passed its check; its queued sends resume."
+		return "A paused push or WhatsApp provider, or Telegram bot, passed its check; its queued sends resume."
+	case panmailv1.WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_TELEGRAM_SENT:
+		return "Telegram took a message into one chat of a send; data.telegram_message_id is its id there."
+	case panmailv1.WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_TELEGRAM_FAILED:
+		return "A Telegram message will not reach a chat: the person blocked the bot, the chat does not exist, Telegram refused it, or retries ran out. data.failure says which."
+	case panmailv1.WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_TELEGRAM_MESSAGE_RECEIVED:
+		return "Someone wrote to one of your Telegram bots, edited a message (data.edited), or pressed one of its buttons (data.type is callback)."
+	case panmailv1.WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_TELEGRAM_CHAT_STATUS:
+		return "A bot's standing in a chat changed: a person blocked or restarted it, or it was added to or removed from a group (data.new_status)."
 	case panmailv1.WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_WHATSAPP_ACCEPTED:
 		return "Qontak accepted a WhatsApp send: one event per number of a direct send, one for a whole bulk send. WHATSAPP_STATUS reports what WhatsApp did next."
 	case panmailv1.WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_WHATSAPP_FAILED:
@@ -217,8 +228,38 @@ func Data(event panmailv1.WebhookTriggerEvent, tenantID string, now time.Time) a
 			ProviderID: sampleWhatsAppProvider, TemplateID: "cf7a16bd-0000-4000-8000-00000000000c",
 			Name: "order_shipped", Language: "id", Category: "UTILITY", Status: "APPROVED",
 		}
+	case panmailv1.WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_TELEGRAM_SENT:
+		e := telegramEvent()
+		e.Outcome, e.TelegramMessageID = "SENT", 4721
+		return e
+	case panmailv1.WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_TELEGRAM_FAILED:
+		e := telegramEvent()
+		e.Outcome, e.Failure = "FAILED", "BLOCKED"
+		e.ErrorMessage = "Blocked: the person blocked the bot. Forbidden: bot was blocked by the user"
+		return e
+	case panmailv1.WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_TELEGRAM_MESSAGE_RECEIVED:
+		return telegramusecases.InboundEvent{
+			BotID: sampleTelegramBot, ConversationID: sampleConversationID, MessageID: sampleInboundID,
+			ChatID: "123456789", ChatType: "private", ChatTitle: "Budi Santoso",
+			FromID: 123456789, FromName: "Budi Santoso", FromUsername: "budi",
+			Type: "text", Text: "Is my order ready?", TelegramMessageID: 4722, ReceivedAt: now.Unix(),
+		}
+	case panmailv1.WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_TELEGRAM_CHAT_STATUS:
+		return telegramusecases.ChatStatusEvent{
+			BotID: sampleTelegramBot, ConversationID: sampleConversationID, ChatID: "-1001234567890",
+			ChatType: "supergroup", ChatTitle: "Order updates", OldStatus: "left", NewStatus: "member",
+			ByID: 123456789, ByName: "Budi Santoso", ChangeAt: now.Unix(),
+		}
 	}
 	return nil
+}
+
+func telegramEvent() telegramusecases.SendEvent {
+	return telegramusecases.SendEvent{
+		MessageID: sampleMessageID, DeliveryID: sampleEventID, BotID: sampleTelegramBot,
+		ChatID: "123456789", ChatName: "Budi", Type: "text", Attempts: 1,
+		Metadata: map[string]string{"order": "A-1042"},
+	}
 }
 
 func whatsAppEvent() whatsappusecases.SendEvent {

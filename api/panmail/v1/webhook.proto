@@ -89,6 +89,19 @@ enum WebhookTriggerEvent {
   WEBHOOK_TRIGGER_EVENT_WHATSAPP_MESSAGE_RECEIVED = 22;
   // Meta approved, rejected or paused a WhatsApp template.
   WEBHOOK_TRIGGER_EVENT_WHATSAPP_TEMPLATE_STATUS = 23;
+
+  // Telegram through the Bot API.
+
+  // Telegram took a message into a chat: one event per chat of a send.
+  WEBHOOK_TRIGGER_EVENT_TELEGRAM_SENT = 24;
+  // A Telegram delivery will not go: the person blocked the bot, the chat is
+  // gone, Telegram refused the message, or retries ran out.
+  WEBHOOK_TRIGGER_EVENT_TELEGRAM_FAILED = 25;
+  // Someone wrote to a bot, edited a message, or pressed one of its buttons.
+  WEBHOOK_TRIGGER_EVENT_TELEGRAM_MESSAGE_RECEIVED = 26;
+  // A bot was blocked or unblocked, or added to or removed from a group or
+  // channel.
+  WEBHOOK_TRIGGER_EVENT_TELEGRAM_CHAT_STATUS = 27;
 }
 
 message Webhook {

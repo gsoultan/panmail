@@ -35,7 +35,13 @@ export const triggerEventOptions = [
   { value: WebhookTriggerEvent.WHATSAPP_MESSAGE_RECEIVED.toString(), label: 'WhatsApp Message Received' },
   { value: WebhookTriggerEvent.WHATSAPP_TEMPLATE_STATUS.toString(), label: 'WhatsApp Template Reviewed' },
 
-  // Push and WhatsApp providers both raise these.
+  // Telegram bots.
+  { value: WebhookTriggerEvent.TELEGRAM_SENT.toString(), label: 'Telegram Sent' },
+  { value: WebhookTriggerEvent.TELEGRAM_FAILED.toString(), label: 'Telegram Failed' },
+  { value: WebhookTriggerEvent.TELEGRAM_MESSAGE_RECEIVED.toString(), label: 'Telegram Message Received' },
+  { value: WebhookTriggerEvent.TELEGRAM_CHAT_STATUS.toString(), label: 'Telegram Chat Status (blocked, added, removed)' },
+
+  // Push, WhatsApp and Telegram all raise these.
   { value: WebhookTriggerEvent.PROVIDER_UNHEALTHY.toString(), label: 'Provider Unhealthy' },
   { value: WebhookTriggerEvent.PROVIDER_RECOVERED.toString(), label: 'Provider Recovered' },
 ];
@@ -63,6 +69,10 @@ export const triggerEventLabels: Record<number, string> = {
   [WebhookTriggerEvent.WHATSAPP_STATUS]: 'WhatsApp Status',
   [WebhookTriggerEvent.WHATSAPP_MESSAGE_RECEIVED]: 'WhatsApp Received',
   [WebhookTriggerEvent.WHATSAPP_TEMPLATE_STATUS]: 'WhatsApp Template Reviewed',
+  [WebhookTriggerEvent.TELEGRAM_SENT]: 'Telegram Sent',
+  [WebhookTriggerEvent.TELEGRAM_FAILED]: 'Telegram Failed',
+  [WebhookTriggerEvent.TELEGRAM_MESSAGE_RECEIVED]: 'Telegram Received',
+  [WebhookTriggerEvent.TELEGRAM_CHAT_STATUS]: 'Telegram Chat Status',
   [WebhookTriggerEvent.PROVIDER_UNHEALTHY]: 'Provider Unhealthy',
   [WebhookTriggerEvent.PROVIDER_RECOVERED]: 'Provider Recovered',
 };
@@ -72,5 +82,6 @@ export const groupedTriggerEventOptions = [
   { group: 'Email', items: triggerEventOptions.filter((o) => o.label.startsWith('Mail')) },
   { group: 'Push', items: triggerEventOptions.filter((o) => o.label.startsWith('Push')) },
   { group: 'WhatsApp', items: triggerEventOptions.filter((o) => o.label.startsWith('WhatsApp')) },
+  { group: 'Telegram', items: triggerEventOptions.filter((o) => o.label.startsWith('Telegram')) },
   { group: 'Providers, every channel', items: triggerEventOptions.filter((o) => o.label.startsWith('Provider')) },
 ].filter((g) => g.items.length > 0);

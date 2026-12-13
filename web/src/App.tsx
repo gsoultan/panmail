@@ -43,6 +43,7 @@ const TestDeliveryPage = lazyRouteComponent(() => import('./pages/TestDeliveryPa
 const FiltersPage = lazyRouteComponent(() => import('./pages/FiltersPage'), 'FiltersPage');
 const PushPage = lazyRouteComponent(() => import('./pages/PushPage'), 'PushPage');
 const WhatsAppPage = lazyRouteComponent(() => import('./pages/WhatsAppPage'), 'WhatsAppPage');
+const TelegramPage = lazyRouteComponent(() => import('./pages/TelegramPage'), 'TelegramPage');
 const AboutPage = lazyRouteComponent(() => import('./pages/AboutPage'), 'AboutPage');
 
 let setupKnownDone = false;
@@ -169,6 +170,12 @@ const whatsappRoute = createRoute({
   component: WhatsAppPage,
 });
 
+const telegramRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: '/channels/telegram',
+  component: TelegramPage,
+});
+
 const legacyPushRoute = createRoute({
   getParentRoute: () => appLayoutRoute,
   path: '/push',
@@ -271,6 +278,7 @@ const routeTree = rootRoute.addChildren([
     pushRoute,
     legacyPushRoute,
     whatsappRoute,
+    telegramRoute,
     settingsRoute,
     profileRoute,
     aboutRoute

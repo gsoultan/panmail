@@ -16,6 +16,10 @@ const (
 	tokenJSON      = "{{JSON}}"
 	tokenUUID      = "{{UUID}}"
 	tokenTimestamp = "{{TIMESTAMP}}"
+	// tokenBytes is a column of raw bytes: BYTEA on PostgreSQL, a BLOB
+	// elsewhere (LONGBLOB, which MySQL needs past 64 KiB and SQLite reads as a
+	// BLOB by its name).
+	tokenBytes = "{{BYTES}}"
 
 	// tokenPGOnly begins a statement that only PostgreSQL needs. It renders as
 	// a comment everywhere else, and splitStatements drops comment lines, so
@@ -35,6 +39,7 @@ func typesFor(dialect string) *strings.Replacer {
 			tokenJSON, "TEXT",
 			tokenUUID, "VARCHAR(36)",
 			tokenTimestamp, "DATETIME",
+			tokenBytes, "LONGBLOB",
 			tokenPGOnly, "--",
 		)
 	default:
@@ -42,6 +47,7 @@ func typesFor(dialect string) *strings.Replacer {
 			tokenJSON, "JSONB",
 			tokenUUID, "UUID",
 			tokenTimestamp, "TIMESTAMP WITH TIME ZONE",
+			tokenBytes, "BYTEA",
 			tokenPGOnly, "",
 		)
 	}

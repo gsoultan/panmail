@@ -1,13 +1,14 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Container, Grid, Paper, Text, Group, ThemeIcon, Title, Stack, rem, Box, Tabs, Tooltip, SimpleGrid, RingProgress, ActionIcon, Badge, Select, Modal, Button, SegmentedControl } from '@mantine/core';
 import { DatePickerInput } from '@mantine/dates';
-import { IconSend, IconMail, IconBan, IconAlertTriangle, IconPercentage, IconBellRinging, IconKeyOff, IconClick, IconEye, IconClock, IconActivity, IconCpu, IconServer, IconInfoCircle, IconCalendar, IconDatabase, IconChartBar, IconDownload, IconChevronDown, IconBrandWhatsapp } from '@tabler/icons-react';
+import { IconSend, IconMail, IconBan, IconAlertTriangle, IconPercentage, IconBellRinging, IconKeyOff, IconClick, IconEye, IconClock, IconActivity, IconCpu, IconServer, IconInfoCircle, IconCalendar, IconDatabase, IconChartBar, IconDownload, IconChevronDown, IconBrandWhatsapp, IconBrandTelegram, IconHandOff, IconMessages } from '@tabler/icons-react';
 import { BarChart } from '@mantine/charts';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { pushService } from '../features/push/services/push';
 import { whatsappService } from '../features/whatsapp/services/whatsapp';
+import { telegramService } from '../features/telegram/services/telegram';
 import { CHANNEL_FILTER_OPTIONS, type ChannelFilter } from '../features/channels/channels';
-import { combine, emailTotals, failureReasons, percent, pushTotals, whatsappTotals } from '../features/analytics/channels/summary';
+import { combine, emailTotals, failureReasons, percent, pushTotals, telegramTotals, whatsappTotals } from '../features/analytics/channels/summary';
 import { ChannelCard, FailureReasons, MoreChannelsCard } from '../features/analytics/channels/ChannelPanels';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { analyticsService } from '../features/analytics/services/analytics';
@@ -232,6 +233,18 @@ export const DashboardPage: React.FC = () => {
   });
   const whatsappReport = whatsappReportData?.report;
 
+  const { data: telegramReportData } = useQuery({
+    queryKey: ['dashboard', 'telegram', ...rangeKey],
+    queryFn: () => {
+      const w = windowNow();
+      const to = w.end ?? new Date();
+      const from = w.start ?? new Date(to.getTime() - 365 * 24 * 3_600_000);
+      return telegramService.getReport({ from: timestampFromDate(from), to: timestampFromDate(to) });
+    },
+    refetchInterval: 30_000,
+  });
+  const telegramReport = telegramReportData?.report;
+
   const metrics = metricsData?.metrics || {};
   const extendedMetrics = metricsData?.extendedMetrics || [];
 
@@ -263,7 +276,8 @@ export const DashboardPage: React.FC = () => {
   const emailSummary = emailTotals(metrics);
   const pushSummary = pushTotals(pushReport);
   const whatsappSummary = whatsappTotals(whatsappReport);
-  const allSummary = combine([emailSummary, pushSummary, whatsappSummary]);
+  const telegramSummary = telegramTotals(telegramReport);
+  const allSummary = combine([emailSummary, pushSummary, whatsappSummary, telegramSummary]);
   const reasons = failureReasons(
     channel === 'push' ? undefined : metrics,
     channel === 'email' ? undefined : pushReport,
@@ -368,10 +382,11 @@ export const DashboardPage: React.FC = () => {
                 )}
               </SimpleGrid>
 
-              <SimpleGrid cols={{ base: 1, sm: 2, md: 4 }} spacing="md">
+              <SimpleGrid cols={{ base: 1, sm: 2, md: 3, xl: 5 }} spacing="md">
                 <ChannelCard totals={emailSummary} />
                 <ChannelCard totals={pushSummary} />
                 <ChannelCard totals={whatsappSummary} />
+                <ChannelCard totals={telegramSummary} />
                 <MoreChannelsCard />
               </SimpleGrid>
 
@@ -550,6 +565,19 @@ export const DashboardPage: React.FC = () => {
                 description="The customer opened them, where their privacy settings say so." />
               <StatCard title="Failed" value={whatsappSummary.failed.toLocaleString()} icon={IconAlertTriangle} color="red"
                 description="Refused by the provider, or reported failed by WhatsApp." />
+            </SimpleGrid>
+            )}
+
+            {channel === 'telegram' && (
+            <SimpleGrid cols={{ base: 1, sm: 2, md: 4 }} spacing="md">
+              <StatCard title="Sent" value={telegramSummary.delivered.toLocaleString()} icon={IconBrandTelegram} color="cyan"
+                description="Messages Telegram took for a chat. Bots get no delivery or read receipts." />
+              <StatCard title="Failed" value={Number(telegramReport?.failed ?? 0).toLocaleString()} icon={IconAlertTriangle} color="red"
+                description="Refused by Telegram, or out of retries." />
+              <StatCard title="Blocked the bot" value={Number(telegramReport?.blocked ?? 0).toLocaleString()} icon={IconHandOff} color="orange"
+                description="The person blocked the bot, or it was removed from the group." />
+              <StatCard title="Received" value={Number(telegramReport?.received ?? 0).toLocaleString()} icon={IconMessages} color="blue"
+                description="Messages and button presses people sent your bots." />
             </SimpleGrid>
             )}
           </Tabs.Panel>

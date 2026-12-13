@@ -32,6 +32,12 @@ import (
 	litesmtpsubmission "github.com/gsoultan/panmail/internal/storage/lite/smtpsubmission"
 	litesuppression "github.com/gsoultan/panmail/internal/storage/lite/suppression"
 	litesystemsetting "github.com/gsoultan/panmail/internal/storage/lite/systemsetting"
+	litetelegrambot "github.com/gsoultan/panmail/internal/storage/lite/telegrambot"
+	litetelegramchatmessage "github.com/gsoultan/panmail/internal/storage/lite/telegramchatmessage"
+	litetelegramconversation "github.com/gsoultan/panmail/internal/storage/lite/telegramconversation"
+	litetelegramdelivery "github.com/gsoultan/panmail/internal/storage/lite/telegramdelivery"
+	litetelegrammedia "github.com/gsoultan/panmail/internal/storage/lite/telegrammedia"
+	litetelegrammessage "github.com/gsoultan/panmail/internal/storage/lite/telegrammessage"
 	litetemplate "github.com/gsoultan/panmail/internal/storage/lite/template"
 	litetenant "github.com/gsoultan/panmail/internal/storage/lite/tenant"
 	liteuser "github.com/gsoultan/panmail/internal/storage/lite/user"
@@ -66,6 +72,12 @@ import (
 	pgsmtpsubmission "github.com/gsoultan/panmail/internal/storage/pg/smtpsubmission"
 	pgsuppression "github.com/gsoultan/panmail/internal/storage/pg/suppression"
 	pgsystemsetting "github.com/gsoultan/panmail/internal/storage/pg/systemsetting"
+	pgtelegrambot "github.com/gsoultan/panmail/internal/storage/pg/telegrambot"
+	pgtelegramchatmessage "github.com/gsoultan/panmail/internal/storage/pg/telegramchatmessage"
+	pgtelegramconversation "github.com/gsoultan/panmail/internal/storage/pg/telegramconversation"
+	pgtelegramdelivery "github.com/gsoultan/panmail/internal/storage/pg/telegramdelivery"
+	pgtelegrammedia "github.com/gsoultan/panmail/internal/storage/pg/telegrammedia"
+	pgtelegrammessage "github.com/gsoultan/panmail/internal/storage/pg/telegrammessage"
 	pgtemplate "github.com/gsoultan/panmail/internal/storage/pg/template"
 	pgtenant "github.com/gsoultan/panmail/internal/storage/pg/tenant"
 	pguser "github.com/gsoultan/panmail/internal/storage/pg/user"
@@ -227,6 +239,30 @@ func pgReads() []tableRead {
 			_, err := pgwhatsappchatmessage.New().Limit(1).List(ctx, ex)
 			return err
 		}},
+		{pgtelegrambot.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgtelegrambot.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pgtelegrammedia.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgtelegrammedia.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pgtelegrammessage.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgtelegrammessage.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pgtelegramdelivery.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgtelegramdelivery.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pgtelegramconversation.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgtelegramconversation.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{pgtelegramchatmessage.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := pgtelegramchatmessage.New().Limit(1).List(ctx, ex)
+			return err
+		}},
 	}
 }
 
@@ -366,6 +402,30 @@ func liteReads() []tableRead {
 		}},
 		{litewhatsappchatmessage.Table, func(ctx context.Context, ex runtime.Executor) error {
 			_, err := litewhatsappchatmessage.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{litetelegrambot.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := litetelegrambot.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{litetelegrammedia.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := litetelegrammedia.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{litetelegrammessage.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := litetelegrammessage.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{litetelegramdelivery.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := litetelegramdelivery.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{litetelegramconversation.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := litetelegramconversation.New().Limit(1).List(ctx, ex)
+			return err
+		}},
+		{litetelegramchatmessage.Table, func(ctx context.Context, ex runtime.Executor) error {
+			_, err := litetelegramchatmessage.New().Limit(1).List(ctx, ex)
 			return err
 		}},
 	}

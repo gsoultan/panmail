@@ -944,3 +944,213 @@ func (m *WhatsappChatMessage) Schema(t *storm.Table) {
 	t.Index(&m.QontakID).Named("idx_whatsapp_chat_messages_qontak")
 	t.Index(&m.ConversationID, &m.CreatedAt).Named("idx_whatsapp_chat_messages_conversation_created")
 }
+
+// TelegramBot is table telegram_bots.
+type TelegramBot struct {
+	ID                      [16]byte
+	TenantID                [16]byte
+	Name                    string
+	Credentials             string
+	TelegramID              int64
+	Username                string
+	FirstName               string
+	CanJoinGroups           bool
+	CanReadAllGroupMessages bool
+	RateLimitPerSecond      int32
+	WebhookSecretHash       string
+	WebhookBaseURL          string
+	WebhookConnectedAt      int64
+	Health                  int16
+	HealthSince             int64
+	HealthNote              string
+	CreatedAt               int64
+	UpdatedAt               int64
+}
+
+func (m *TelegramBot) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.ID)
+	t.Col(&m.TelegramID).Default("0")
+	t.Col(&m.Username).Default("''::text")
+	t.Col(&m.FirstName).Default("''::text")
+	t.Col(&m.CanJoinGroups).Default("false")
+	t.Col(&m.CanReadAllGroupMessages).Default("false")
+	t.Col(&m.RateLimitPerSecond).Default("0")
+	t.Col(&m.WebhookSecretHash).Default("''::text")
+	t.Col(&m.WebhookBaseURL).Default("''::text")
+	t.Col(&m.WebhookConnectedAt).Default("0")
+	t.Col(&m.Health).Default("1")
+	t.Col(&m.HealthSince).Default("0")
+	t.Col(&m.HealthNote).Default("''::text")
+	t.UniqueNamed("telegram_bots_tenant_id_name_key", &m.TenantID, &m.Name)
+}
+
+// TelegramMedia is table telegram_media.
+type TelegramMedia struct {
+	ID          [16]byte
+	TenantID    [16]byte
+	BotID       [16]byte
+	FileName    string
+	ContentType string
+	Size        int64
+	Content     []byte
+	FileID      string
+	CreatedAt   int64
+}
+
+func (m *TelegramMedia) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.ID)
+	t.Name("telegram_media")
+	t.Col(&m.ContentType).Default("''::text")
+	t.Col(&m.FileID).Default("''::text")
+	t.Index(&m.CreatedAt).Named("idx_telegram_media_created")
+}
+
+// TelegramMessage is table telegram_messages.
+type TelegramMessage struct {
+	ID             [16]byte
+	TenantID       [16]byte
+	BotID          [16]byte
+	IdempotencyKey string
+	RequestHash    string
+	Name           string
+	Content        string
+	MediaID        string
+	FileName       string
+	FileID         string
+	Recipients     int32
+	Metadata       string
+	CreatedAt      int64
+	UpdatedAt      int64
+}
+
+func (m *TelegramMessage) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.ID)
+	t.Col(&m.Name).Default("''::text")
+	t.Col(&m.MediaID).Default("''::text")
+	t.Col(&m.FileName).Default("''::text")
+	t.Col(&m.FileID).Default("''::text")
+	t.Col(&m.Recipients).Default("0")
+	t.Col(&m.Metadata).Default("''::text")
+	t.UniqueNamed("telegram_messages_tenant_id_idempotency_key_key", &m.TenantID, &m.IdempotencyKey)
+	t.Index(&m.TenantID, &m.CreatedAt).Named("idx_telegram_messages_tenant_created")
+}
+
+// TelegramDelivery is table telegram_deliveries.
+type TelegramDelivery struct {
+	ID                [16]byte
+	TenantID          [16]byte
+	MessageID         [16]byte
+	BotID             [16]byte
+	ChatID            string
+	ChatName          string
+	Outcome           int16
+	Failure           int16
+	Attempts          int32
+	NextAttemptAt     int64
+	ClaimToken        string
+	ClaimedAt         int64
+	SendingAt         int64
+	TelegramMessageID int64
+	HttpStatus        int16
+	ErrorText         string
+	SentAt            int64
+	CreatedAt         int64
+	UpdatedAt         int64
+}
+
+func (m *TelegramDelivery) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.ID)
+	t.Name("telegram_deliveries")
+	t.Col(&m.ChatName).Default("''::text")
+	t.Col(&m.Failure).Default("0")
+	t.Col(&m.Attempts).Default("0")
+	t.Col(&m.NextAttemptAt).Default("0")
+	t.Col(&m.ClaimToken).Default("''::text")
+	t.Col(&m.ClaimedAt).Default("0")
+	t.Col(&m.SendingAt).Default("0")
+	t.Col(&m.TelegramMessageID).Default("0")
+	t.Col(&m.HttpStatus).Default("0")
+	t.Col(&m.ErrorText).Default("''::text")
+	t.Col(&m.SentAt).Default("0")
+	t.Index(&m.Outcome, &m.NextAttemptAt).Named("idx_telegram_deliveries_due")
+	t.Index(&m.TenantID, &m.CreatedAt).Named("idx_telegram_deliveries_tenant_created")
+	t.Index(&m.MessageID).Named("idx_telegram_deliveries_message")
+}
+
+// TelegramConversation is table telegram_conversations.
+type TelegramConversation struct {
+	ID            [16]byte
+	TenantID      [16]byte
+	BotID         [16]byte
+	ChatID        string
+	ChatType      string
+	Title         string
+	Username      string
+	MemberStatus  string
+	LastInboundAt int64
+	LastMessageAt int64
+	LastPreview   string
+	Unread        int32
+	CreatedAt     int64
+	UpdatedAt     int64
+}
+
+func (m *TelegramConversation) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.ID)
+	t.Col(&m.ChatType).Default("''::text")
+	t.Col(&m.Title).Default("''::text")
+	t.Col(&m.Username).Default("''::text")
+	t.Col(&m.MemberStatus).Default("''::text")
+	t.Col(&m.LastInboundAt).Default("0")
+	t.Col(&m.LastPreview).Default("''::text")
+	t.Col(&m.Unread).Default("0")
+	t.UniqueNamed("telegram_conversations_bot_id_chat_id_key", &m.BotID, &m.ChatID)
+	t.Index(&m.TenantID, &m.LastMessageAt).Named("idx_telegram_conversations_tenant_last")
+}
+
+// TelegramChatMessage is table telegram_chat_messages.
+type TelegramChatMessage struct {
+	ID                [16]byte
+	TenantID          [16]byte
+	ConversationID    [16]byte
+	BotID             [16]byte
+	ExternalID        string
+	TelegramMessageID int64
+	Direction         int16
+	SenderName        string
+	SenderUsername    string
+	Type              string
+	Text              string
+	FileID            string
+	FileName          string
+	MimeType          string
+	FileSize          int64
+	ReplyToMessageID  int64
+	Edited            bool
+	DeliveryID        string
+	Outcome           int16
+	ErrorText         string
+	CreatedAt         int64
+	UpdatedAt         int64
+}
+
+func (m *TelegramChatMessage) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.ID)
+	t.Col(&m.TelegramMessageID).Default("0")
+	t.Col(&m.SenderName).Default("''::text")
+	t.Col(&m.SenderUsername).Default("''::text")
+	t.Col(&m.Text).Default("''::text")
+	t.Col(&m.FileID).Default("''::text")
+	t.Col(&m.FileName).Default("''::text")
+	t.Col(&m.MimeType).Default("''::text")
+	t.Col(&m.FileSize).Default("0")
+	t.Col(&m.ReplyToMessageID).Default("0")
+	t.Col(&m.Edited).Default("false")
+	t.Col(&m.DeliveryID).Default("''::text")
+	t.Col(&m.Outcome).Default("0")
+	t.Col(&m.ErrorText).Default("''::text")
+	t.UniqueNamed("telegram_chat_messages_conversation_id_external_id_key", &m.ConversationID, &m.ExternalID)
+	t.Index(&m.ConversationID, &m.CreatedAt).Named("idx_telegram_chat_messages_conversation_created")
+	t.Index(&m.TenantID, &m.CreatedAt).Named("idx_telegram_chat_messages_tenant_created")
+	t.Index(&m.DeliveryID).Named("idx_telegram_chat_messages_delivery")
+}

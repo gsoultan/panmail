@@ -97,6 +97,15 @@ export const SCOPES: readonly ScopeDef[] = Object.freeze([
     'Add, edit and remove WhatsApp numbers, connect their webhooks, sync and create templates, and retry failed sends.',
     true,
   ),
+
+  def('telegram:send', 'Send', 'Send Telegram messages and files, reply in chats and mark them read.', true),
+  def('telegram:read', 'Read', 'Read Telegram bots, sends, deliveries, the report, the inbox and its files.'),
+  def(
+    'telegram:write',
+    'Write',
+    'Add, edit and remove Telegram bots, connect their webhooks, and retry failed sends.',
+    true,
+  ),
 ]);
 
 const GROUP_META: Record<string, { label: string; description: string }> = {
@@ -113,6 +122,7 @@ const GROUP_META: Record<string, { label: string; description: string }> = {
   filters: { label: 'Filters', description: 'Rules that hold or drop mail, and the queue they fill.' },
   push: { label: 'Push', description: 'Mobile and web push notifications through FCM.' },
   whatsapp: { label: 'WhatsApp', description: 'WhatsApp Business messages and chats through Qontak, Meta or Twilio.' },
+  telegram: { label: 'Telegram', description: 'Telegram bot messages, chats and groups.' },
 };
 
 /**
