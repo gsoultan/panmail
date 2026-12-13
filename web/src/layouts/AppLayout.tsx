@@ -348,13 +348,24 @@ export const AppLayout: React.FC = () => {
       </AppShell.Navbar>
 
       {/*
-        The content scrolls inside the main area, not the window. With the
+        The content scrolls inside the main pane, not the window. With the
         window scrolling, a long page grew past the fixed sidebar and left an
         empty strip under it; now the shell is exactly the viewport and only
-        this pane moves. It still spans the full height behind the header, so
-        sticky offsets written for window scrolling (top: 80) mean the same.
+        this pane moves. It starts below the header, so its scrollbar is whole
+        and always drawn (.mainScroll), rather than an overlay that hides.
       */}
-      <AppShell.Main ref={mainRef} h="100dvh" style={{ overflowY: 'auto', overscrollBehavior: 'contain' }}>
+      <AppShell.Main
+        ref={mainRef}
+        className={classes.mainScroll}
+        // Inline, because Mantine's own Main rules outrank a class: the pad for
+        // the header becomes a margin, and the pane is the viewport minus it.
+        style={{
+          marginTop: 'var(--app-shell-header-offset, 0rem)',
+          paddingTop: 'var(--app-shell-padding)',
+          height: 'calc(100dvh - var(--app-shell-header-offset, 0rem))',
+          minHeight: 0,
+        }}
+      >
         <Box style={{ maxWidth: rem(1200), margin: '0 auto' }}>
           {/*
             Keyed by tenant so switching remounts the page rather than reusing
