@@ -1,7 +1,7 @@
 import React from 'react';
-import { Table, Group, Text, Badge, ActionIcon, Paper, rem } from '@mantine/core';
-import { CopyButton } from '../../../lib/CopyButton';
-import { IconTrash, IconEdit, IconPlayerPlay, IconSend, IconCheck, IconCopy } from '@tabler/icons-react';
+import { Table, Group, Text, Badge, ActionIcon, Paper } from '@mantine/core';
+import { ProviderIdCell } from '../../../lib/ProviderId';
+import { IconTrash, IconEdit, IconPlayerPlay, IconSend } from '@tabler/icons-react';
 import type { EmailProvider } from '../../../api/panmail/v1/email_provider_pb';
 import { ProviderType } from '../../../api/panmail/v1/provider_type_pb';
 
@@ -24,16 +24,7 @@ export const ProviderList: React.FC<ProviderListProps> = ({ providers, onEdit, o
         <Text fw={700} size="sm" c="light-dark(var(--mantine-color-black), var(--mantine-color-white))">{provider.name}</Text>
       </Table.Td>
       <Table.Td>
-        <Group gap="xs">
-          <Text size="xs" c="dimmed" ff="monospace" style={{ fontSize: rem(10) }}>{provider.id}</Text>
-          <CopyButton value={provider.id}>
-            {({ copied, copy }: { copied: boolean; copy: () => void }) => (
-              <ActionIcon color={copied ? 'teal' : 'gray'} variant="subtle" onClick={copy} size="xs">
-                {copied ? <IconCheck size={12} stroke={2} /> : <IconCopy size={12} stroke={2} />}
-              </ActionIcon>
-            )}
-          </CopyButton>
-        </Group>
+        <ProviderIdCell id={provider.id} />
       </Table.Td>
       <Table.Td>
         <Badge variant="light" color="brand" radius="sm" size="sm" fw={700}>

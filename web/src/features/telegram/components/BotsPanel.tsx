@@ -11,6 +11,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { TelegramBotHealth, type TelegramBot } from '../../../api/panmail/v1/telegram_pb';
 import { telegramService } from '../services/telegram';
 import { formatTime } from '../labels';
+import { ProviderIdCell, ProviderIdField } from '../../../lib/ProviderId';
 
 interface FormState {
   id?: string;
@@ -97,6 +98,7 @@ export const BotsPanel: React.FC = () => {
         <Table.Thead>
           <Table.Tr>
             <Table.Th>Name</Table.Th>
+            <Table.Th>Bot ID</Table.Th>
             <Table.Th>Bot</Table.Th>
             <Table.Th>Incoming messages</Table.Th>
             <Table.Th>Health</Table.Th>
@@ -106,7 +108,7 @@ export const BotsPanel: React.FC = () => {
         <Table.Tbody>
           {!isLoading && bots.length === 0 && (
             <Table.Tr>
-              <Table.Td colSpan={5}>
+              <Table.Td colSpan={6}>
                 <Stack align="center" gap="xs" py="xl">
                   <ThemeIcon variant="light" color="cyan" size={44} radius="xl"><IconBrandTelegram size={22} /></ThemeIcon>
                   <Text fw={700}>No Telegram bots yet</Text>
@@ -126,6 +128,7 @@ export const BotsPanel: React.FC = () => {
                   <Text size="sm" fw={600}>{b.name}</Text>
                   <Text size="xs" c="dimmed">{b.rateLimitPerSecond || 25} messages a second</Text>
                 </Table.Td>
+                <Table.Td><ProviderIdCell id={b.id} label="bot ID" /></Table.Td>
                 <Table.Td>
                   <Anchor size="sm" href={`https://t.me/${b.username}`} target="_blank" rel="noopener noreferrer">@{b.username}</Anchor>
                   <Text size="xs" c="dimmed">
@@ -181,6 +184,9 @@ export const BotsPanel: React.FC = () => {
       <Modal opened={form !== null} onClose={() => setForm(null)} title={form?.id ? 'Edit bot' : 'Add a Telegram bot'} size="lg">
         {form && (
           <Stack gap="lg">
+            {form.id && (
+              <ProviderIdField id={form.id} label="Bot ID" description="Pass this as bot_id when sending through the API or SDK." />
+            )}
             {!form.id && (
               <Alert variant="light" color="cyan" title="Make a bot in Telegram">
                 <List size="sm" type="ordered" spacing={2}>

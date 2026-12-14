@@ -12,6 +12,7 @@ import {
   WhatsAppProviderHealth, WhatsAppProviderKind, type WhatsAppNumber, type WhatsAppProvider,
 } from '../../../api/panmail/v1/whatsapp_pb';
 import { CopyButton } from '../../../lib/CopyButton';
+import { ProviderIdCell, ProviderIdField } from '../../../lib/ProviderId';
 import { whatsappService, type ProviderInit } from '../services/whatsapp';
 import { PROVIDER_KINDS, formatTime, kindOf } from '../labels';
 
@@ -227,6 +228,7 @@ export const ProvidersPanel: React.FC = () => {
         <Table.Thead>
           <Table.Tr>
             <Table.Th>Name</Table.Th>
+            <Table.Th>Provider ID</Table.Th>
             <Table.Th>Number</Table.Th>
             <Table.Th>Replies and statuses</Table.Th>
             <Table.Th>Health</Table.Th>
@@ -236,7 +238,7 @@ export const ProvidersPanel: React.FC = () => {
         <Table.Tbody>
           {!isLoading && providers.length === 0 && (
             <Table.Tr>
-              <Table.Td colSpan={5}>
+              <Table.Td colSpan={6}>
                 <Stack align="center" gap="xs" py="xl">
                   <ThemeIcon variant="light" color="green" size={44} radius="xl"><IconBrandWhatsapp size={22} /></ThemeIcon>
                   <Text fw={700}>No WhatsApp numbers yet</Text>
@@ -258,6 +260,7 @@ export const ProvidersPanel: React.FC = () => {
                   <Text size="sm" fw={600}>{p.name}</Text>
                   <Text size="xs" c="dimmed">{PROVIDER_KINDS[kindOf(p.kind)].label}</Text>
                 </Table.Td>
+                <Table.Td><ProviderIdCell id={p.id} /></Table.Td>
                 <Table.Td>
                   <Text size="sm">{p.phoneNumber}</Text>
                   <Text size="xs" c="dimmed">{p.accountName}{p.cloud ? ' · Cloud API' : ''}</Text>
@@ -310,6 +313,7 @@ export const ProvidersPanel: React.FC = () => {
       <Modal opened={form !== null} onClose={() => setForm(null)} title={form?.id ? 'Edit WhatsApp number' : 'Add WhatsApp number'} size="lg">
         {form && kindForm && (
           <Stack gap="lg">
+            {form.id && <ProviderIdField id={form.id} />}
             <TextInput label="Name" description="How this number appears when sending, e.g. the team or brand."
               placeholder="Customer care" required data-autofocus value={form.name}
               onChange={(e) => setForm({ ...form, name: e.currentTarget.value })} />
