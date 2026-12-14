@@ -9,6 +9,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PushProviderHealth, type PushProvider } from '../../../api/panmail/v1/push_pb';
 import { pushService, type ProviderInit } from '../services/push';
 import { describeServiceAccount, formatTime } from '../labels';
+import { ProviderIdCell, ProviderIdField } from '../../../lib/ProviderId';
 
 const formatTtl = (s: number) =>
   s % 86400 === 0 ? `${s / 86400}d` : s % 3600 === 0 ? `${s / 3600}h` : s % 60 === 0 ? `${s / 60}m` : `${s}s`;
@@ -109,6 +110,7 @@ export const ProvidersPanel: React.FC = () => {
         <Table.Thead>
           <Table.Tr>
             <Table.Th>Name</Table.Th>
+            <Table.Th>Provider ID</Table.Th>
             <Table.Th>Firebase project</Table.Th>
             <Table.Th>Service account</Table.Th>
             <Table.Th>Defaults</Table.Th>
@@ -119,7 +121,7 @@ export const ProvidersPanel: React.FC = () => {
         <Table.Tbody>
           {!isLoading && providers.length === 0 && (
             <Table.Tr>
-              <Table.Td colSpan={6}>
+              <Table.Td colSpan={7}>
                 <Stack align="center" gap="xs" py="xl">
                   <ThemeIcon variant="light" color="orange" size={44} radius="xl"><IconBellRinging size={22} /></ThemeIcon>
                   <Text fw={700}>No push providers yet</Text>
@@ -139,6 +141,7 @@ export const ProvidersPanel: React.FC = () => {
             return (
               <Table.Tr key={p.id}>
                 <Table.Td fw={600}>{p.name}</Table.Td>
+                <Table.Td><ProviderIdCell id={p.id} /></Table.Td>
                 <Table.Td>{p.projectId}</Table.Td>
                 <Table.Td><Text size="xs" c="dimmed">{p.clientEmail}</Text></Table.Td>
                 <Table.Td>
@@ -184,6 +187,7 @@ export const ProvidersPanel: React.FC = () => {
           const pasted = form.serviceAccountJson.trim().length > 0;
           return (
           <Stack gap="lg">
+            {form.id && <ProviderIdField id={form.id} />}
             <TextInput label="Name" description="How this provider appears when sending, e.g. the app it reaches."
               placeholder="Mobile app" required data-autofocus value={form.name}
               onChange={(e) => setForm({ ...form, name: e.currentTarget.value })} />
