@@ -6,6 +6,7 @@ import { notifications } from '@mantine/notifications';
 import { IconPlus, IconRefresh } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { whatsappService } from '../services/whatsapp';
+import { ProviderIdCell } from '../../../lib/ProviderId';
 import { countPlaceholders, formatTime } from '../labels';
 import { ProviderSelect } from './ProviderSelect';
 
@@ -86,6 +87,7 @@ export const TemplatesPanel: React.FC = () => {
         <Table.Thead>
           <Table.Tr>
             <Table.Th>Name</Table.Th>
+            <Table.Th>Template ID</Table.Th>
             <Table.Th>Language</Table.Th>
             <Table.Th>Category</Table.Th>
             <Table.Th>Status</Table.Th>
@@ -95,13 +97,14 @@ export const TemplatesPanel: React.FC = () => {
         </Table.Thead>
         <Table.Tbody>
           {templates.length === 0 && (
-            <Table.Tr><Table.Td colSpan={6}><Text c="dimmed" ta="center" py="md">
+            <Table.Tr><Table.Td colSpan={7}><Text c="dimmed" ta="center" py="md">
               {isLoading ? 'Loading…' : 'No templates yet. Sync to fetch the ones made with your provider.'}
             </Text></Table.Td></Table.Tr>
           )}
           {templates.map((t) => (
             <Table.Tr key={t.id}>
               <Table.Td><Text size="sm" ff="monospace">{t.name}</Text></Table.Td>
+              <Table.Td><ProviderIdCell id={t.id} label="template ID" /></Table.Td>
               <Table.Td><Text size="sm">{t.language}</Text></Table.Td>
               <Table.Td><Text size="xs">{t.category}</Text></Table.Td>
               <Table.Td>

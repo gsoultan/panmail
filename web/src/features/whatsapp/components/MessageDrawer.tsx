@@ -2,6 +2,7 @@ import React from 'react';
 import { Badge, Drawer, Group, Stack, Table, Text, Tooltip } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { whatsappService } from '../services/whatsapp';
+import { ProviderIdCell } from '../../../lib/ProviderId';
 import { BULK_STATES, MODES, OUTCOMES, STATUSES, formatTime } from '../labels';
 
 export const MessageDrawer: React.FC<{ messageId: string | null; onClose: () => void }> = ({ messageId, onClose }) => {
@@ -21,6 +22,7 @@ export const MessageDrawer: React.FC<{ messageId: string | null; onClose: () => 
           <Group gap="xl">
             <Stack gap={0}><Text size="xs" c="dimmed">Created</Text><Text size="sm">{formatTime(m.createdAt)}</Text></Stack>
             <Stack gap={0}><Text size="xs" c="dimmed">Template</Text><Text size="sm" ff="monospace">{m.templateName} ({m.language})</Text></Stack>
+            {m.templateId && <Stack gap={0}><Text size="xs" c="dimmed">Template ID</Text><ProviderIdCell id={m.templateId} label="template ID" /></Stack>}
             <Stack gap={0}><Text size="xs" c="dimmed">How</Text><Text size="sm">{MODES[m.mode]}</Text></Stack>
             <Stack gap={0}><Text size="xs" c="dimmed">Recipients</Text><Text size="sm">{m.recipients.toLocaleString()}</Text></Stack>
             {m.sendAt && <Stack gap={0}><Text size="xs" c="dimmed">Send at</Text><Text size="sm">{formatTime(m.sendAt)}</Text></Stack>}
