@@ -26,7 +26,7 @@ func NewQontak(c *qontak.Client) *Qontak { return &Qontak{C: c} }
 // QontakNumber reads what Qontak says of a channel integration.
 func QontakNumber(in qontak.Integration) Number {
 	return Number{
-		SenderID: in.ID, PhoneNumber: digits(in.Settings.ServerWaID),
+		SenderID: in.ID, PhoneNumber: digits(in.Phone()),
 		AccountName: in.Settings.AccountName, Cloud: in.Cloud(),
 	}
 }

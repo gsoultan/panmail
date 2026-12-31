@@ -886,6 +886,7 @@ func (m *WhatsappDelivery) Schema(t *storm.Table) {
 	t.Index(&m.TenantID, &m.CreatedAt).Named("idx_whatsapp_deliveries_tenant_created")
 	t.Index(&m.MessageID).Named("idx_whatsapp_deliveries_message")
 	t.Index(&m.BroadcastID, &m.ToNumber).Named("idx_whatsapp_deliveries_broadcast")
+	t.Index(&m.Outcome, &m.Status, &m.CreatedAt).Named("idx_whatsapp_deliveries_awaiting")
 }
 
 // WhatsappConversation is table whatsapp_conversations.

@@ -89,6 +89,7 @@ type waTables interface {
 	bulkRecipients(ctx context.Context, messageID string, limit int) ([]*entities.Delivery, error)
 	settleBulk(ctx context.Context, messageID string, outcome entities.Outcome, broadcastID, errorText string, at time.Time) error
 	applyStatus(ctx context.Context, u repositories.StatusUpdate) (*entities.Delivery, bool, error)
+	awaitingStatus(ctx context.Context, from, to, afterCreatedAt time.Time, afterID string, limit int) ([]*entities.Delivery, error)
 
 	listDeliveries(ctx context.Context, tenantID string, f entities.Filter) ([]*entities.Delivery, error)
 	countDeliveries(ctx context.Context, tenantID, providerID string, from, to time.Time) (entities.Counts, error)
@@ -477,6 +478,15 @@ func (s *store) ApplyStatus(ctx context.Context, u repositories.StatusUpdate) (*
 	}
 	d, changed, err := t.applyStatus(ctx, u)
 	return d, changed, wrap(err, "record a WhatsApp status")
+}
+
+func (s *store) AwaitingStatus(ctx context.Context, from, to, afterCreatedAt time.Time, afterID string, limit int) ([]*entities.Delivery, error) {
+	t, err := s.tables()
+	if err != nil {
+		return nil, err
+	}
+	out, err := t.awaitingStatus(ctx, from, to, afterCreatedAt, afterID, clampLimit(limit))
+	return out, wrap(err, "list WhatsApp deliveries awaiting a status")
 }
 
 func (s *store) ListDeliveries(ctx context.Context, tenantID string, f entities.Filter) ([]*entities.Delivery, error) {

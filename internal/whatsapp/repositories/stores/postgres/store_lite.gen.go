@@ -838,6 +838,29 @@ func (s liteTables) applyStatus(ctx context.Context, u repositories.StatusUpdate
 	return nil, false, errors.New("delivery status kept changing")
 }
 
+// awaitingStatus serves the worker's status check, across tenants.
+func (s liteTables) awaitingStatus(ctx context.Context, from, to, afterCreatedAt time.Time, afterID string, limit int) ([]*entities.Delivery, error) {
+	q := whatsappdelivery.New().OutcomeEq(int16(entities.OutcomeAccepted)).
+		StatusIn(int16(entities.StatusNone), int16(entities.StatusPending), int16(entities.StatusSent)).
+		BroadcastIDNotEq("").
+		CreatedAtGte(toMillis(from)).CreatedAtLt(toMillis(to)).
+		Order(whatsappdelivery.CreatedAt.Asc(), whatsappdelivery.ID.Asc())
+	if afterID != "" {
+		if aid, err := ids.Lookup(afterID); err == nil {
+			q = q.After(whatsappdelivery.Row{ID: aid, CreatedAt: toMillis(afterCreatedAt)})
+		}
+	}
+	rows, err := q.Limit(int64(limit)).List(ctx, s.ex)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*entities.Delivery, len(rows))
+	for i, r := range rows {
+		out[i] = liteDeliveryFromRow(r)
+	}
+	return out, nil
+}
+
 func (s liteTables) listDeliveries(ctx context.Context, tenantID string, f entities.Filter) ([]*entities.Delivery, error) {
 	tid, err := ids.Lookup(tenantID)
 	if err != nil {

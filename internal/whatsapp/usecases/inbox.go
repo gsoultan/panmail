@@ -431,24 +431,17 @@ func (u *Inbox) broadcastStatus(ctx context.Context, p *entities.Provider, b *ev
 	if st == entities.StatusNone {
 		return nil
 	}
-	d, changed, err := u.repo.ApplyStatus(ctx, repositories.StatusUpdate{
+	d, _, err := applyStatus(ctx, u.repo, u.events, repositories.StatusUpdate{
 		TenantID: p.TenantID, BroadcastID: b.MessagesBroadcastID, ToNumber: Digits(b.ContactPhoneNumber),
-		Status: st, WaMessageID: b.WhatsAppMessageID, ErrorText: clip(qontakFailure(b)), At: u.now().UTC(),
+		Status: st, WaMessageID: given(b.WhatsAppMessageID), ErrorText: clip(qontakFailure(b)), At: u.now().UTC(),
 	})
-	if err != nil || d == nil || !changed {
-		// Nothing new (a retried webhook): the tenant heard about it already.
-		return err
+	if err == nil && d == nil {
+		// Said so, so that a status that never shows up can be traced: a
+		// send from another system, or one Panmail no longer keeps.
+		slog.Warn("whatsapp: a Qontak broadcast status matched no send",
+			"provider_id", p.ID, "broadcast_id", b.MessagesBroadcastID, "status", b.Status)
 	}
-	ev := panmailv1.WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_WHATSAPP_STATUS
-	if !u.events.wants(ctx, p.TenantID, ev) {
-		return nil
-	}
-	msg, err := u.repo.GetMessage(ctx, p.TenantID, d.MessageID)
-	if err != nil {
-		return err
-	}
-	u.events.emit(ctx, p.TenantID, ev, deliveryEvent(d, msg))
-	return nil
+	return err
 }
 
 func (u *Inbox) templateStatus(ctx context.Context, p *entities.Provider, t *qontak.Template) error {

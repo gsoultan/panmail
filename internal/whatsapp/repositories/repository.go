@@ -112,6 +112,11 @@ type Repository interface {
 	// returns it, or nil when none matches. changed is false when the
 	// update said nothing new, such as a webhook delivered twice.
 	ApplyStatus(ctx context.Context, u StatusUpdate) (d *entities.Delivery, changed bool, err error)
+	// AwaitingStatus lists, across tenants, deliveries the API accepted
+	// under a broadcast id whose WhatsApp status is not past sent yet,
+	// created in [from, to), oldest first, after the cursor (afterID empty
+	// starts at the beginning).
+	AwaitingStatus(ctx context.Context, from, to time.Time, afterCreatedAt time.Time, afterID string, limit int) ([]*entities.Delivery, error)
 
 	ListDeliveries(ctx context.Context, tenantID string, f entities.Filter) ([]*entities.Delivery, error)
 	CountDeliveries(ctx context.Context, tenantID, providerID string, from, to time.Time) (entities.Counts, error)
