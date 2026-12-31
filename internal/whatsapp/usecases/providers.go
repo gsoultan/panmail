@@ -375,6 +375,18 @@ func (u *Providers) Verify(ctx context.Context, tenantID, id string) (*VerifyRes
 		}
 		return nil, err
 	}
+	if p.PhoneNumber != check.PhoneNumber || p.AccountName != check.AccountName || p.Cloud != check.Cloud {
+		// What the API says of the number now: it can be renamed there, and
+		// a provider saved before Panmail could read its number has none.
+		p.PhoneNumber, p.AccountName, p.Cloud = check.PhoneNumber, check.AccountName, check.Cloud
+		p.UpdatedAt = u.now().UTC()
+		save := *p
+		save.ClientSecret, save.SigningSecret = "", "" // the stored ones stay
+		if err := u.repo.UpdateProvider(ctx, &save); err != nil {
+			return nil, err
+		}
+		u.forget(p.ID)
+	}
 	if p.Health == entities.HealthUnhealthy && u.worker != nil {
 		u.worker.markHealthy(ctx, p)
 		p.Health, p.HealthSince, p.HealthNote = entities.HealthHealthy, u.now().UTC(), ""

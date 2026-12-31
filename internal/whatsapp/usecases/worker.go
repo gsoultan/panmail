@@ -93,6 +93,7 @@ type Worker struct {
 	providers map[string]cachedProvider
 
 	lastPrune time.Time
+	checks    statusChecks
 	// publicURL is this gateway's public base URL, for status callbacks of
 	// an API that takes one per message (Twilio). Nil sends none.
 	publicURL func() string
@@ -138,6 +139,14 @@ func (w *Worker) ForgetProvider(id string) {
 
 // Start runs until ctx ends.
 func (w *Worker) Start(ctx context.Context) {
+	// On its own goroutine: a slow broadcast log must not hold up sends.
+	var checks sync.WaitGroup
+	checks.Add(1)
+	go func() {
+		defer checks.Done()
+		w.runStatusChecks(ctx)
+	}()
+	defer checks.Wait()
 	ticker := time.NewTicker(workerInterval)
 	defer ticker.Stop()
 	for {
