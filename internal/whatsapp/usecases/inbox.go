@@ -420,7 +420,7 @@ func qontakFailure(b *event.BroadcastStatus) string {
 			return channels.FailureReason(e.Code, text)
 		}
 	}
-	return text
+	return channels.FailureReason(0, text)
 }
 
 func (u *Inbox) broadcastStatus(ctx context.Context, p *entities.Provider, b *event.BroadcastStatus) error {

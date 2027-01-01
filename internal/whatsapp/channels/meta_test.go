@@ -275,12 +275,18 @@ func TestParseMeta(t *testing.T) {
 }
 
 func TestFailureReason(t *testing.T) {
+	const missing = "Template not found: WhatsApp has no approved template with this name and language for this number. " +
+		"It may have been deleted in Meta; create it again or choose another"
 	cases := []struct {
 		code int
 		text string
 		want string
 	}{
 		{131026, "Receiver is incapable", "Not on WhatsApp: this number cannot receive WhatsApp messages. Receiver is incapable (code 131026)"},
+		{132001, "Template name does not exist in the translation", missing + ". Template name does not exist in the translation (code 132001)"},
+		{0, "(#132001) Template name does not exist in the translation", missing + ". Template name does not exist in the translation (code 132001)"},
+		{131000, "(#131000) Something went wrong", "Something went wrong (code 131000)"},
+		{0, "Message undeliverable", "Message undeliverable"},
 		{63003, "", "Not on WhatsApp: this number cannot receive WhatsApp messages (code 63003)"},
 		{131047, "Re-engagement message", "Outside the 24-hour window: send an approved template instead. Re-engagement message (code 131047)"},
 		{131000, "Something went wrong", "Something went wrong (code 131000)"},

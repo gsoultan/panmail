@@ -8,6 +8,7 @@ import (
 	qontak "github.com/gsoultan/qontak-sdk"
 
 	panmailv1 "github.com/gsoultan/panmail/api/panmail/v1"
+	"github.com/gsoultan/panmail/internal/whatsapp/channels"
 	"github.com/gsoultan/panmail/internal/whatsapp/entities"
 	"github.com/gsoultan/panmail/internal/whatsapp/repositories"
 )
@@ -143,7 +144,7 @@ func (w *Worker) CheckStatuses(ctx context.Context) int {
 			if st == entities.StatusNone {
 				continue
 			}
-			errText := given(e.WhatsAppErrorMessage)
+			errText := channels.FailureReason(0, given(e.WhatsAppErrorMessage))
 			if st == entities.StatusFailed && errText == "" {
 				errText = "WhatsApp did not deliver the message; Qontak's broadcast log gives no reason"
 			}

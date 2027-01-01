@@ -2,6 +2,8 @@ package channels
 
 import (
 	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -21,18 +23,43 @@ var windowClosed = map[int]bool{
 	63016:  true, // Twilio: outside the allowed window
 }
 
+// templateMissing holds the codes of a template WhatsApp cannot find by its
+// name and language for the sending number. Deleted in Meta is the usual
+// cause; Qontak goes on listing such a template as approved.
+var templateMissing = map[int]bool{
+	132001: true, // Meta: template name does not exist in the translation
+}
+
+// metaCode is how Meta opens an error's text: "(#132001) Template name...".
+// Qontak's broadcast log gives the text alone.
+var metaCode = regexp.MustCompile(`^\(#(\d{1,9})\)\s*`)
+
 // FailureReason words a failed status for the person reading it. A number
 // that cannot get WhatsApp messages is said so plainly, ahead of the
 // provider's own text and code, so a report or a webhook needs no table of
-// codes to tell it from a passing failure.
+// codes to tell it from a passing failure. With code 0, the code is read from
+// the text when Meta's text opens with it.
 func FailureReason(code int, text string) string {
 	text = strings.TrimSpace(text)
+	if m := metaCode.FindStringSubmatch(text); m != nil {
+		n, _ := strconv.Atoi(m[1])
+		if code == 0 {
+			code = n
+		}
+		if code == n {
+			// Said once, at the end.
+			text = text[len(m[0]):]
+		}
+	}
 	lead := ""
 	switch {
 	case notOnWhatsApp[code]:
 		lead = "Not on WhatsApp: this number cannot receive WhatsApp messages"
 	case windowClosed[code]:
 		lead = "Outside the 24-hour window: send an approved template instead"
+	case templateMissing[code]:
+		lead = "Template not found: WhatsApp has no approved template with this name and language for this number. " +
+			"It may have been deleted in Meta; create it again or choose another"
 	}
 	switch {
 	case lead != "" && text != "":
