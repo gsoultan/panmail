@@ -6,7 +6,9 @@ import {
   WhatsAppSendMode,
   WhatsAppStatus,
   type WhatsAppDelivery,
+  type WhatsAppMessage,
 } from '../../api/panmail/v1/whatsapp_pb';
+import type { ResponseGroup } from '../../lib/ProviderResponses';
 
 /** The WhatsApp Business API a provider goes through. UNSPECIFIED is read as
  *  Qontak, which every provider was before there was a choice. */
@@ -203,4 +205,14 @@ export function countPlaceholders(body: string): number {
   const found = new Set<number>();
   for (const m of body.matchAll(/\{\{\s*(\d+)\s*\}\}/g)) found.add(Number(m[1]));
   return found.size;
+}
+
+/** What the provider answered about each number of a send. */
+export function responseGroups(m: WhatsAppMessage): ResponseGroup[] {
+  return m.deliveries.map((d) => ({
+    id: d.id,
+    label: d.toName ? `${d.toNumber} (${d.toName})` : d.toNumber,
+    // A broadcast to a contact list is one call for all its numbers.
+    responses: [...d.responses, ...m.responses],
+  }));
 }

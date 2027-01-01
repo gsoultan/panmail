@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { whatsappService } from '../services/whatsapp';
 import { ProviderIdCell } from '../../../lib/ProviderId';
 import { ProviderResponses } from '../../../lib/ProviderResponses';
-import { BULK_STATES, MODES, OUTCOMES, STATUSES, formatTime } from '../labels';
+import { BULK_STATES, MODES, OUTCOMES, STATUSES, formatTime, responseGroups } from '../labels';
 
 export const MessageDrawer: React.FC<{ messageId: string | null; onClose: () => void }> = ({ messageId, onClose }) => {
   const { data, isLoading, error } = useQuery({
@@ -79,12 +79,7 @@ export const MessageDrawer: React.FC<{ messageId: string | null; onClose: () => 
             key={m.id}
             withResult
             groupLabel="Number"
-            groups={m.deliveries.map((d) => ({
-              id: d.id,
-              label: d.toName ? `${d.toNumber} (${d.toName})` : d.toNumber,
-              // A broadcast to a contact list is one call for all its numbers.
-              responses: [...d.responses, ...m.responses],
-            }))}
+            groups={responseGroups(m)}
           />
         </Stack>
       )}
