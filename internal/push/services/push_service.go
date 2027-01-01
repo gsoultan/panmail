@@ -20,6 +20,7 @@ import (
 	"github.com/gsoultan/panmail/internal/push/entities"
 	"github.com/gsoultan/panmail/internal/push/fcm"
 	"github.com/gsoultan/panmail/internal/push/usecases"
+	"github.com/gsoultan/panmail/internal/responses"
 )
 
 type pushService struct {
@@ -257,10 +258,15 @@ func (s *pushService) GetPushMessage(ctx context.Context, req *connect.Request[p
 	if err != nil {
 		return nil, mapError(err)
 	}
+	deliveries := deliveriesToProto(ds)
+	rs := s.pushes.Responses(ctx, authmiddlewares.GetTenantID(ctx), m.ID)
+	for _, d := range deliveries {
+		d.Responses = responses.Of(rs, d.Id)
+	}
 	return connect.NewResponse(&panmailv1.GetPushMessageResponse{Message: &panmailv1.PushMessage{
 		Id: m.ID, ProviderId: m.ProviderID, IdempotencyKey: m.IdempotencyKey, RecipientId: m.RecipientID,
 		TargetKind: panmailv1.PushTargetKind(m.TargetKind), PayloadJson: string(m.Payload),
-		Metadata: m.Metadata, CreatedAt: ts(m.CreatedAt), Deliveries: deliveriesToProto(ds),
+		Metadata: m.Metadata, CreatedAt: ts(m.CreatedAt), Deliveries: deliveries,
 	}}), nil
 }
 

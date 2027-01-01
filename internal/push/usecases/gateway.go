@@ -28,6 +28,8 @@ type Result struct {
 	HTTPStatus   int
 	FCMMessageID string
 	ErrorText    string
+	// Body is FCM's answer as it came; empty when FCM was not reached.
+	Body string
 }
 
 // Sender is the gateway as the worker and the usecases use it: one call to
@@ -131,7 +133,7 @@ func (g *Gateway) Send(ctx context.Context, p *entities.Provider, body []byte) R
 		}
 	}
 	v := fcm.Classify(resp.Status, resp.Body, resp.RetryAfter)
-	r := Result{Verdict: v, HTTPStatus: resp.Status}
+	r := Result{Verdict: v, HTTPStatus: resp.Status, Body: string(resp.Body)}
 	if v.Outcome == entities.OutcomeAccepted {
 		r.FCMMessageID = string(v.MessageID)
 	} else {

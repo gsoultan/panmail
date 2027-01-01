@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package panmail.v1;
 
+import "google/protobuf/timestamp.proto";
+
 option go_package = "github.com/gsoultan/panmail/api/panmail/v1;panmailv1";
 
 message Attachment {
@@ -13,4 +15,35 @@ message Attachment {
   // signature logo. Without the angle brackets. Empty means an ordinary
   // attachment.
   string content_id = 4;
+}
+
+enum ProviderResponseKind {
+  PROVIDER_RESPONSE_KIND_UNSPECIFIED = 0;
+  // The provider's answer to the send.
+  PROVIDER_RESPONSE_KIND_SEND = 1;
+  // What the provider later said became of the message. WhatsApp and email
+  // only.
+  PROVIDER_RESPONSE_KIND_DELIVERY = 2;
+}
+
+// ProviderResponse is the last thing a provider answered about a send, as it
+// came, to read when a send did not go as expected. Its shape is the
+// provider's own and can change without notice: read a send's outcome from
+// the fields made for it, not from here.
+message ProviderResponse {
+  ProviderResponseKind kind = 1;
+  // Who answered: "Qontak", "Meta", "Twilio", "Telegram", "FCM", "SMTP",
+  // "SendGrid", "Postmark", "Mailgun", "SES".
+  string source = 2;
+  // How a delivery result came: "webhook" or "broadcast log". Empty for the
+  // answer to a send.
+  string via = 3;
+  // The HTTP status, or the SMTP reply code. 0 for a webhook.
+  int32 http_status = 4;
+  // JSON as the provider sent it, or plain text from one that answers in
+  // text, such as an SMTP server. Tokens and secrets read "[hidden]", and a
+  // body over 16 KiB is cut. Can be empty: SendGrid accepts a message
+  // without a word.
+  string body = 5;
+  google.protobuf.Timestamp at = 6;
 }

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Badge, Drawer, Group, Stack, Table, Text, Tooltip } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
+import { ProviderResponses } from '../../../lib/ProviderResponses';
 import { telegramService } from '../services/telegram';
 import { FAILURES, MEDIA_TYPES, OUTCOMES, formatTime } from '../labels';
 import { MessagePreview } from './MessagePreview';
@@ -36,7 +37,7 @@ export const MessageDrawer: React.FC<{ messageId: string | null; onClose: () => 
           <Text fw={700}>Deliveries</Text>
           <Table>
             <Table.Thead>
-              <Table.Tr><Table.Th>Chat</Table.Th><Table.Th>Outcome</Table.Th><Table.Th>Detail</Table.Th></Table.Tr>
+              <Table.Tr><Table.Th>Chat</Table.Th><Table.Th miw={110}>Outcome</Table.Th><Table.Th>Detail</Table.Th></Table.Tr>
             </Table.Thead>
             <Table.Tbody>
               {m.deliveries.map((d) => (
@@ -65,6 +66,11 @@ export const MessageDrawer: React.FC<{ messageId: string | null; onClose: () => 
               ))}
             </Table.Tbody>
           </Table>
+          <ProviderResponses
+            key={m.id}
+            groupLabel="Chat"
+            groups={m.deliveries.map((d) => ({ id: d.id, label: d.chatName ? `${d.chatId} (${d.chatName})` : d.chatId, responses: d.responses }))}
+          />
         </Stack>
       )}
     </Drawer>

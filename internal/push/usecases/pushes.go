@@ -21,6 +21,7 @@ import (
 	"github.com/gsoultan/panmail/internal/push/fcm"
 	"github.com/gsoultan/panmail/internal/push/repositories"
 	"github.com/gsoultan/panmail/internal/push/stats"
+	"github.com/gsoultan/panmail/internal/responses"
 )
 
 // Bounds on a send.
@@ -74,6 +75,16 @@ type Pushes struct {
 	sender Sender
 	now    func() time.Time
 	newID  func() string
+	// responses reads what the providers answered; nil reads none.
+	responses responses.Reader
+}
+
+// SetResponses gives the usecase where to read what the providers answered.
+func (u *Pushes) SetResponses(r responses.Reader) { u.responses = r }
+
+// Responses are what the provider answered to a send, by delivery id.
+func (u *Pushes) Responses(ctx context.Context, tenantID, messageID string) []responses.Response {
+	return responses.ForDetails(ctx, u.responses, tenantID, messageID)
 }
 
 // NewPushes builds the usecase.

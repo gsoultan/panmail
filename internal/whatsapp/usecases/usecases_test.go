@@ -13,6 +13,7 @@ import (
 	"github.com/gsoultan/qontak-sdk/qontaktest"
 
 	panmailv1 "github.com/gsoultan/panmail/api/panmail/v1"
+	"github.com/gsoultan/panmail/internal/responses"
 	"github.com/gsoultan/panmail/internal/storetest"
 	"github.com/gsoultan/panmail/internal/whatsapp/entities"
 	"github.com/gsoultan/panmail/internal/whatsapp/repositories"
@@ -85,8 +86,9 @@ func newEnv(t testing.TB) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
+	conn := storetest.NewConnection(t)
 	e := &env{
-		t: t, fake: fake, repo: postgres.NewStore(storetest.NewConnection(t), ring),
+		t: t, fake: fake, repo: postgres.NewStore(conn, ring),
 		clock: &clock{t: time.Now().UTC().Truncate(time.Millisecond)}, notes: &notifier{},
 		publicURL: "https://panmail.example",
 	}
@@ -102,6 +104,10 @@ func newEnv(t testing.TB) *env {
 	e.sends.now = e.clock.now
 	e.inbox = NewInbox(e.repo, gw, e.notes, nil)
 	e.inbox.now = e.clock.now
+	answers := responses.NewStore(conn)
+	e.worker.SetResponses(responses.NewRecorder(answers))
+	e.inbox.SetResponses(responses.NewRecorder(answers))
+	e.sends.SetResponses(answers)
 	return e
 }
 

@@ -1933,8 +1933,11 @@ type TelegramDelivery struct {
 	SentAt            *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=sent_at,json=sentAt,proto3" json:"sent_at,omitempty"`
 	CreatedAt         *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt         *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// What the provider answered about this delivery, on GetTelegramMessage only.
+	// At most one of each kind: the newest.
+	Responses     []*ProviderResponse `protobuf:"bytes,16,rep,name=responses,proto3" json:"responses,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *TelegramDelivery) Reset() {
@@ -2068,6 +2071,13 @@ func (x *TelegramDelivery) GetCreatedAt() *timestamppb.Timestamp {
 func (x *TelegramDelivery) GetUpdatedAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *TelegramDelivery) GetResponses() []*ProviderResponse {
+	if x != nil {
+		return x.Responses
 	}
 	return nil
 }
@@ -3853,7 +3863,7 @@ var File_panmail_v1_telegram_proto protoreflect.FileDescriptor
 const file_panmail_v1_telegram_proto_rawDesc = "" +
 	"\n" +
 	"\x19panmail/v1/telegram.proto\x12\n" +
-	"panmail.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xee\x05\n" +
+	"panmail.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17panmail/v1/common.proto\"\xee\x05\n" +
 	"\vTelegramBot\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
@@ -3963,7 +3973,7 @@ const file_panmail_v1_telegram_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"k\n" +
 	"\x14SendTelegramResponse\x125\n" +
 	"\amessage\x18\x01 \x01(\v2\x1b.panmail.v1.TelegramMessageR\amessage\x12\x1c\n" +
-	"\tduplicate\x18\x02 \x01(\bR\tduplicate\"\xfd\x04\n" +
+	"\tduplicate\x18\x02 \x01(\bR\tduplicate\"\xb9\x05\n" +
 	"\x10TelegramDelivery\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -3984,7 +3994,8 @@ const file_panmail_v1_telegram_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xe6\x03\n" +
+	"updated_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12:\n" +
+	"\tresponses\x18\x10 \x03(\v2\x1c.panmail.v1.ProviderResponseR\tresponses\"\xe6\x03\n" +
 	"\x0fTelegramMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06bot_id\x18\x02 \x01(\tR\x05botId\x12'\n" +
@@ -4269,6 +4280,7 @@ var file_panmail_v1_telegram_proto_goTypes = []any{
 	nil,                                          // 60: panmail.v1.SendTelegramRequest.MetadataEntry
 	nil,                                          // 61: panmail.v1.TelegramMessage.MetadataEntry
 	(*timestamppb.Timestamp)(nil),                // 62: google.protobuf.Timestamp
+	(*ProviderResponse)(nil),                     // 63: panmail.v1.ProviderResponse
 }
 var file_panmail_v1_telegram_proto_depIdxs = []int32{
 	62, // 0: panmail.v1.TelegramBot.webhook_connected_at:type_name -> google.protobuf.Timestamp
@@ -4301,84 +4313,85 @@ var file_panmail_v1_telegram_proto_depIdxs = []int32{
 	62, // 27: panmail.v1.TelegramDelivery.sent_at:type_name -> google.protobuf.Timestamp
 	62, // 28: panmail.v1.TelegramDelivery.created_at:type_name -> google.protobuf.Timestamp
 	62, // 29: panmail.v1.TelegramDelivery.updated_at:type_name -> google.protobuf.Timestamp
-	28, // 30: panmail.v1.TelegramMessage.content:type_name -> panmail.v1.TelegramContent
-	61, // 31: panmail.v1.TelegramMessage.metadata:type_name -> panmail.v1.TelegramMessage.MetadataEntry
-	62, // 32: panmail.v1.TelegramMessage.created_at:type_name -> google.protobuf.Timestamp
-	32, // 33: panmail.v1.TelegramMessage.deliveries:type_name -> panmail.v1.TelegramDelivery
-	33, // 34: panmail.v1.GetTelegramMessageResponse.message:type_name -> panmail.v1.TelegramMessage
-	62, // 35: panmail.v1.ListTelegramMessagesRequest.before:type_name -> google.protobuf.Timestamp
-	33, // 36: panmail.v1.ListTelegramMessagesResponse.messages:type_name -> panmail.v1.TelegramMessage
-	0,  // 37: panmail.v1.ListTelegramDeliveriesRequest.outcomes:type_name -> panmail.v1.TelegramOutcome
-	1,  // 38: panmail.v1.ListTelegramDeliveriesRequest.failures:type_name -> panmail.v1.TelegramFailure
-	62, // 39: panmail.v1.ListTelegramDeliveriesRequest.from:type_name -> google.protobuf.Timestamp
-	62, // 40: panmail.v1.ListTelegramDeliveriesRequest.to:type_name -> google.protobuf.Timestamp
-	32, // 41: panmail.v1.ListTelegramDeliveriesResponse.deliveries:type_name -> panmail.v1.TelegramDelivery
-	62, // 42: panmail.v1.GetTelegramReportRequest.from:type_name -> google.protobuf.Timestamp
-	62, // 43: panmail.v1.GetTelegramReportRequest.to:type_name -> google.protobuf.Timestamp
-	43, // 44: panmail.v1.GetTelegramReportResponse.report:type_name -> panmail.v1.TelegramReport
-	62, // 45: panmail.v1.TelegramConversation.last_inbound_at:type_name -> google.protobuf.Timestamp
-	62, // 46: panmail.v1.TelegramConversation.last_message_at:type_name -> google.protobuf.Timestamp
-	62, // 47: panmail.v1.TelegramConversation.created_at:type_name -> google.protobuf.Timestamp
-	2,  // 48: panmail.v1.TelegramChatMessage.direction:type_name -> panmail.v1.TelegramDirection
-	0,  // 49: panmail.v1.TelegramChatMessage.outcome:type_name -> panmail.v1.TelegramOutcome
-	62, // 50: panmail.v1.TelegramChatMessage.created_at:type_name -> google.protobuf.Timestamp
-	62, // 51: panmail.v1.ListTelegramConversationsRequest.before:type_name -> google.protobuf.Timestamp
-	45, // 52: panmail.v1.ListTelegramConversationsResponse.conversations:type_name -> panmail.v1.TelegramConversation
-	62, // 53: panmail.v1.ListTelegramChatMessagesRequest.before:type_name -> google.protobuf.Timestamp
-	45, // 54: panmail.v1.ListTelegramChatMessagesResponse.conversation:type_name -> panmail.v1.TelegramConversation
-	46, // 55: panmail.v1.ListTelegramChatMessagesResponse.messages:type_name -> panmail.v1.TelegramChatMessage
-	46, // 56: panmail.v1.TelegramSearchHit.message:type_name -> panmail.v1.TelegramChatMessage
-	45, // 57: panmail.v1.TelegramSearchHit.conversation:type_name -> panmail.v1.TelegramConversation
-	52, // 58: panmail.v1.SearchTelegramMessagesResponse.hits:type_name -> panmail.v1.TelegramSearchHit
-	28, // 59: panmail.v1.ReplyTelegramRequest.content:type_name -> panmail.v1.TelegramContent
-	46, // 60: panmail.v1.ReplyTelegramResponse.message:type_name -> panmail.v1.TelegramChatMessage
-	7,  // 61: panmail.v1.TelegramService.ListTelegramBots:input_type -> panmail.v1.ListTelegramBotsRequest
-	9,  // 62: panmail.v1.TelegramService.GetTelegramBot:input_type -> panmail.v1.GetTelegramBotRequest
-	11, // 63: panmail.v1.TelegramService.CreateTelegramBot:input_type -> panmail.v1.CreateTelegramBotRequest
-	13, // 64: panmail.v1.TelegramService.UpdateTelegramBot:input_type -> panmail.v1.UpdateTelegramBotRequest
-	15, // 65: panmail.v1.TelegramService.DeleteTelegramBot:input_type -> panmail.v1.DeleteTelegramBotRequest
-	17, // 66: panmail.v1.TelegramService.VerifyTelegramBot:input_type -> panmail.v1.VerifyTelegramBotRequest
-	20, // 67: panmail.v1.TelegramService.ConnectTelegramWebhook:input_type -> panmail.v1.ConnectTelegramWebhookRequest
-	22, // 68: panmail.v1.TelegramService.DisconnectTelegramWebhook:input_type -> panmail.v1.DisconnectTelegramWebhookRequest
-	24, // 69: panmail.v1.TelegramService.UploadTelegramMedia:input_type -> panmail.v1.UploadTelegramMediaRequest
-	30, // 70: panmail.v1.TelegramService.SendTelegram:input_type -> panmail.v1.SendTelegramRequest
-	34, // 71: panmail.v1.TelegramService.GetTelegramMessage:input_type -> panmail.v1.GetTelegramMessageRequest
-	36, // 72: panmail.v1.TelegramService.ListTelegramMessages:input_type -> panmail.v1.ListTelegramMessagesRequest
-	38, // 73: panmail.v1.TelegramService.ListTelegramDeliveries:input_type -> panmail.v1.ListTelegramDeliveriesRequest
-	40, // 74: panmail.v1.TelegramService.RetryTelegramDeliveries:input_type -> panmail.v1.RetryTelegramDeliveriesRequest
-	42, // 75: panmail.v1.TelegramService.GetTelegramReport:input_type -> panmail.v1.GetTelegramReportRequest
-	47, // 76: panmail.v1.TelegramService.ListTelegramConversations:input_type -> panmail.v1.ListTelegramConversationsRequest
-	49, // 77: panmail.v1.TelegramService.ListTelegramChatMessages:input_type -> panmail.v1.ListTelegramChatMessagesRequest
-	51, // 78: panmail.v1.TelegramService.SearchTelegramMessages:input_type -> panmail.v1.SearchTelegramMessagesRequest
-	54, // 79: panmail.v1.TelegramService.ReplyTelegram:input_type -> panmail.v1.ReplyTelegramRequest
-	56, // 80: panmail.v1.TelegramService.MarkTelegramConversationRead:input_type -> panmail.v1.MarkTelegramConversationReadRequest
-	58, // 81: panmail.v1.TelegramService.DownloadTelegramFile:input_type -> panmail.v1.DownloadTelegramFileRequest
-	8,  // 82: panmail.v1.TelegramService.ListTelegramBots:output_type -> panmail.v1.ListTelegramBotsResponse
-	10, // 83: panmail.v1.TelegramService.GetTelegramBot:output_type -> panmail.v1.GetTelegramBotResponse
-	12, // 84: panmail.v1.TelegramService.CreateTelegramBot:output_type -> panmail.v1.CreateTelegramBotResponse
-	14, // 85: panmail.v1.TelegramService.UpdateTelegramBot:output_type -> panmail.v1.UpdateTelegramBotResponse
-	16, // 86: panmail.v1.TelegramService.DeleteTelegramBot:output_type -> panmail.v1.DeleteTelegramBotResponse
-	19, // 87: panmail.v1.TelegramService.VerifyTelegramBot:output_type -> panmail.v1.VerifyTelegramBotResponse
-	21, // 88: panmail.v1.TelegramService.ConnectTelegramWebhook:output_type -> panmail.v1.ConnectTelegramWebhookResponse
-	23, // 89: panmail.v1.TelegramService.DisconnectTelegramWebhook:output_type -> panmail.v1.DisconnectTelegramWebhookResponse
-	25, // 90: panmail.v1.TelegramService.UploadTelegramMedia:output_type -> panmail.v1.UploadTelegramMediaResponse
-	31, // 91: panmail.v1.TelegramService.SendTelegram:output_type -> panmail.v1.SendTelegramResponse
-	35, // 92: panmail.v1.TelegramService.GetTelegramMessage:output_type -> panmail.v1.GetTelegramMessageResponse
-	37, // 93: panmail.v1.TelegramService.ListTelegramMessages:output_type -> panmail.v1.ListTelegramMessagesResponse
-	39, // 94: panmail.v1.TelegramService.ListTelegramDeliveries:output_type -> panmail.v1.ListTelegramDeliveriesResponse
-	41, // 95: panmail.v1.TelegramService.RetryTelegramDeliveries:output_type -> panmail.v1.RetryTelegramDeliveriesResponse
-	44, // 96: panmail.v1.TelegramService.GetTelegramReport:output_type -> panmail.v1.GetTelegramReportResponse
-	48, // 97: panmail.v1.TelegramService.ListTelegramConversations:output_type -> panmail.v1.ListTelegramConversationsResponse
-	50, // 98: panmail.v1.TelegramService.ListTelegramChatMessages:output_type -> panmail.v1.ListTelegramChatMessagesResponse
-	53, // 99: panmail.v1.TelegramService.SearchTelegramMessages:output_type -> panmail.v1.SearchTelegramMessagesResponse
-	55, // 100: panmail.v1.TelegramService.ReplyTelegram:output_type -> panmail.v1.ReplyTelegramResponse
-	57, // 101: panmail.v1.TelegramService.MarkTelegramConversationRead:output_type -> panmail.v1.MarkTelegramConversationReadResponse
-	59, // 102: panmail.v1.TelegramService.DownloadTelegramFile:output_type -> panmail.v1.DownloadTelegramFileResponse
-	82, // [82:103] is the sub-list for method output_type
-	61, // [61:82] is the sub-list for method input_type
-	61, // [61:61] is the sub-list for extension type_name
-	61, // [61:61] is the sub-list for extension extendee
-	0,  // [0:61] is the sub-list for field type_name
+	63, // 30: panmail.v1.TelegramDelivery.responses:type_name -> panmail.v1.ProviderResponse
+	28, // 31: panmail.v1.TelegramMessage.content:type_name -> panmail.v1.TelegramContent
+	61, // 32: panmail.v1.TelegramMessage.metadata:type_name -> panmail.v1.TelegramMessage.MetadataEntry
+	62, // 33: panmail.v1.TelegramMessage.created_at:type_name -> google.protobuf.Timestamp
+	32, // 34: panmail.v1.TelegramMessage.deliveries:type_name -> panmail.v1.TelegramDelivery
+	33, // 35: panmail.v1.GetTelegramMessageResponse.message:type_name -> panmail.v1.TelegramMessage
+	62, // 36: panmail.v1.ListTelegramMessagesRequest.before:type_name -> google.protobuf.Timestamp
+	33, // 37: panmail.v1.ListTelegramMessagesResponse.messages:type_name -> panmail.v1.TelegramMessage
+	0,  // 38: panmail.v1.ListTelegramDeliveriesRequest.outcomes:type_name -> panmail.v1.TelegramOutcome
+	1,  // 39: panmail.v1.ListTelegramDeliveriesRequest.failures:type_name -> panmail.v1.TelegramFailure
+	62, // 40: panmail.v1.ListTelegramDeliveriesRequest.from:type_name -> google.protobuf.Timestamp
+	62, // 41: panmail.v1.ListTelegramDeliveriesRequest.to:type_name -> google.protobuf.Timestamp
+	32, // 42: panmail.v1.ListTelegramDeliveriesResponse.deliveries:type_name -> panmail.v1.TelegramDelivery
+	62, // 43: panmail.v1.GetTelegramReportRequest.from:type_name -> google.protobuf.Timestamp
+	62, // 44: panmail.v1.GetTelegramReportRequest.to:type_name -> google.protobuf.Timestamp
+	43, // 45: panmail.v1.GetTelegramReportResponse.report:type_name -> panmail.v1.TelegramReport
+	62, // 46: panmail.v1.TelegramConversation.last_inbound_at:type_name -> google.protobuf.Timestamp
+	62, // 47: panmail.v1.TelegramConversation.last_message_at:type_name -> google.protobuf.Timestamp
+	62, // 48: panmail.v1.TelegramConversation.created_at:type_name -> google.protobuf.Timestamp
+	2,  // 49: panmail.v1.TelegramChatMessage.direction:type_name -> panmail.v1.TelegramDirection
+	0,  // 50: panmail.v1.TelegramChatMessage.outcome:type_name -> panmail.v1.TelegramOutcome
+	62, // 51: panmail.v1.TelegramChatMessage.created_at:type_name -> google.protobuf.Timestamp
+	62, // 52: panmail.v1.ListTelegramConversationsRequest.before:type_name -> google.protobuf.Timestamp
+	45, // 53: panmail.v1.ListTelegramConversationsResponse.conversations:type_name -> panmail.v1.TelegramConversation
+	62, // 54: panmail.v1.ListTelegramChatMessagesRequest.before:type_name -> google.protobuf.Timestamp
+	45, // 55: panmail.v1.ListTelegramChatMessagesResponse.conversation:type_name -> panmail.v1.TelegramConversation
+	46, // 56: panmail.v1.ListTelegramChatMessagesResponse.messages:type_name -> panmail.v1.TelegramChatMessage
+	46, // 57: panmail.v1.TelegramSearchHit.message:type_name -> panmail.v1.TelegramChatMessage
+	45, // 58: panmail.v1.TelegramSearchHit.conversation:type_name -> panmail.v1.TelegramConversation
+	52, // 59: panmail.v1.SearchTelegramMessagesResponse.hits:type_name -> panmail.v1.TelegramSearchHit
+	28, // 60: panmail.v1.ReplyTelegramRequest.content:type_name -> panmail.v1.TelegramContent
+	46, // 61: panmail.v1.ReplyTelegramResponse.message:type_name -> panmail.v1.TelegramChatMessage
+	7,  // 62: panmail.v1.TelegramService.ListTelegramBots:input_type -> panmail.v1.ListTelegramBotsRequest
+	9,  // 63: panmail.v1.TelegramService.GetTelegramBot:input_type -> panmail.v1.GetTelegramBotRequest
+	11, // 64: panmail.v1.TelegramService.CreateTelegramBot:input_type -> panmail.v1.CreateTelegramBotRequest
+	13, // 65: panmail.v1.TelegramService.UpdateTelegramBot:input_type -> panmail.v1.UpdateTelegramBotRequest
+	15, // 66: panmail.v1.TelegramService.DeleteTelegramBot:input_type -> panmail.v1.DeleteTelegramBotRequest
+	17, // 67: panmail.v1.TelegramService.VerifyTelegramBot:input_type -> panmail.v1.VerifyTelegramBotRequest
+	20, // 68: panmail.v1.TelegramService.ConnectTelegramWebhook:input_type -> panmail.v1.ConnectTelegramWebhookRequest
+	22, // 69: panmail.v1.TelegramService.DisconnectTelegramWebhook:input_type -> panmail.v1.DisconnectTelegramWebhookRequest
+	24, // 70: panmail.v1.TelegramService.UploadTelegramMedia:input_type -> panmail.v1.UploadTelegramMediaRequest
+	30, // 71: panmail.v1.TelegramService.SendTelegram:input_type -> panmail.v1.SendTelegramRequest
+	34, // 72: panmail.v1.TelegramService.GetTelegramMessage:input_type -> panmail.v1.GetTelegramMessageRequest
+	36, // 73: panmail.v1.TelegramService.ListTelegramMessages:input_type -> panmail.v1.ListTelegramMessagesRequest
+	38, // 74: panmail.v1.TelegramService.ListTelegramDeliveries:input_type -> panmail.v1.ListTelegramDeliveriesRequest
+	40, // 75: panmail.v1.TelegramService.RetryTelegramDeliveries:input_type -> panmail.v1.RetryTelegramDeliveriesRequest
+	42, // 76: panmail.v1.TelegramService.GetTelegramReport:input_type -> panmail.v1.GetTelegramReportRequest
+	47, // 77: panmail.v1.TelegramService.ListTelegramConversations:input_type -> panmail.v1.ListTelegramConversationsRequest
+	49, // 78: panmail.v1.TelegramService.ListTelegramChatMessages:input_type -> panmail.v1.ListTelegramChatMessagesRequest
+	51, // 79: panmail.v1.TelegramService.SearchTelegramMessages:input_type -> panmail.v1.SearchTelegramMessagesRequest
+	54, // 80: panmail.v1.TelegramService.ReplyTelegram:input_type -> panmail.v1.ReplyTelegramRequest
+	56, // 81: panmail.v1.TelegramService.MarkTelegramConversationRead:input_type -> panmail.v1.MarkTelegramConversationReadRequest
+	58, // 82: panmail.v1.TelegramService.DownloadTelegramFile:input_type -> panmail.v1.DownloadTelegramFileRequest
+	8,  // 83: panmail.v1.TelegramService.ListTelegramBots:output_type -> panmail.v1.ListTelegramBotsResponse
+	10, // 84: panmail.v1.TelegramService.GetTelegramBot:output_type -> panmail.v1.GetTelegramBotResponse
+	12, // 85: panmail.v1.TelegramService.CreateTelegramBot:output_type -> panmail.v1.CreateTelegramBotResponse
+	14, // 86: panmail.v1.TelegramService.UpdateTelegramBot:output_type -> panmail.v1.UpdateTelegramBotResponse
+	16, // 87: panmail.v1.TelegramService.DeleteTelegramBot:output_type -> panmail.v1.DeleteTelegramBotResponse
+	19, // 88: panmail.v1.TelegramService.VerifyTelegramBot:output_type -> panmail.v1.VerifyTelegramBotResponse
+	21, // 89: panmail.v1.TelegramService.ConnectTelegramWebhook:output_type -> panmail.v1.ConnectTelegramWebhookResponse
+	23, // 90: panmail.v1.TelegramService.DisconnectTelegramWebhook:output_type -> panmail.v1.DisconnectTelegramWebhookResponse
+	25, // 91: panmail.v1.TelegramService.UploadTelegramMedia:output_type -> panmail.v1.UploadTelegramMediaResponse
+	31, // 92: panmail.v1.TelegramService.SendTelegram:output_type -> panmail.v1.SendTelegramResponse
+	35, // 93: panmail.v1.TelegramService.GetTelegramMessage:output_type -> panmail.v1.GetTelegramMessageResponse
+	37, // 94: panmail.v1.TelegramService.ListTelegramMessages:output_type -> panmail.v1.ListTelegramMessagesResponse
+	39, // 95: panmail.v1.TelegramService.ListTelegramDeliveries:output_type -> panmail.v1.ListTelegramDeliveriesResponse
+	41, // 96: panmail.v1.TelegramService.RetryTelegramDeliveries:output_type -> panmail.v1.RetryTelegramDeliveriesResponse
+	44, // 97: panmail.v1.TelegramService.GetTelegramReport:output_type -> panmail.v1.GetTelegramReportResponse
+	48, // 98: panmail.v1.TelegramService.ListTelegramConversations:output_type -> panmail.v1.ListTelegramConversationsResponse
+	50, // 99: panmail.v1.TelegramService.ListTelegramChatMessages:output_type -> panmail.v1.ListTelegramChatMessagesResponse
+	53, // 100: panmail.v1.TelegramService.SearchTelegramMessages:output_type -> panmail.v1.SearchTelegramMessagesResponse
+	55, // 101: panmail.v1.TelegramService.ReplyTelegram:output_type -> panmail.v1.ReplyTelegramResponse
+	57, // 102: panmail.v1.TelegramService.MarkTelegramConversationRead:output_type -> panmail.v1.MarkTelegramConversationReadResponse
+	59, // 103: panmail.v1.TelegramService.DownloadTelegramFile:output_type -> panmail.v1.DownloadTelegramFileResponse
+	83, // [83:104] is the sub-list for method output_type
+	62, // [62:83] is the sub-list for method input_type
+	62, // [62:62] is the sub-list for extension type_name
+	62, // [62:62] is the sub-list for extension extendee
+	0,  // [0:62] is the sub-list for field type_name
 }
 
 func init() { file_panmail_v1_telegram_proto_init() }
@@ -4386,6 +4399,7 @@ func file_panmail_v1_telegram_proto_init() {
 	if File_panmail_v1_telegram_proto != nil {
 		return
 	}
+	file_panmail_v1_common_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

@@ -22,6 +22,7 @@ import (
 	"github.com/gsoultan/panmail/internal/emailfilter"
 	eventusecases "github.com/gsoultan/panmail/internal/event/usecases"
 	"github.com/gsoultan/panmail/internal/ratelimit"
+	"github.com/gsoultan/panmail/internal/responses"
 	suppressionStores "github.com/gsoultan/panmail/internal/suppression/repositories/stores"
 	templateEntities "github.com/gsoultan/panmail/internal/template/repositories/entities"
 	templateStores "github.com/gsoultan/panmail/internal/template/repositories/stores"
@@ -82,6 +83,9 @@ type SendEmailDeps struct {
 
 	// SentCopies is optional. Without it save_sent_copy is ignored.
 	SentCopies SentCopyQueue
+
+	// Responses is optional. It keeps what the mail providers answer.
+	Responses responses.Saver
 }
 
 // SentCopyQueue takes an accepted message whose sender asked for a copy in
@@ -109,6 +113,7 @@ type sendEmailUsecase struct {
 	queueWorker     QueueWorker
 	screener        emailfilter.Screener
 	sentCopies      SentCopyQueue
+	responses       responses.Saver
 
 	providerCache *cache.TTLCache[[]*providerEntities.EmailProvider]
 	templateCache *cache.TTLCache[*templateEntities.Template]
@@ -155,6 +160,7 @@ func NewSendEmailUsecase(deps SendEmailDeps) SendEmailUsecase {
 		trackingSigner:  deps.TrackingSigner,
 		screener:        deps.Screener,
 		sentCopies:      deps.SentCopies,
+		responses:       deps.Responses,
 		providerCache:   cache.New[[]*providerEntities.EmailProvider](providerCacheTTL),
 		templateCache:   cache.New[*templateEntities.Template](templateCacheTTL),
 		attemptTimeout:  deliveryAttemptTimeout,
@@ -791,6 +797,12 @@ func (u *sendEmailUsecase) doSend(ctx context.Context, tenantID string, req *pan
 				// Shared by every copy; gsmail only reads them.
 				Attachments: attachments,
 			}
+			if !takesEnvelope(p.Type) {
+				// These APIs send to whoever the headers name, and refuse
+				// an envelope rather than mail the whole audience once per
+				// recipient. So the copy names its own recipient only.
+				msg.To, msg.Cc, msg.Envelope = []string{recipient}, nil, nil
+			}
 
 			// Gmail and Yahoo have required the RFC 8058 header pair from bulk
 			// senders since February 2024, and they measure compliance across a
@@ -817,7 +829,7 @@ func (u *sendEmailUsecase) doSend(ctx context.Context, tenantID string, req *pan
 			// Each attempt on its own clock, derived from the message's context
 			// so shutdown and a lost claim still reach it.
 			attemptCtx, cancelAttempt := context.WithTimeout(ctx, u.attemptTimeout)
-			err = sender.Send(attemptCtx, msg)
+			err = u.sendKeepingReply(attemptCtx, sender, msg, tenantID, messageID, recipient, p.Type)
 			cancelAttempt()
 			if err == nil {
 				slog.Info("email delivered successfully", "id", messageID, "provider", p.Name, "recipient", recipient)

@@ -18,6 +18,8 @@ const (
 	classInbound  = "inbound"
 
 	classInboundReceipts = "inbound_receipts"
+	classEmailResponses  = "email_provider_responses"
+	classChatResponses   = "chat_provider_responses"
 
 	classQuarantine      = "quarantine"
 	classMinuteSeries    = "minute_series"
@@ -232,6 +234,12 @@ func (w *Worker) jobs(p Policy) []pruneJob {
 	}
 	if receipts := w.deps.InboundReceipts; receipts != nil {
 		jobs = append(jobs, pruneJob{class: classInboundReceipts, days: InboundReceiptDays, run: receipts.PruneBefore})
+	}
+	if answers := w.deps.EmailResponses; answers != nil {
+		jobs = append(jobs, pruneJob{class: classEmailResponses, days: p.EventDays, run: answers.PruneBefore})
+	}
+	if answers := w.deps.ChatResponses; answers != nil {
+		jobs = append(jobs, pruneJob{class: classChatResponses, days: ChatResponseDays, run: answers.PruneBefore})
 	}
 	if quarantine := w.deps.QuarantineHistory; quarantine != nil {
 		jobs = append(jobs, pruneJob{class: classQuarantine, days: p.QuarantineDays, run: quarantine.PruneBefore})

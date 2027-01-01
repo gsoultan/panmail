@@ -25,6 +25,19 @@ Administrator, whether a newer release is out. See [updates.md](updates.md).
 | The package's pre-remove script no longer stops and disables `panmail` on an upgrade, only on removal | Nothing. Before this, upgrading a package left the service disabled at the next reboot. Upgrading *to* this release still runs the old script once, so run `sudo systemctl enable --now panmail` after this one upgrade. |
 | New command: `panmail self-update` | Prints what is available; `sudo panmail self-update --version X` installs a release on a package or tarball install. |
 
+### Send details show what the provider answered
+
+The details of an email, WhatsApp, Telegram or push send have a **Provider
+response** section: the provider's own JSON for the send and, where it reports
+one, for the delivery result. Tokens and secrets are replaced with `[hidden]`,
+and a response over 16 KiB is cut.
+
+| Change | What to do |
+| :--- | :--- |
+| Responses are stored from this release on | Nothing. Sends made before it show that no response was saved. Email responses are kept as long as delivery events, the other channels' for 90 days. |
+| A response can hold a recipient's address or number, as the provider sent it. `GetEvent` (`events:read`) and reading a WhatsApp, Telegram or push send back return it | Check who holds those scopes. Everyone who could read it could already read the recipient. |
+| Sending through SendGrid, SES, Postmark and Mailgun works | Nothing. Every send through them failed with `this provider cannot deliver to an explicit envelope`. These services mail whoever the headers name, so each copy names only its own recipient in `To`, and no `Cc`; over SMTP every recipient still sees the full list. |
+
 ### Providers restrict senders by address as well as domain
 
 A provider's `allowed_domains` became `allowed_senders`: a list of exact

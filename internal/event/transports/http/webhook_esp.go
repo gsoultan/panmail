@@ -235,6 +235,15 @@ func (h *WebhookHandler) recordSESNotification(ctx context.Context, tenantID, pr
 	}
 	msgID := n.Mail.MessageID
 
+	// Panmail sends one SES message per recipient, so the notification is
+	// about the first one it names.
+	switch kind {
+	case "Bounce", "Complaint", "Delivery", "Reject", "DeliveryDelay":
+		if len(n.Mail.Destination) > 0 {
+			h.keepResult(ctx, tenantID, "SES", msgID, n.Mail.Destination[0], payload)
+		}
+	}
+
 	switch kind {
 	case "Bounce":
 		if n.Bounce == nil {
@@ -343,6 +352,9 @@ func (h *WebhookHandler) handlePostmark(w http.ResponseWriter, r *http.Request, 
 	}
 
 	eventType, errMsg := postmarkEvent(p.RecordType, p.Type, p.Description, p.Details, p.SuppressSending)
+	if isResult(eventType) {
+		h.keepResult(r.Context(), tenantID, "Postmark", p.MessageID, recipient, body)
+	}
 	if eventType != panmailv1.EmailEventType_EMAIL_EVENT_TYPE_UNSPECIFIED {
 		h.record(r.Context(), tenantID, providerID, p.MessageID, eventType, recipient, errMsg, nil)
 	}

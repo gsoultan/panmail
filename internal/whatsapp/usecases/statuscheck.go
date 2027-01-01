@@ -2,12 +2,14 @@ package usecases
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"time"
 
 	qontak "github.com/gsoultan/qontak-sdk"
 
 	panmailv1 "github.com/gsoultan/panmail/api/panmail/v1"
+	"github.com/gsoultan/panmail/internal/responses"
 	"github.com/gsoultan/panmail/internal/whatsapp/channels"
 	"github.com/gsoultan/panmail/internal/whatsapp/entities"
 	"github.com/gsoultan/panmail/internal/whatsapp/repositories"
@@ -37,6 +39,8 @@ const (
 	// logPage and logPages bound the reading of one broadcast's log.
 	logPage  = 100
 	logPages = 50
+	// logBytes bounds one page of the log kept to show entries as sent.
+	logBytes = 1 << 20
 )
 
 // statusChecks is the worker's memory of when each send is next checked.
@@ -140,6 +144,9 @@ func (w *Worker) CheckStatuses(ctx context.Context) int {
 			if !ok {
 				continue
 			}
+			// Kept whatever it says: a send that stays at Accepted is when
+			// someone looks.
+			keepResult(ctx, w.responses, p, d, "broadcast log", string(e.raw), now)
 			st := entities.ParseStatus(e.Status)
 			if st == entities.StatusNone {
 				continue
@@ -170,23 +177,25 @@ func checkWait(age time.Duration) time.Duration {
 }
 
 // broadcastLog reads a broadcast's log, keyed by the recipient's digits.
-func (w *Worker) broadcastLog(ctx context.Context, p *entities.Provider, id string) (map[string]qontak.BroadcastLogEntry, error) {
+func (w *Worker) broadcastLog(ctx context.Context, p *entities.Provider, id string) (map[string]logEntry, error) {
 	c, err := w.gateway.Client(p)
 	if err != nil {
 		return nil, err
 	}
-	out := map[string]qontak.BroadcastLogEntry{}
+	out := map[string]logEntry{}
 	// Qontak's offset is a page number, from 1.
 	for page := range logPages {
 		cctx, cancel := withTimeout(ctx)
-		pg, err := c.BroadcastLog(cctx, id, qontak.ListParams{Offset: page + 1, Limit: logPage})
+		got := responses.Captured{Limit: logBytes}
+		pg, err := c.BroadcastLog(responses.WithCapture(cctx, &got), id, qontak.ListParams{Offset: page + 1, Limit: logPage})
 		cancel()
 		if err != nil {
 			return nil, err
 		}
-		for _, e := range pg.Items {
+		raw := rawEntries(got.Body, len(pg.Items))
+		for i, e := range pg.Items {
 			if n := Digits(e.ContactPhoneNumber); n != "" {
-				out[n] = e
+				out[n] = logEntry{BroadcastLogEntry: e, raw: raw[i]}
 			}
 		}
 		if len(pg.Items) < logPage {
@@ -194,6 +203,36 @@ func (w *Worker) broadcastLog(ctx context.Context, p *entities.Provider, id stri
 		}
 	}
 	return out, nil
+}
+
+// logEntry is one recipient's entry in a broadcast's log, with its JSON.
+type logEntry struct {
+	qontak.BroadcastLogEntry
+	raw json.RawMessage
+}
+
+// rawEntries are the n entries of a log page as Qontak wrote them, empty when
+// the page was too long to keep whole.
+func rawEntries(page string, n int) []json.RawMessage {
+	var v struct {
+		Data []json.RawMessage `json:"data"`
+	}
+	if json.Unmarshal([]byte(page), &v) != nil || len(v.Data) != n {
+		return make([]json.RawMessage, n)
+	}
+	return v.Data
+}
+
+// keepResult keeps what the provider said became of a delivery.
+func keepResult(ctx context.Context, s responses.Saver, p *entities.Provider, d *entities.Delivery, via, body string, at time.Time) {
+	if s == nil || body == "" {
+		return
+	}
+	s.Save(ctx, responses.Response{
+		TenantID: d.TenantID, MessageID: d.MessageID, Subject: d.ID,
+		Kind: responses.KindDelivery, Channel: responses.ChannelWhatsApp, Source: p.Kind.Label(), Via: via,
+		Body: body, At: at.UTC(),
+	})
 }
 
 // given drops the "n/a" Qontak writes where it has no value.

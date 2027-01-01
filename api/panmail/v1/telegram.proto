@@ -3,6 +3,7 @@ syntax = "proto3";
 package panmail.v1;
 
 import "google/protobuf/timestamp.proto";
+import "panmail/v1/common.proto";
 
 option go_package = "github.com/gsoultan/panmail/api/panmail/v1;panmailv1";
 
@@ -344,6 +345,9 @@ message TelegramDelivery {
   google.protobuf.Timestamp sent_at = 13;
   google.protobuf.Timestamp created_at = 14;
   google.protobuf.Timestamp updated_at = 15;
+  // What the provider answered about this delivery, on GetTelegramMessage only.
+  // At most one of each kind: the newest.
+  repeated ProviderResponse responses = 16;
 }
 
 message TelegramMessage {

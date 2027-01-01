@@ -3,6 +3,7 @@ import { Badge, Drawer, Group, Stack, Table, Text, Tooltip } from '@mantine/core
 import { useQuery } from '@tanstack/react-query';
 import { whatsappService } from '../services/whatsapp';
 import { ProviderIdCell } from '../../../lib/ProviderId';
+import { ProviderResponses } from '../../../lib/ProviderResponses';
 import { BULK_STATES, MODES, OUTCOMES, STATUSES, formatTime } from '../labels';
 
 export const MessageDrawer: React.FC<{ messageId: string | null; onClose: () => void }> = ({ messageId, onClose }) => {
@@ -43,7 +44,7 @@ export const MessageDrawer: React.FC<{ messageId: string | null; onClose: () => 
           <Text fw={700}>Deliveries</Text>
           <Table>
             <Table.Thead>
-              <Table.Tr><Table.Th>To</Table.Th><Table.Th>Outcome</Table.Th><Table.Th>WhatsApp status</Table.Th><Table.Th>Detail</Table.Th></Table.Tr>
+              <Table.Tr><Table.Th>To</Table.Th><Table.Th miw={110}>Outcome</Table.Th><Table.Th miw={130}>WhatsApp status</Table.Th><Table.Th>Detail</Table.Th></Table.Tr>
             </Table.Thead>
             <Table.Tbody>
               {m.deliveries.map((d) => (
@@ -74,6 +75,17 @@ export const MessageDrawer: React.FC<{ messageId: string | null; onClose: () => 
               ))}
             </Table.Tbody>
           </Table>
+          <ProviderResponses
+            key={m.id}
+            withResult
+            groupLabel="Number"
+            groups={m.deliveries.map((d) => ({
+              id: d.id,
+              label: d.toName ? `${d.toNumber} (${d.toName})` : d.toNumber,
+              // A broadcast to a contact list is one call for all its numbers.
+              responses: [...d.responses, ...m.responses],
+            }))}
+          />
         </Stack>
       )}
     </Drawer>

@@ -4,6 +4,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha1"
 	"encoding/base64"
+	"encoding/json"
 	"net/url"
 	"slices"
 	"strconv"
@@ -53,6 +54,19 @@ func twilioStatus(s string) string {
 	return ""
 }
 
+// formJSON is a form as a JSON object, its fields sorted by name.
+func formJSON(form url.Values) string {
+	flat := make(map[string]string, len(form))
+	for k := range form {
+		flat[k] = form.Get(k)
+	}
+	b, err := json.Marshal(flat)
+	if err != nil {
+		return ""
+	}
+	return string(b)
+}
+
 func twilioMediaType(ct string) string {
 	switch {
 	case strings.HasPrefix(ct, "image/"):
@@ -77,7 +91,7 @@ func ParseTwilio(form url.Values, now time.Time) Inbound {
 	if st := form.Get("MessageStatus"); st != "" && st != "received" {
 		su := StatusUpdate{
 			SenderID: digits(strings.TrimPrefix(form.Get("From"), "whatsapp:")), ID: sid,
-			Recipient: digits(strings.TrimPrefix(form.Get("To"), "whatsapp:")), Status: twilioStatus(st),
+			Recipient: digits(strings.TrimPrefix(form.Get("To"), "whatsapp:")), Status: twilioStatus(st), Raw: formJSON(form),
 		}
 		if code := form.Get("ErrorCode"); code != "" && code != "0" {
 			su.Status = "failed"

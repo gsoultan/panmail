@@ -165,7 +165,7 @@ func (m *mockEventUsecase) GetMetrics(ctx context.Context, tenantID string, star
 func (m *mockEventUsecase) GetTimeSeriesMetrics(ctx context.Context, tenantID string, startTime, endTime time.Time, granularity string) (map[string]map[string]int64, error) {
 	return nil, nil
 }
-func (m *mockEventUsecase) GetEvent(ctx context.Context, tenantID string, id string) (*panmailv1.EmailEvent, *panmailv1.EmailMessage, error) {
+func (m *mockEventUsecase) GetEvent(ctx context.Context, tenantID string, id string, omitMessage bool) (*panmailv1.EmailEvent, *panmailv1.EmailMessage, error) {
 	return nil, nil, nil
 }
 func (m *mockEventUsecase) ListByMessageID(ctx context.Context, tenantID string, messageID string) ([]*panmailv1.EmailEvent, error) {

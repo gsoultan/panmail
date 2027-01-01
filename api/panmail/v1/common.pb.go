@@ -9,6 +9,7 @@ package panmailv1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -20,6 +21,58 @@ const (
 	// Verify that runtime/protoimpl is sufficiently up-to-date.
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
+
+type ProviderResponseKind int32
+
+const (
+	ProviderResponseKind_PROVIDER_RESPONSE_KIND_UNSPECIFIED ProviderResponseKind = 0
+	// The provider's answer to the send.
+	ProviderResponseKind_PROVIDER_RESPONSE_KIND_SEND ProviderResponseKind = 1
+	// What the provider later said became of the message. WhatsApp and email
+	// only.
+	ProviderResponseKind_PROVIDER_RESPONSE_KIND_DELIVERY ProviderResponseKind = 2
+)
+
+// Enum value maps for ProviderResponseKind.
+var (
+	ProviderResponseKind_name = map[int32]string{
+		0: "PROVIDER_RESPONSE_KIND_UNSPECIFIED",
+		1: "PROVIDER_RESPONSE_KIND_SEND",
+		2: "PROVIDER_RESPONSE_KIND_DELIVERY",
+	}
+	ProviderResponseKind_value = map[string]int32{
+		"PROVIDER_RESPONSE_KIND_UNSPECIFIED": 0,
+		"PROVIDER_RESPONSE_KIND_SEND":        1,
+		"PROVIDER_RESPONSE_KIND_DELIVERY":    2,
+	}
+)
+
+func (x ProviderResponseKind) Enum() *ProviderResponseKind {
+	p := new(ProviderResponseKind)
+	*p = x
+	return p
+}
+
+func (x ProviderResponseKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ProviderResponseKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_panmail_v1_common_proto_enumTypes[0].Descriptor()
+}
+
+func (ProviderResponseKind) Type() protoreflect.EnumType {
+	return &file_panmail_v1_common_proto_enumTypes[0]
+}
+
+func (x ProviderResponseKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ProviderResponseKind.Descriptor instead.
+func (ProviderResponseKind) EnumDescriptor() ([]byte, []int) {
+	return file_panmail_v1_common_proto_rawDescGZIP(), []int{0}
+}
 
 type Attachment struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
@@ -93,19 +146,128 @@ func (x *Attachment) GetContentId() string {
 	return ""
 }
 
+// ProviderResponse is the last thing a provider answered about a send, as it
+// came, to read when a send did not go as expected. Its shape is the
+// provider's own and can change without notice: read a send's outcome from
+// the fields made for it, not from here.
+type ProviderResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Kind  ProviderResponseKind   `protobuf:"varint,1,opt,name=kind,proto3,enum=panmail.v1.ProviderResponseKind" json:"kind,omitempty"`
+	// Who answered: "Qontak", "Meta", "Twilio", "Telegram", "FCM", "SMTP",
+	// "SendGrid", "Postmark", "Mailgun", "SES".
+	Source string `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
+	// How a delivery result came: "webhook" or "broadcast log". Empty for the
+	// answer to a send.
+	Via string `protobuf:"bytes,3,opt,name=via,proto3" json:"via,omitempty"`
+	// The HTTP status, or the SMTP reply code. 0 for a webhook.
+	HttpStatus int32 `protobuf:"varint,4,opt,name=http_status,json=httpStatus,proto3" json:"http_status,omitempty"`
+	// JSON as the provider sent it, or plain text from one that answers in
+	// text, such as an SMTP server. Tokens and secrets read "[hidden]", and a
+	// body over 16 KiB is cut. Can be empty: SendGrid accepts a message
+	// without a word.
+	Body          string                 `protobuf:"bytes,5,opt,name=body,proto3" json:"body,omitempty"`
+	At            *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=at,proto3" json:"at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProviderResponse) Reset() {
+	*x = ProviderResponse{}
+	mi := &file_panmail_v1_common_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProviderResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProviderResponse) ProtoMessage() {}
+
+func (x *ProviderResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_panmail_v1_common_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProviderResponse.ProtoReflect.Descriptor instead.
+func (*ProviderResponse) Descriptor() ([]byte, []int) {
+	return file_panmail_v1_common_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ProviderResponse) GetKind() ProviderResponseKind {
+	if x != nil {
+		return x.Kind
+	}
+	return ProviderResponseKind_PROVIDER_RESPONSE_KIND_UNSPECIFIED
+}
+
+func (x *ProviderResponse) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *ProviderResponse) GetVia() string {
+	if x != nil {
+		return x.Via
+	}
+	return ""
+}
+
+func (x *ProviderResponse) GetHttpStatus() int32 {
+	if x != nil {
+		return x.HttpStatus
+	}
+	return 0
+}
+
+func (x *ProviderResponse) GetBody() string {
+	if x != nil {
+		return x.Body
+	}
+	return ""
+}
+
+func (x *ProviderResponse) GetAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.At
+	}
+	return nil
+}
+
 var File_panmail_v1_common_proto protoreflect.FileDescriptor
 
 const file_panmail_v1_common_proto_rawDesc = "" +
 	"\n" +
 	"\x17panmail/v1/common.proto\x12\n" +
-	"panmail.v1\"\x84\x01\n" +
+	"panmail.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x84\x01\n" +
 	"\n" +
 	"Attachment\x12\x1a\n" +
 	"\bfilename\x18\x01 \x01(\tR\bfilename\x12!\n" +
 	"\fcontent_type\x18\x02 \x01(\tR\vcontentType\x12\x18\n" +
 	"\acontent\x18\x03 \x01(\fR\acontent\x12\x1d\n" +
 	"\n" +
-	"content_id\x18\x04 \x01(\tR\tcontentIdB\x9c\x01\n" +
+	"content_id\x18\x04 \x01(\tR\tcontentId\"\xd3\x01\n" +
+	"\x10ProviderResponse\x124\n" +
+	"\x04kind\x18\x01 \x01(\x0e2 .panmail.v1.ProviderResponseKindR\x04kind\x12\x16\n" +
+	"\x06source\x18\x02 \x01(\tR\x06source\x12\x10\n" +
+	"\x03via\x18\x03 \x01(\tR\x03via\x12\x1f\n" +
+	"\vhttp_status\x18\x04 \x01(\x05R\n" +
+	"httpStatus\x12\x12\n" +
+	"\x04body\x18\x05 \x01(\tR\x04body\x12*\n" +
+	"\x02at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x02at*\x84\x01\n" +
+	"\x14ProviderResponseKind\x12&\n" +
+	"\"PROVIDER_RESPONSE_KIND_UNSPECIFIED\x10\x00\x12\x1f\n" +
+	"\x1bPROVIDER_RESPONSE_KIND_SEND\x10\x01\x12#\n" +
+	"\x1fPROVIDER_RESPONSE_KIND_DELIVERY\x10\x02B\x9c\x01\n" +
 	"\x0ecom.panmail.v1B\vCommonProtoP\x01Z4github.com/gsoultan/panmail/api/panmail/v1;panmailv1\xa2\x02\x03PXX\xaa\x02\n" +
 	"Panmail.V1\xca\x02\n" +
 	"Panmail\\V1\xe2\x02\x16Panmail\\V1\\GPBMetadata\xea\x02\vPanmail::V1b\x06proto3"
@@ -122,16 +284,22 @@ func file_panmail_v1_common_proto_rawDescGZIP() []byte {
 	return file_panmail_v1_common_proto_rawDescData
 }
 
-var file_panmail_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
+var file_panmail_v1_common_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_panmail_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
 var file_panmail_v1_common_proto_goTypes = []any{
-	(*Attachment)(nil), // 0: panmail.v1.Attachment
+	(ProviderResponseKind)(0),     // 0: panmail.v1.ProviderResponseKind
+	(*Attachment)(nil),            // 1: panmail.v1.Attachment
+	(*ProviderResponse)(nil),      // 2: panmail.v1.ProviderResponse
+	(*timestamppb.Timestamp)(nil), // 3: google.protobuf.Timestamp
 }
 var file_panmail_v1_common_proto_depIdxs = []int32{
-	0, // [0:0] is the sub-list for method output_type
-	0, // [0:0] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	0, // 0: panmail.v1.ProviderResponse.kind:type_name -> panmail.v1.ProviderResponseKind
+	3, // 1: panmail.v1.ProviderResponse.at:type_name -> google.protobuf.Timestamp
+	2, // [2:2] is the sub-list for method output_type
+	2, // [2:2] is the sub-list for method input_type
+	2, // [2:2] is the sub-list for extension type_name
+	2, // [2:2] is the sub-list for extension extendee
+	0, // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_panmail_v1_common_proto_init() }
@@ -144,13 +312,14 @@ func file_panmail_v1_common_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_panmail_v1_common_proto_rawDesc), len(file_panmail_v1_common_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   1,
+			NumEnums:      1,
+			NumMessages:   2,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
 		GoTypes:           file_panmail_v1_common_proto_goTypes,
 		DependencyIndexes: file_panmail_v1_common_proto_depIdxs,
+		EnumInfos:         file_panmail_v1_common_proto_enumTypes,
 		MessageInfos:      file_panmail_v1_common_proto_msgTypes,
 	}.Build()
 	File_panmail_v1_common_proto = out.File

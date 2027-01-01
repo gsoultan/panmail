@@ -1463,8 +1463,11 @@ type PushDelivery struct {
 	SkippedKnownInvalid bool                   `protobuf:"varint,15,opt,name=skipped_known_invalid,json=skippedKnownInvalid,proto3" json:"skipped_known_invalid,omitempty"`
 	CreatedAt           *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt           *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// What the provider answered about this delivery, on GetPushMessage only.
+	// At most one of each kind: the newest.
+	Responses     []*ProviderResponse `protobuf:"bytes,18,rep,name=responses,proto3" json:"responses,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PushDelivery) Reset() {
@@ -1612,6 +1615,13 @@ func (x *PushDelivery) GetCreatedAt() *timestamppb.Timestamp {
 func (x *PushDelivery) GetUpdatedAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *PushDelivery) GetResponses() []*ProviderResponse {
+	if x != nil {
+		return x.Responses
 	}
 	return nil
 }
@@ -2694,7 +2704,7 @@ var File_panmail_v1_push_proto protoreflect.FileDescriptor
 const file_panmail_v1_push_proto_rawDesc = "" +
 	"\n" +
 	"\x15panmail/v1/push.proto\x12\n" +
-	"panmail.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd7\x05\n" +
+	"panmail.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17panmail/v1/common.proto\"\xd7\x05\n" +
 	"\fPushProvider\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\ttenant_id\x18\x02 \x01(\tR\btenantId\x12\x12\n" +
@@ -2794,7 +2804,7 @@ const file_panmail_v1_push_proto_rawDesc = "" +
 	"\x14ValidatePushResponse\x128\n" +
 	"\n" +
 	"deliveries\x18\x01 \x03(\v2\x18.panmail.v1.PushDeliveryR\n" +
-	"deliveries\"\xe3\x05\n" +
+	"deliveries\"\x9f\x06\n" +
 	"\fPushDelivery\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -2820,7 +2830,8 @@ const file_panmail_v1_push_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"'\n" +
+	"updated_at\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12:\n" +
+	"\tresponses\x18\x12 \x03(\v2\x1c.panmail.v1.ProviderResponseR\tresponses\"'\n" +
 	"\x15GetPushMessageRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"K\n" +
 	"\x16GetPushMessageResponse\x121\n" +
@@ -3018,6 +3029,7 @@ var file_panmail_v1_push_proto_goTypes = []any{
 	nil,                                   // 42: panmail.v1.SendPushRequest.MetadataEntry
 	nil,                                   // 43: panmail.v1.PushMessage.MetadataEntry
 	(*timestamppb.Timestamp)(nil),         // 44: google.protobuf.Timestamp
+	(*ProviderResponse)(nil),              // 45: panmail.v1.ProviderResponse
 }
 var file_panmail_v1_push_proto_depIdxs = []int32{
 	3,  // 0: panmail.v1.PushProvider.health:type_name -> panmail.v1.PushProviderHealth
@@ -3045,57 +3057,58 @@ var file_panmail_v1_push_proto_depIdxs = []int32{
 	44, // 22: panmail.v1.PushDelivery.next_attempt_at:type_name -> google.protobuf.Timestamp
 	44, // 23: panmail.v1.PushDelivery.created_at:type_name -> google.protobuf.Timestamp
 	44, // 24: panmail.v1.PushDelivery.updated_at:type_name -> google.protobuf.Timestamp
-	26, // 25: panmail.v1.GetPushMessageResponse.message:type_name -> panmail.v1.PushMessage
-	1,  // 26: panmail.v1.PushMessage.target_kind:type_name -> panmail.v1.PushTargetKind
-	43, // 27: panmail.v1.PushMessage.metadata:type_name -> panmail.v1.PushMessage.MetadataEntry
-	44, // 28: panmail.v1.PushMessage.created_at:type_name -> google.protobuf.Timestamp
-	23, // 29: panmail.v1.PushMessage.deliveries:type_name -> panmail.v1.PushDelivery
-	44, // 30: panmail.v1.ListPushDeliveriesRequest.from:type_name -> google.protobuf.Timestamp
-	44, // 31: panmail.v1.ListPushDeliveriesRequest.to:type_name -> google.protobuf.Timestamp
-	0,  // 32: panmail.v1.ListPushDeliveriesRequest.outcomes:type_name -> panmail.v1.PushOutcome
-	2,  // 33: panmail.v1.ListPushDeliveriesRequest.platforms:type_name -> panmail.v1.PushPlatform
-	23, // 34: panmail.v1.ListPushDeliveriesResponse.deliveries:type_name -> panmail.v1.PushDelivery
-	44, // 35: panmail.v1.GetPushReportRequest.from:type_name -> google.protobuf.Timestamp
-	44, // 36: panmail.v1.GetPushReportRequest.to:type_name -> google.protobuf.Timestamp
-	33, // 37: panmail.v1.GetPushReportResponse.report:type_name -> panmail.v1.PushReport
-	31, // 38: panmail.v1.PushReport.days:type_name -> panmail.v1.PushReportDay
-	32, // 39: panmail.v1.PushReport.errors:type_name -> panmail.v1.PushErrorBucket
-	44, // 40: panmail.v1.InvalidPushToken.first_seen:type_name -> google.protobuf.Timestamp
-	44, // 41: panmail.v1.InvalidPushToken.expires_at:type_name -> google.protobuf.Timestamp
-	34, // 42: panmail.v1.ListInvalidPushTokensResponse.tokens:type_name -> panmail.v1.InvalidPushToken
-	5,  // 43: panmail.v1.PushService.ListPushProviders:input_type -> panmail.v1.ListPushProvidersRequest
-	7,  // 44: panmail.v1.PushService.GetPushProvider:input_type -> panmail.v1.GetPushProviderRequest
-	9,  // 45: panmail.v1.PushService.CreatePushProvider:input_type -> panmail.v1.CreatePushProviderRequest
-	11, // 46: panmail.v1.PushService.UpdatePushProvider:input_type -> panmail.v1.UpdatePushProviderRequest
-	13, // 47: panmail.v1.PushService.DeletePushProvider:input_type -> panmail.v1.DeletePushProviderRequest
-	15, // 48: panmail.v1.PushService.VerifyPushProvider:input_type -> panmail.v1.VerifyPushProviderRequest
-	19, // 49: panmail.v1.PushService.SendPush:input_type -> panmail.v1.SendPushRequest
-	21, // 50: panmail.v1.PushService.ValidatePush:input_type -> panmail.v1.ValidatePushRequest
-	24, // 51: panmail.v1.PushService.GetPushMessage:input_type -> panmail.v1.GetPushMessageRequest
-	27, // 52: panmail.v1.PushService.ListPushDeliveries:input_type -> panmail.v1.ListPushDeliveriesRequest
-	29, // 53: panmail.v1.PushService.GetPushReport:input_type -> panmail.v1.GetPushReportRequest
-	35, // 54: panmail.v1.PushService.ListInvalidPushTokens:input_type -> panmail.v1.ListInvalidPushTokensRequest
-	37, // 55: panmail.v1.PushService.ClearInvalidPushToken:input_type -> panmail.v1.ClearInvalidPushTokenRequest
-	39, // 56: panmail.v1.PushService.RetryPushDeliveries:input_type -> panmail.v1.RetryPushDeliveriesRequest
-	6,  // 57: panmail.v1.PushService.ListPushProviders:output_type -> panmail.v1.ListPushProvidersResponse
-	8,  // 58: panmail.v1.PushService.GetPushProvider:output_type -> panmail.v1.GetPushProviderResponse
-	10, // 59: panmail.v1.PushService.CreatePushProvider:output_type -> panmail.v1.CreatePushProviderResponse
-	12, // 60: panmail.v1.PushService.UpdatePushProvider:output_type -> panmail.v1.UpdatePushProviderResponse
-	14, // 61: panmail.v1.PushService.DeletePushProvider:output_type -> panmail.v1.DeletePushProviderResponse
-	16, // 62: panmail.v1.PushService.VerifyPushProvider:output_type -> panmail.v1.VerifyPushProviderResponse
-	20, // 63: panmail.v1.PushService.SendPush:output_type -> panmail.v1.SendPushResponse
-	22, // 64: panmail.v1.PushService.ValidatePush:output_type -> panmail.v1.ValidatePushResponse
-	25, // 65: panmail.v1.PushService.GetPushMessage:output_type -> panmail.v1.GetPushMessageResponse
-	28, // 66: panmail.v1.PushService.ListPushDeliveries:output_type -> panmail.v1.ListPushDeliveriesResponse
-	30, // 67: panmail.v1.PushService.GetPushReport:output_type -> panmail.v1.GetPushReportResponse
-	36, // 68: panmail.v1.PushService.ListInvalidPushTokens:output_type -> panmail.v1.ListInvalidPushTokensResponse
-	38, // 69: panmail.v1.PushService.ClearInvalidPushToken:output_type -> panmail.v1.ClearInvalidPushTokenResponse
-	40, // 70: panmail.v1.PushService.RetryPushDeliveries:output_type -> panmail.v1.RetryPushDeliveriesResponse
-	57, // [57:71] is the sub-list for method output_type
-	43, // [43:57] is the sub-list for method input_type
-	43, // [43:43] is the sub-list for extension type_name
-	43, // [43:43] is the sub-list for extension extendee
-	0,  // [0:43] is the sub-list for field type_name
+	45, // 25: panmail.v1.PushDelivery.responses:type_name -> panmail.v1.ProviderResponse
+	26, // 26: panmail.v1.GetPushMessageResponse.message:type_name -> panmail.v1.PushMessage
+	1,  // 27: panmail.v1.PushMessage.target_kind:type_name -> panmail.v1.PushTargetKind
+	43, // 28: panmail.v1.PushMessage.metadata:type_name -> panmail.v1.PushMessage.MetadataEntry
+	44, // 29: panmail.v1.PushMessage.created_at:type_name -> google.protobuf.Timestamp
+	23, // 30: panmail.v1.PushMessage.deliveries:type_name -> panmail.v1.PushDelivery
+	44, // 31: panmail.v1.ListPushDeliveriesRequest.from:type_name -> google.protobuf.Timestamp
+	44, // 32: panmail.v1.ListPushDeliveriesRequest.to:type_name -> google.protobuf.Timestamp
+	0,  // 33: panmail.v1.ListPushDeliveriesRequest.outcomes:type_name -> panmail.v1.PushOutcome
+	2,  // 34: panmail.v1.ListPushDeliveriesRequest.platforms:type_name -> panmail.v1.PushPlatform
+	23, // 35: panmail.v1.ListPushDeliveriesResponse.deliveries:type_name -> panmail.v1.PushDelivery
+	44, // 36: panmail.v1.GetPushReportRequest.from:type_name -> google.protobuf.Timestamp
+	44, // 37: panmail.v1.GetPushReportRequest.to:type_name -> google.protobuf.Timestamp
+	33, // 38: panmail.v1.GetPushReportResponse.report:type_name -> panmail.v1.PushReport
+	31, // 39: panmail.v1.PushReport.days:type_name -> panmail.v1.PushReportDay
+	32, // 40: panmail.v1.PushReport.errors:type_name -> panmail.v1.PushErrorBucket
+	44, // 41: panmail.v1.InvalidPushToken.first_seen:type_name -> google.protobuf.Timestamp
+	44, // 42: panmail.v1.InvalidPushToken.expires_at:type_name -> google.protobuf.Timestamp
+	34, // 43: panmail.v1.ListInvalidPushTokensResponse.tokens:type_name -> panmail.v1.InvalidPushToken
+	5,  // 44: panmail.v1.PushService.ListPushProviders:input_type -> panmail.v1.ListPushProvidersRequest
+	7,  // 45: panmail.v1.PushService.GetPushProvider:input_type -> panmail.v1.GetPushProviderRequest
+	9,  // 46: panmail.v1.PushService.CreatePushProvider:input_type -> panmail.v1.CreatePushProviderRequest
+	11, // 47: panmail.v1.PushService.UpdatePushProvider:input_type -> panmail.v1.UpdatePushProviderRequest
+	13, // 48: panmail.v1.PushService.DeletePushProvider:input_type -> panmail.v1.DeletePushProviderRequest
+	15, // 49: panmail.v1.PushService.VerifyPushProvider:input_type -> panmail.v1.VerifyPushProviderRequest
+	19, // 50: panmail.v1.PushService.SendPush:input_type -> panmail.v1.SendPushRequest
+	21, // 51: panmail.v1.PushService.ValidatePush:input_type -> panmail.v1.ValidatePushRequest
+	24, // 52: panmail.v1.PushService.GetPushMessage:input_type -> panmail.v1.GetPushMessageRequest
+	27, // 53: panmail.v1.PushService.ListPushDeliveries:input_type -> panmail.v1.ListPushDeliveriesRequest
+	29, // 54: panmail.v1.PushService.GetPushReport:input_type -> panmail.v1.GetPushReportRequest
+	35, // 55: panmail.v1.PushService.ListInvalidPushTokens:input_type -> panmail.v1.ListInvalidPushTokensRequest
+	37, // 56: panmail.v1.PushService.ClearInvalidPushToken:input_type -> panmail.v1.ClearInvalidPushTokenRequest
+	39, // 57: panmail.v1.PushService.RetryPushDeliveries:input_type -> panmail.v1.RetryPushDeliveriesRequest
+	6,  // 58: panmail.v1.PushService.ListPushProviders:output_type -> panmail.v1.ListPushProvidersResponse
+	8,  // 59: panmail.v1.PushService.GetPushProvider:output_type -> panmail.v1.GetPushProviderResponse
+	10, // 60: panmail.v1.PushService.CreatePushProvider:output_type -> panmail.v1.CreatePushProviderResponse
+	12, // 61: panmail.v1.PushService.UpdatePushProvider:output_type -> panmail.v1.UpdatePushProviderResponse
+	14, // 62: panmail.v1.PushService.DeletePushProvider:output_type -> panmail.v1.DeletePushProviderResponse
+	16, // 63: panmail.v1.PushService.VerifyPushProvider:output_type -> panmail.v1.VerifyPushProviderResponse
+	20, // 64: panmail.v1.PushService.SendPush:output_type -> panmail.v1.SendPushResponse
+	22, // 65: panmail.v1.PushService.ValidatePush:output_type -> panmail.v1.ValidatePushResponse
+	25, // 66: panmail.v1.PushService.GetPushMessage:output_type -> panmail.v1.GetPushMessageResponse
+	28, // 67: panmail.v1.PushService.ListPushDeliveries:output_type -> panmail.v1.ListPushDeliveriesResponse
+	30, // 68: panmail.v1.PushService.GetPushReport:output_type -> panmail.v1.GetPushReportResponse
+	36, // 69: panmail.v1.PushService.ListInvalidPushTokens:output_type -> panmail.v1.ListInvalidPushTokensResponse
+	38, // 70: panmail.v1.PushService.ClearInvalidPushToken:output_type -> panmail.v1.ClearInvalidPushTokenResponse
+	40, // 71: panmail.v1.PushService.RetryPushDeliveries:output_type -> panmail.v1.RetryPushDeliveriesResponse
+	58, // [58:72] is the sub-list for method output_type
+	44, // [44:58] is the sub-list for method input_type
+	44, // [44:44] is the sub-list for extension type_name
+	44, // [44:44] is the sub-list for extension extendee
+	0,  // [0:44] is the sub-list for field type_name
 }
 
 func init() { file_panmail_v1_push_proto_init() }
@@ -3103,6 +3116,7 @@ func file_panmail_v1_push_proto_init() {
 	if File_panmail_v1_push_proto != nil {
 		return
 	}
+	file_panmail_v1_common_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

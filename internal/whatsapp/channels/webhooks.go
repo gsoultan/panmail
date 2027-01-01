@@ -34,6 +34,8 @@ type StatusUpdate struct {
 	// Status is pending, sent, delivered, read or failed.
 	Status string
 	Error  string
+	// Raw is the status as the provider sent it, as JSON.
+	Raw string
 }
 
 // TemplateUpdate is a template's review status changing.

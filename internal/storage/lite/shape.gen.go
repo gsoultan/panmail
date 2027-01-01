@@ -193,6 +193,25 @@ func _assertOutboxShape(m m0.Outbox) {
 	}
 }
 
+// _assertProviderResponseShape fails to compile if m0.ProviderResponse gains, loses, renames or
+// reorders a field. Regenerate: `storm generate`.
+func _assertProviderResponseShape(m m0.ProviderResponse) {
+	type shape m0.ProviderResponse
+	_ = shape{
+		m.TenantID,
+		m.MessageID,
+		m.Subject,
+		m.Kind,
+		m.Channel,
+		m.Source,
+		m.Via,
+		m.HttpStatus,
+		m.Body,
+		m.ExternalID,
+		m.At,
+	}
+}
+
 // _assertPushDailyStatShape fails to compile if m0.PushDailyStat gains, loses, renames or
 // reorders a field. Regenerate: `storm generate`.
 func _assertPushDailyStatShape(m m0.PushDailyStat) {

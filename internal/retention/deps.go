@@ -74,6 +74,12 @@ type Deps struct {
 	// are never pruned.
 	InboundReceipts InboundReceiptPruner
 
+	// EmailResponses and ChatResponses prune what the providers answered to
+	// sends. Both are optional. Email's go with the events they explain;
+	// WhatsApp's, Telegram's and push's with those channels' own history.
+	EmailResponses ResponsePruner
+	ChatResponses  ResponsePruner
+
 	// Quarantine is optional; without it nothing expires.
 	Quarantine QuarantineExpirer
 

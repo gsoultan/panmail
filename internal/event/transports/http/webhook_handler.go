@@ -8,12 +8,14 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/gsoultan/gsmail"
 	panmailv1 "github.com/gsoultan/panmail/api/panmail/v1"
 	providerEntities "github.com/gsoultan/panmail/internal/email_provider/repositories/entities"
 	providerStores "github.com/gsoultan/panmail/internal/email_provider/repositories/stores"
 	"github.com/gsoultan/panmail/internal/event/usecases"
+	"github.com/gsoultan/panmail/internal/responses"
 )
 
 // maxWebhookBody caps how much a provider may post. Reading an unbounded body
@@ -31,6 +33,43 @@ type WebhookHandler struct {
 
 	// snsHTTP overrides the client used to confirm a subscription, for tests.
 	snsHTTP *http.Client
+
+	// responses keeps what a provider said became of a message; nil keeps
+	// nothing.
+	responses responses.Saver
+}
+
+// WithResponses keeps what the providers say became of a message in s, and
+// returns the handler.
+func (h *WebhookHandler) WithResponses(s responses.Saver) *WebhookHandler {
+	h.responses = s
+	return h
+}
+
+// keepResult keeps the JSON of one delivery result under the message and
+// recipient it is about. messageID is the provider's own id for the message.
+func (h *WebhookHandler) keepResult(ctx context.Context, tenantID, source, messageID, recipient string, raw []byte) {
+	if h.responses == nil || messageID == "" {
+		return
+	}
+	h.responses.Save(ctx, responses.Response{
+		TenantID: tenantID, ExternalID: messageID, Subject: responses.EmailSubject(recipient),
+		Kind: responses.KindDelivery, Channel: responses.ChannelEmail, Source: source, Via: "webhook",
+		Body: string(raw), At: time.Now().UTC(),
+	})
+}
+
+// isResult reports whether an event says what became of a delivery, rather
+// than what its reader did with it.
+func isResult(t panmailv1.EmailEventType) bool {
+	switch t {
+	case panmailv1.EmailEventType_EMAIL_EVENT_TYPE_UNSPECIFIED,
+		panmailv1.EmailEventType_EMAIL_EVENT_TYPE_OPENED,
+		panmailv1.EmailEventType_EMAIL_EVENT_TYPE_CLICKED,
+		panmailv1.EmailEventType_EMAIL_EVENT_TYPE_UNSUBSCRIBED:
+		return false
+	}
+	return true
 }
 
 func NewWebhookHandler(processEventUsecase usecases.ProcessEventUsecase, providerRepo providerStores.Repository) *WebhookHandler {
@@ -149,20 +188,29 @@ func (h *WebhookHandler) webhookSecret(ctx context.Context, tenantID, providerID
 }
 
 func (h *WebhookHandler) handleSendGrid(w http.ResponseWriter, r *http.Request, tenantID, providerID string, body []byte) {
-	var events []struct {
+	type sendGridEvent struct {
 		Email     string `json:"email"`
 		Event     string `json:"event"`
 		MessageID string `json:"sg_message_id"`
 		Reason    string `json:"reason"`
 		Response  string `json:"response"`
 	}
+	var events []json.RawMessage
 	if err := json.Unmarshal(body, &events); err != nil {
 		http.Error(w, "Invalid SendGrid payload", http.StatusBadRequest)
 		return
 	}
 
-	for _, e := range events {
+	for _, raw := range events {
+		var e sendGridEvent
+		if err := json.Unmarshal(raw, &e); err != nil {
+			slog.Warn("unparseable SendGrid event", "error", err, "tenant_id", tenantID, "provider_id", providerID)
+			continue
+		}
 		eventType := sendGridEventType(e.Event)
+		if isResult(eventType) || e.Event == "dropped" || e.Event == "deferred" {
+			h.keepResult(r.Context(), tenantID, "SendGrid", e.MessageID, e.Email, raw)
+		}
 		if eventType == panmailv1.EmailEventType_EMAIL_EVENT_TYPE_UNSPECIFIED {
 			continue
 		}
@@ -218,6 +266,15 @@ func (h *WebhookHandler) handleMailgun(w http.ResponseWriter, r *http.Request, t
 	}
 
 	eventType := mailgunEventType(payload.EventData.Event)
+	if isResult(eventType) {
+		// The event alone: the rest of the payload is its signature.
+		var whole struct {
+			EventData json.RawMessage `json:"event-data"`
+		}
+		_ = json.Unmarshal(body, &whole)
+		h.keepResult(r.Context(), tenantID, "Mailgun", payload.EventData.Message.Headers.MessageID,
+			payload.EventData.Recipient, whole.EventData)
+	}
 	if eventType != panmailv1.EmailEventType_EMAIL_EVENT_TYPE_UNSPECIFIED {
 		errMsg := payload.EventData.DeliveryStatus.Description
 		if errMsg == "" {
@@ -265,6 +322,9 @@ func (h *WebhookHandler) handleGeneric(w http.ResponseWriter, r *http.Request, t
 	if val, ok := panmailv1.EmailEventType_value["EMAIL_EVENT_TYPE_"+strings.ToUpper(e.Event)]; ok {
 		eventType := panmailv1.EmailEventType(val)
 		if eventType != panmailv1.EmailEventType_EMAIL_EVENT_TYPE_UNSPECIFIED {
+			if isResult(eventType) {
+				h.keepResult(r.Context(), tenantID, "Webhook", e.MessageID, e.Recipient, body)
+			}
 			h.record(r.Context(), tenantID, providerID, e.MessageID, eventType, e.Recipient, e.Error, nil)
 		}
 	}
