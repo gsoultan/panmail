@@ -1,0 +1,20 @@
+[package]
+name = "panmail-secrets"
+description = "Reads and writes the encrypted values panmail v2 stores: provider credentials (enc:v1, enc:v2) and the database password in the config file."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+aws-lc-rs.workspace = true
+base64.workspace = true
+
+[dev-dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,64 @@
+name: v3
+
+# panmail v3, the Rust gateway in v3/. It runs only when v3/ or the migrations
+# it shares with v2 change, and it builds nothing of v2's Go code, so the two
+# lines never hold each other up.
+on:
+  push:
+    branches: [main]
+    paths: ["v3/**", "internal/migrate/sql/**", ".github/workflows/v3.yml"]
+  pull_request:
+    paths: ["v3/**", "internal/migrate/sql/**", ".github/workflows/v3.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v3-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: v3
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: panmail
+          POSTGRES_PASSWORD: "pa$$ word: 'quoted' #hash"
+          POSTGRES_DB: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U panmail" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      # The password percent-encoded: the parity script passes it on to v2 and
+      # v3, which both have to log in with every one of those characters.
+      PANMAIL_TEST_POSTGRES: "postgres://panmail:pa%24%24%20word%3A%20%27quoted%27%20%23hash@127.0.0.1:5432/postgres"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Install PostgreSQL client
+        run: sudo apt-get install -y --no-install-recommends postgresql-client
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Test
+        run: cargo test --workspace
+      - name: The v2 fixtures are what v2 writes now
+        run: |
+          (cd fixtures/gen && go run . fixtures "$RUNNER_TEMP")
+          # Ciphertexts are random; the readable parts must not have moved.
+          diff fixtures/db_config.loaded.json "$RUNNER_TEMP/db_config.loaded.json"
+          diff <(grep -v password fixtures/db_config.yaml) <(grep -v password "$RUNNER_TEMP/db_config.yaml")
+      - name: v2 and v3 build the same schema
+        run: scripts/schema-parity.sh

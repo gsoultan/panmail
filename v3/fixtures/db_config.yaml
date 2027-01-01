@@ -1,0 +1,32 @@
+database:
+    type: postgres
+    host: db.internal
+    port: 5433
+    user: panmail
+    password: enc:trgRQBJeLAkUtpxIda9mN2AD/RBVg8neBe6kjLhrZtgrkmPY4HHlhwS0ten2obzpwqMqBmuYnCkdfhCptg0=
+    dbname: panmail
+    filepath: ""
+    max_open_conns: 40
+    ssl_mode: verify-full
+auth:
+    symmetric_key: 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f
+app:
+    base_url: https://mail.example.com
+    retention_schema: 2
+    log_retention_days: 14
+    webhook_retention_days: 0
+    message_retention_days: 30
+    outbox_retention_days: 7
+    app_log_retention_days: 0
+    inbound_retention_days: 0
+    archive_retention_days: 0
+    quarantine_retention_days: 0
+    analytics_retention_days: 0
+    retry_pattern:
+        - 1m
+        - 5m
+        - 30m
+secrets:
+    data_key: 1f1e1d1c1b1a191817161514131211100f0e0d0c0b0a09080706050403020100
+    retired_data_keys:
+        - aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
