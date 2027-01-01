@@ -18,6 +18,8 @@ interface ProviderResponsesProps {
   withResult?: boolean;
   /** What a group is, above the picker when there are several. */
   groupLabel?: string;
+  /** On while answers may still come: nothing saved reads as nothing yet. */
+  pending?: boolean;
   /** Off where the section already has a title, such as a tab. */
   heading?: boolean;
 }
@@ -27,7 +29,7 @@ interface ProviderResponsesProps {
  * every channel, for when the outcome alone does not explain a failure.
  */
 export const ProviderResponses: React.FC<ProviderResponsesProps> = ({
-  groups, withResult = false, groupLabel = 'Recipient', heading = true,
+  groups, withResult = false, groupLabel = 'Recipient', heading = true, pending = false,
 }) => {
   const [groupId, setGroupId] = useState<string | null>(null);
   const [picked, setPicked] = useState<'result' | 'send' | null>(null);
@@ -91,7 +93,9 @@ export const ProviderResponses: React.FC<ProviderResponsesProps> = ({
           )}
         </>
       ) : (
-        <Text size="sm" c="dimmed">No response saved.</Text>
+        <Text size="sm" c="dimmed">
+          {!pending ? 'No response saved.' : view === 'result' && send ? 'No delivery result yet.' : 'No answer from the provider yet.'}
+        </Text>
       )}
     </Stack>
   );

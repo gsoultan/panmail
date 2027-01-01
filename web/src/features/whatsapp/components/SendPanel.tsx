@@ -10,8 +10,9 @@ import {
   WhatsAppProviderKind, WhatsAppSendMode, type WhatsAppMessage, type WhatsAppTemplate,
 } from '../../../api/panmail/v1/whatsapp_pb';
 import { whatsappService, type SendInit } from '../services/whatsapp';
-import { BULK_STATES, MODES, kindOf, parseRecipients, variableContext } from '../labels';
+import { kindOf, parseRecipients, variableContext } from '../labels';
 import { ProviderSelect } from './ProviderSelect';
+import { SendResult } from './SendResult';
 import { TemplatePreview } from './TemplatePreview';
 
 /** A numbered section of the form, so the order of filling it in is plain. */
@@ -235,16 +236,8 @@ export const SendPanel: React.FC<SendPanelProps> = ({ prefill, onOpenMessage, on
       </Step>
 
       {result?.message && (
-        <Alert color={result.duplicate ? 'yellow' : 'green'} withCloseButton onClose={() => setResult(null)}
-          title={result.duplicate ? 'Already sent' : 'Queued'}>
-          <Group justify="space-between">
-            <Text size="sm">
-              {MODES[result.message.mode]} send to {result.message.recipients.toLocaleString()} recipient(s)
-              {result.message.bulkState ? ` · ${BULK_STATES[result.message.bulkState].label}` : ''}.
-            </Text>
-            <Button size="xs" variant="light" onClick={() => onOpenMessage(result.message!.id)}>Open</Button>
-          </Group>
-        </Alert>
+        <SendResult key={result.message.id} sent={result.message} duplicate={result.duplicate}
+          onOpen={onOpenMessage} onClose={() => setResult(null)} />
       )}
 
       <Group justify="flex-end">
