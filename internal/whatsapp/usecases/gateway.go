@@ -9,6 +9,7 @@ import (
 
 	qontak "github.com/gsoultan/qontak-sdk"
 
+	"github.com/gsoultan/panmail/internal/responses"
 	"github.com/gsoultan/panmail/internal/whatsapp/channels"
 	"github.com/gsoultan/panmail/internal/whatsapp/entities"
 )
@@ -38,7 +39,7 @@ type gatewayEntry struct {
 // NewGateway builds a gateway for the providers' real endpoints.
 func NewGateway() *Gateway {
 	return &Gateway{
-		http:    &http.Client{Timeout: 30 * time.Second},
+		http:    responses.CaptureClient(&http.Client{Timeout: 30 * time.Second}),
 		media:   newMediaClient(),
 		drivers: map[string]gatewayEntry{},
 	}
@@ -49,7 +50,7 @@ func NewGateway() *Gateway {
 // stands in for the API's address.
 func NewTestGateway(h *http.Client) *Gateway {
 	return &Gateway{
-		http: h, media: h, extra: []qontak.Option{qontak.WithInsecureHTTP()},
+		http: responses.CaptureClient(h), media: h, extra: []qontak.Option{qontak.WithInsecureHTTP()},
 		anyBaseURL: true, drivers: map[string]gatewayEntry{},
 	}
 }

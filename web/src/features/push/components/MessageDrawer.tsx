@@ -1,6 +1,7 @@
 import React from 'react';
 import { Badge, Code, Drawer, Group, Stack, Table, Text } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
+import { ProviderResponses } from '../../../lib/ProviderResponses';
 import { pushService } from '../services/push';
 import { OUTCOMES, PLATFORMS, TARGET_KINDS, formatTime } from '../labels';
 
@@ -34,7 +35,7 @@ export const MessageDrawer: React.FC<{ messageId: string | null; onClose: () => 
           <Text fw={700}>Deliveries</Text>
           <Table>
             <Table.Thead>
-              <Table.Tr><Table.Th>Target</Table.Th><Table.Th>Platform</Table.Th><Table.Th>Outcome</Table.Th><Table.Th>Detail</Table.Th></Table.Tr>
+              <Table.Tr><Table.Th>Target</Table.Th><Table.Th>Platform</Table.Th><Table.Th miw={110}>Outcome</Table.Th><Table.Th>Detail</Table.Th></Table.Tr>
             </Table.Thead>
             <Table.Tbody>
               {m.deliveries.map((d) => (
@@ -58,6 +59,11 @@ export const MessageDrawer: React.FC<{ messageId: string | null; onClose: () => 
           </Table>
           <Text fw={700}>Payload sent to FCM</Text>
           <Code block>{payload}</Code>
+          <ProviderResponses
+            key={m.id}
+            groupLabel="Target"
+            groups={m.deliveries.map((d) => ({ id: d.id, label: d.targetDisplay, responses: d.responses }))}
+          />
         </Stack>
       )}
     </Drawer>

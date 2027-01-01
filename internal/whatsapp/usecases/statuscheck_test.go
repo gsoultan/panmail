@@ -55,7 +55,7 @@ func TestStatusComesFromTheBroadcastLogWithoutAWebhook(t *testing.T) {
 	ds := get()
 	failed, sent := ds["628110001"].BroadcastID, ds["628110002"].BroadcastID
 	e.setLog(failed, qontak.BroadcastLogEntry{
-		ContactPhoneNumber: "+628110001", Status: "failed", WhatsAppMessageID: "wamid.1", WhatsAppErrorMessage: "Message undeliverable",
+		ContactPhoneNumber: "+628110001", Status: "failed", WhatsAppMessageID: "wamid.1", WhatsAppErrorMessage: "(#132001) Template name does not exist in the translation",
 	})
 	e.setLog(sent, qontak.BroadcastLogEntry{ContactPhoneNumber: "628110002", Status: "sent", WhatsAppMessageID: "n/a", WhatsAppErrorMessage: "n/a"})
 
@@ -67,7 +67,7 @@ func TestStatusComesFromTheBroadcastLogWithoutAWebhook(t *testing.T) {
 		t.Fatalf("changed = %d, want 2", n)
 	}
 	ds = get()
-	if d := ds["628110001"]; d.Status != entities.StatusFailed || d.ErrorText != "Message undeliverable" || d.WaMessageID != "wamid.1" {
+	if d := ds["628110001"]; d.Status != entities.StatusFailed || !strings.HasPrefix(d.ErrorText, "Template not found") || !strings.Contains(d.ErrorText, "132001") || d.WaMessageID != "wamid.1" {
 		t.Errorf("failed delivery = %+v", d)
 	}
 	if d := ds["628110002"]; d.Status != entities.StatusSent || d.ErrorText != "" || d.WaMessageID != "" {

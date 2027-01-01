@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package panmail.v1;
 
+import "panmail/v1/common.proto";
 import "panmail/v1/event.proto";
 import "google/protobuf/timestamp.proto";
 
@@ -130,11 +131,17 @@ message DashboardUpdate {
 
 message GetEventRequest {
   string id = 1;
+  // Leave the stored email out of the answer. It comes with its attachments,
+  // which a caller after the event or its responses has no use for.
+  bool omit_message = 2;
 }
 
 message GetEventResponse {
   EmailEvent event = 1;
   EmailMessage message = 2;
+  // What the mail provider answered about this recipient's copy. At most one
+  // of each kind: the newest.
+  repeated ProviderResponse responses = 3;
 }
 
 message GetMetricsRequest {

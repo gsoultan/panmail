@@ -5,6 +5,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gsoultan/panmail/internal/responses"
 	"github.com/gsoultan/panmail/internal/telegram/botapi"
 	"github.com/gsoultan/panmail/internal/telegram/entities"
 )
@@ -32,12 +33,12 @@ type gatewayEntry struct {
 // redirect, which would carry the token-bearing request elsewhere.
 func NewGateway() *Gateway {
 	return &Gateway{
-		http: &http.Client{
+		http: responses.CaptureClient(&http.Client{
 			Timeout: 3 * time.Minute,
 			CheckRedirect: func(*http.Request, []*http.Request) error {
 				return http.ErrUseLastResponse
 			},
-		},
+		}),
 		base:    botapi.BaseURL,
 		clients: map[string]gatewayEntry{},
 	}
@@ -46,7 +47,7 @@ func NewGateway() *Gateway {
 // NewTestGateway builds a gateway that calls base instead of Telegram, and
 // accepts a plain-http public URL for webhooks.
 func NewTestGateway(h *http.Client, base string) *Gateway {
-	return &Gateway{http: h, base: base, anyBaseURL: true, clients: map[string]gatewayEntry{}}
+	return &Gateway{http: responses.CaptureClient(h), base: base, anyBaseURL: true, clients: map[string]gatewayEntry{}}
 }
 
 // Draft builds a client for a token not stored yet.

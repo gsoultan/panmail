@@ -67,6 +67,7 @@ import (
 	pushservices "github.com/gsoultan/panmail/internal/push/services"
 	pushusecases "github.com/gsoultan/panmail/internal/push/usecases"
 	"github.com/gsoultan/panmail/internal/ratelimit"
+	"github.com/gsoultan/panmail/internal/responses"
 	"github.com/gsoultan/panmail/internal/retention"
 	sentcopystores "github.com/gsoultan/panmail/internal/sent_copy/repositories/stores/postgres"
 	sentcopyservices "github.com/gsoultan/panmail/internal/sent_copy/services"
@@ -591,8 +592,14 @@ func main() {
 	// as inbound mail. Without this the event is recorded and the next send
 	// goes out anyway, which is how a sender reputation erodes quietly.
 	processEventUsecase.SetSuppressor(manageSuppressionsUsecase)
-	eventService := eventservices.NewEventService(processEventUsecase)
-	webhookHandler := eventhttp.NewWebhookHandler(processEventUsecase, providerRepo)
+	// What each provider answered to a send, for the send's details, on every
+	// channel. Written behind the sends, never in their way.
+	responseStore := responses.NewStore(conn)
+	responseRecorder := responses.NewRecorder(responseStore)
+	runWorker(&workers, workerCtx, "provider-responses", func() { responseRecorder.Start(workerCtx) })
+
+	eventService := eventservices.NewEventService(processEventUsecase, responseStore)
+	webhookHandler := eventhttp.NewWebhookHandler(processEventUsecase, providerRepo).WithResponses(responseRecorder)
 
 	inboundUsecase := inboundusecases.NewInboundUsecase(inboundRepo, processEventUsecase, outboundWebhookWorker)
 	if screenable, ok := inboundUsecase.(interface {
@@ -638,9 +645,11 @@ func main() {
 	pushGateway := pushusecases.NewGateway()
 	pushWorker := pushusecases.NewWorker(pushRepo, pushGateway, outboundWebhookWorker,
 		pushusecases.Subscribed(webhookUsecase.ListActiveByEvent))
+	pushWorker.SetResponses(responseRecorder)
+	pushes := pushusecases.NewPushes(pushRepo, pushWorker, pushGateway)
+	pushes.SetResponses(responseStore)
 	pushService := pushservices.NewPushService(
-		pushusecases.NewProviders(pushRepo, pushWorker, pushGateway, keyring != nil),
-		pushusecases.NewPushes(pushRepo, pushWorker, pushGateway))
+		pushusecases.NewProviders(pushRepo, pushWorker, pushGateway, keyring != nil), pushes)
 	if lifecycle, ok := processEventUsecase.(eventusecases.Lifecycle); ok {
 		// The dashboard's live rate counts push sends beside email.
 		lifecycle.SetPushAttemptsSource(pushWorker.Counters().TakeAttempts)
@@ -660,10 +669,14 @@ func main() {
 	// both need the gateway's public address.
 	whatsappWorker.SetPublicURL(settingsProvider.BaseURL)
 	whatsappInbox.SetPublicURL(settingsProvider.BaseURL)
+	whatsappWorker.SetResponses(responseRecorder)
+	whatsappInbox.SetResponses(responseRecorder)
+	whatsappSends := whatsappusecases.NewSends(whatsappRepo, whatsappWorker)
+	whatsappSends.SetResponses(responseStore)
 	whatsappService := whatsappservices.NewWhatsAppService(
 		whatsappusecases.NewProviders(whatsappRepo, whatsappGateway, whatsappWorker, keyring != nil, settingsProvider.BaseURL),
 		whatsappusecases.NewTemplates(whatsappRepo, whatsappGateway),
-		whatsappusecases.NewSends(whatsappRepo, whatsappWorker),
+		whatsappSends,
 		whatsappInbox)
 	whatsappWebhookHandler := whatsapphttp.NewWebhookHandler(whatsappInbox)
 	runWorker(&workers, workerCtx, "whatsapp", func() { whatsappWorker.Start(workerCtx) })
@@ -676,9 +689,12 @@ func main() {
 	telegramSubscribed := telegramusecases.Subscribed(webhookUsecase.ListActiveByEvent)
 	telegramWorker := telegramusecases.NewWorker(telegramRepo, telegramGateway, outboundWebhookWorker, telegramSubscribed)
 	telegramInbox := telegramusecases.NewInbox(telegramRepo, telegramGateway, telegramWorker, outboundWebhookWorker, telegramSubscribed)
+	telegramWorker.SetResponses(responseRecorder)
+	telegramSends := telegramusecases.NewSends(telegramRepo, telegramWorker)
+	telegramSends.SetResponses(responseStore)
 	telegramService := telegramservices.NewTelegramService(
 		telegramusecases.NewBots(telegramRepo, telegramGateway, telegramWorker, keyring != nil, settingsProvider.BaseURL),
-		telegramusecases.NewSends(telegramRepo, telegramWorker),
+		telegramSends,
 		telegramInbox)
 	telegramWebhookHandler := telegramhttp.NewWebhookHandler(telegramInbox)
 	runWorker(&workers, workerCtx, "telegram", func() { telegramWorker.Start(workerCtx) })
@@ -697,6 +713,7 @@ func main() {
 		SendLimits:      emailusecases.NewTenantSendLimits(tenantUsecase),
 		Screener:        filterScreener,
 		SentCopies:      sentCopyQueue,
+		Responses:       responseRecorder,
 	})
 	emailService := emailservices.NewEmailService(sendEmailUsecase)
 
@@ -756,6 +773,8 @@ func main() {
 		// Pruned on a fixed horizon, not the inbound policy: see
 		// retention.InboundReceiptDays.
 		InboundReceipts: inboundReceipts,
+		EmailResponses:  responseStore.Pruner(responses.ChannelEmail),
+		ChatResponses:   responseStore.Pruner(responses.ChannelWhatsApp, responses.ChannelTelegram, responses.ChannelPush),
 		// The sweeper rather than the store: it announces each expiry to the
 		// tenant's subscribers and hands retention back the count it wants.
 		Quarantine: filterExpiry,

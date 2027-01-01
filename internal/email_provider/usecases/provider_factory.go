@@ -246,6 +246,11 @@ func buildSMTPSender(p *entities.EmailProvider) (gsmail.Sender, error) {
 	return sender, nil
 }
 
+// CreateReceiver builds a mailbox reader.
+//
+// gsmail refuses to log in without TLS unless told it may. A mailbox saved
+// with SSL off has always been read that way, and a server on a private
+// network may offer nothing else, so turning SSL off is taken as that word.
 func (f *providerFactory) CreateReceiver(p *entities.EmailProvider) (gsmail.Receiver, error) {
 	switch p.Type {
 	case panmailv1.ProviderType_PROVIDER_TYPE_IMAP:
@@ -255,6 +260,7 @@ func (f *providerFactory) CreateReceiver(p *entities.EmailProvider) (gsmail.Rece
 		}
 		r := imap.NewReceiver(c.Host, int(c.Port), c.Username, c.Password, c.UseSsl)
 		r.InsecureSkipVerify = c.SkipVerify
+		r.AllowInsecureAuth = !c.UseSsl
 		return r, nil
 	case panmailv1.ProviderType_PROVIDER_TYPE_POP3:
 		c := &panmailv1.Pop3Config{}
@@ -263,6 +269,7 @@ func (f *providerFactory) CreateReceiver(p *entities.EmailProvider) (gsmail.Rece
 		}
 		r := pop3.NewReceiver(c.Host, int(c.Port), c.Username, c.Password, c.UseSsl)
 		r.InsecureSkipVerify = c.SkipVerify
+		r.AllowInsecureAuth = !c.UseSsl
 		return r, nil
 	default:
 		return nil, fmt.Errorf("provider type %v does not support receiving", p.Type)

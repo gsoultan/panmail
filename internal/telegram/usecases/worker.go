@@ -13,6 +13,7 @@ import (
 
 	panmailv1 "github.com/gsoultan/panmail/api/panmail/v1"
 	"github.com/gsoultan/panmail/internal/ratelimit"
+	"github.com/gsoultan/panmail/internal/responses"
 	"github.com/gsoultan/panmail/internal/telegram/botapi"
 	"github.com/gsoultan/panmail/internal/telegram/entities"
 	"github.com/gsoultan/panmail/internal/telegram/repositories"
@@ -78,7 +79,13 @@ type Worker struct {
 	fileIDs map[string]string
 
 	lastPrune time.Time
+
+	// responses keeps what the provider answers; nil keeps nothing.
+	responses responses.Saver
 }
+
+// SetResponses gives the worker where to keep what the provider answers.
+func (w *Worker) SetResponses(s responses.Saver) { w.responses = s }
 
 // NewWorker builds the worker. notifier and subscribed may be nil, which
 // raises no webhooks.
@@ -267,13 +274,21 @@ func (w *Worker) deliver(ctx context.Context, d *entities.Delivery, m *entities.
 	if !w.wait(ctx, b) {
 		return
 	}
-	sent, err := w.send(ctx, c, d, m)
+	var got responses.Captured
+	sent, err := w.send(responses.WithCapture(ctx, &got), c, d, m)
 	if err == errClaimLost {
 		return
 	}
 	// The answer is written whatever happens to ctx: a result left
 	// unwritten lets the claim lapse and the message go twice.
 	wctx := context.WithoutCancel(ctx)
+	if w.responses != nil && got.Any() {
+		w.responses.Save(wctx, responses.Response{
+			TenantID: d.TenantID, MessageID: d.MessageID, Subject: d.ID,
+			Kind: responses.KindSend, Channel: responses.ChannelTelegram, Source: "Telegram",
+			HTTPStatus: got.Status, Body: got.Body, At: w.now().UTC(),
+		})
+	}
 	v := classify(err)
 	if err != nil && ctx.Err() != nil && !v.retry {
 		v = verdict{unknown: true, failure: entities.FailureUnknown, text: unknownOutcome}

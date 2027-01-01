@@ -14,6 +14,7 @@ import (
 	"github.com/gsoultan/panmail/internal/push/fcm/fcmtest"
 	"github.com/gsoultan/panmail/internal/push/repositories"
 	pushstores "github.com/gsoultan/panmail/internal/push/repositories/stores/postgres"
+	"github.com/gsoultan/panmail/internal/responses"
 	"github.com/gsoultan/panmail/internal/storetest"
 	"github.com/gsoultan/panmail/pkg/secrets"
 )
@@ -70,7 +71,8 @@ func newHarness(t testing.TB) *harness {
 		t.Fatal(err)
 	}
 	h := &harness{t: t, notifier: &fakeNotifier{}, clock: time.Now().UTC()}
-	h.repo = pushstores.NewStore(storetest.NewConnection(t), ring)
+	conn := storetest.NewConnection(t)
+	h.repo = pushstores.NewStore(conn, ring)
 	h.fake = fcmtest.NewServer(t)
 	h.gateway = NewGatewayWith(h.fake.Client(), h.fake.URL, h.fake.TokenURL())
 	h.worker = NewWorker(h.repo, h.gateway, h.notifier, nil)
@@ -79,6 +81,9 @@ func newHarness(t testing.TB) *harness {
 	h.providers.now = h.now
 	h.pushes = NewPushes(h.repo, h.worker, h.gateway)
 	h.pushes.now = h.now
+	answers := responses.NewStore(conn)
+	h.worker.SetResponses(responses.NewRecorder(answers))
+	h.pushes.SetResponses(answers)
 	return h
 }
 

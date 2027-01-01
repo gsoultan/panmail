@@ -22,6 +22,15 @@ type InboundReceiptPruner interface {
 	PruneBefore(ctx context.Context, before time.Time) (int64, error)
 }
 
+// ResponsePruner deletes what the providers answered before the cutoff.
+type ResponsePruner interface {
+	PruneBefore(ctx context.Context, before time.Time) (int64, error)
+}
+
+// ChatResponseDays is how long WhatsApp, Telegram and push sends are kept:
+// their workers prune them on their own, at the same age.
+const ChatResponseDays = 90
+
 // InboundReceiptDays keeps a week of inbound receipts. A receipt only has to
 // outlive the provider's retries of one post: SendGrid's run for three days,
 // and Mailgun's, Postmark's and SNS's default policy for hours. A retry after

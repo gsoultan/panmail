@@ -17,6 +17,7 @@ import (
 	panmailv1 "github.com/gsoultan/panmail/api/panmail/v1"
 	"github.com/gsoultan/panmail/api/panmail/v1/panmailv1connect"
 	authmiddlewares "github.com/gsoultan/panmail/internal/auth/middlewares"
+	"github.com/gsoultan/panmail/internal/responses"
 	"github.com/gsoultan/panmail/internal/whatsapp/channels"
 	"github.com/gsoultan/panmail/internal/whatsapp/entities"
 	"github.com/gsoultan/panmail/internal/whatsapp/usecases"
@@ -297,7 +298,13 @@ func (s *whatsAppService) GetWhatsAppMessage(ctx context.Context, req *connect.R
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&panmailv1.GetWhatsAppMessageResponse{Message: messageToProto(m, ds)}), nil
+	out := messageToProto(m, ds)
+	rs := s.sends.Responses(ctx, tenant(ctx), m.ID)
+	out.Responses = responses.Of(rs, "")
+	for _, d := range out.Deliveries {
+		d.Responses = responses.Of(rs, d.Id)
+	}
+	return connect.NewResponse(&panmailv1.GetWhatsAppMessageResponse{Message: out}), nil
 }
 
 func (s *whatsAppService) ListWhatsAppMessages(ctx context.Context, req *connect.Request[panmailv1.ListWhatsAppMessagesRequest]) (*connect.Response[panmailv1.ListWhatsAppMessagesResponse], error) {

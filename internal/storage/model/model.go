@@ -1155,3 +1155,27 @@ func (m *TelegramChatMessage) Schema(t *storm.Table) {
 	t.Index(&m.TenantID, &m.CreatedAt).Named("idx_telegram_chat_messages_tenant_created")
 	t.Index(&m.DeliveryID).Named("idx_telegram_chat_messages_delivery")
 }
+
+// ProviderResponse is table provider_responses.
+type ProviderResponse struct {
+	TenantID   [16]byte
+	MessageID  string
+	Subject    string
+	Kind       int16
+	Channel    int16
+	Source     string
+	Via        string
+	HttpStatus int32
+	Body       string
+	ExternalID string
+	At         int64
+}
+
+func (m *ProviderResponse) Schema(t *storm.Table) {
+	t.PrimaryKey(&m.TenantID, &m.MessageID, &m.Subject, &m.Kind)
+	t.Col(&m.Via).Default("''::text")
+	t.Col(&m.HttpStatus).Default("0")
+	t.Col(&m.ExternalID).Default("''::text")
+	t.Index(&m.TenantID, &m.ExternalID).Named("idx_provider_responses_external")
+	t.Index(&m.Channel, &m.At).Named("idx_provider_responses_channel_at")
+}

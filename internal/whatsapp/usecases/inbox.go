@@ -17,6 +17,7 @@ import (
 	"github.com/gsoultan/qontak-sdk/event"
 
 	panmailv1 "github.com/gsoultan/panmail/api/panmail/v1"
+	"github.com/gsoultan/panmail/internal/responses"
 	"github.com/gsoultan/panmail/internal/whatsapp/channels"
 	"github.com/gsoultan/panmail/internal/whatsapp/entities"
 	"github.com/gsoultan/panmail/internal/whatsapp/repositories"
@@ -38,7 +39,14 @@ type Inbox struct {
 	// publicURL is this gateway's public base URL: Twilio signs the URL it
 	// called, so it is needed to check a signature. Nil reads as "".
 	publicURL func() string
+	// responses keeps what a provider says became of a send; nil keeps
+	// nothing.
+	responses responses.Saver
 }
+
+// SetResponses gives the inbox where to keep what a provider says became of
+// a send.
+func (u *Inbox) SetResponses(s responses.Saver) { u.responses = s }
 
 // SetPublicURL gives the inbox the gateway's public base URL.
 func (u *Inbox) SetPublicURL(f func() string) { u.publicURL = f }
@@ -110,7 +118,7 @@ func (u *Inbox) qontakWebhook(ctx context.Context, p *entities.Provider, body []
 			}
 		}
 	case event.KindBroadcastStatus:
-		return u.broadcastStatus(ctx, p, ev.Broadcast)
+		return u.broadcastStatus(ctx, p, ev.Broadcast, body)
 	case event.KindTemplateStatus:
 		return u.templateStatus(ctx, p, ev.Template)
 	}
@@ -300,6 +308,7 @@ func (u *Inbox) directStatus(ctx context.Context, p *entities.Provider, s channe
 		// sent statuses out of order. The tenant heard about it already.
 		return nil
 	}
+	keepResult(ctx, u.responses, p, d, "webhook", s.Raw, now)
 	ev := panmailv1.WebhookTriggerEvent_WEBHOOK_TRIGGER_EVENT_WHATSAPP_STATUS
 	if !u.events.wants(ctx, p.TenantID, ev) {
 		return nil
@@ -420,10 +429,10 @@ func qontakFailure(b *event.BroadcastStatus) string {
 			return channels.FailureReason(e.Code, text)
 		}
 	}
-	return text
+	return channels.FailureReason(0, text)
 }
 
-func (u *Inbox) broadcastStatus(ctx context.Context, p *entities.Provider, b *event.BroadcastStatus) error {
+func (u *Inbox) broadcastStatus(ctx context.Context, p *entities.Provider, b *event.BroadcastStatus, body []byte) error {
 	if b == nil || b.MessagesBroadcastID == "" {
 		return nil
 	}
@@ -431,10 +440,13 @@ func (u *Inbox) broadcastStatus(ctx context.Context, p *entities.Provider, b *ev
 	if st == entities.StatusNone {
 		return nil
 	}
-	d, _, err := applyStatus(ctx, u.repo, u.events, repositories.StatusUpdate{
+	d, changed, err := applyStatus(ctx, u.repo, u.events, repositories.StatusUpdate{
 		TenantID: p.TenantID, BroadcastID: b.MessagesBroadcastID, ToNumber: Digits(b.ContactPhoneNumber),
 		Status: st, WaMessageID: given(b.WhatsAppMessageID), ErrorText: clip(qontakFailure(b)), At: u.now().UTC(),
 	})
+	if d != nil && changed {
+		keepResult(ctx, u.responses, p, d, "webhook", string(body), u.now())
+	}
 	if err == nil && d == nil {
 		// Said so, so that a status that never shows up can be traced: a
 		// send from another system, or one Panmail no longer keeps.

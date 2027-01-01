@@ -85,3 +85,18 @@ func TestInboundReceiptsArePrunedOnTheirOwnHorizon(t *testing.T) {
 		t.Errorf("receipts pruned=%v before %v; want before %v", receipts.ran, receipts.before, want)
 	}
 }
+
+// What a mail provider answered goes with the events it explains; the chat
+// channels' answers go when their workers prune the sends.
+func TestProviderResponsesGoWithTheirSends(t *testing.T) {
+	email, chat := &fakeReceipts{}, &fakeReceipts{}
+	days := 7
+	w, now := workerFor(&entities.Settings{LogRetentionDays: &days}, Deps{EmailResponses: email, ChatResponses: chat})
+	w.RunOnce(t.Context())
+	if want := now.AddDate(0, 0, -7); !email.ran || !email.before.Equal(want) {
+		t.Errorf("email answers pruned=%v before %v; want before %v", email.ran, email.before, want)
+	}
+	if want := now.AddDate(0, 0, -ChatResponseDays); !chat.ran || !chat.before.Equal(want) {
+		t.Errorf("chat answers pruned=%v before %v; want before %v", chat.ran, chat.before, want)
+	}
+}

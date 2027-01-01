@@ -475,7 +475,7 @@ func (u *processEventUsecase) ListEvents(ctx context.Context, tenantID string, f
 	return res, nextToken, nil
 }
 
-func (u *processEventUsecase) GetEvent(ctx context.Context, tenantID string, id string) (*panmailv1.EmailEvent, *panmailv1.EmailMessage, error) {
+func (u *processEventUsecase) GetEvent(ctx context.Context, tenantID string, id string, omitMessage bool) (*panmailv1.EmailEvent, *panmailv1.EmailMessage, error) {
 	e, err := u.repo.GetByID(ctx, tenantID, id)
 	if err != nil {
 		return nil, nil, err
@@ -497,6 +497,9 @@ func (u *processEventUsecase) GetEvent(ctx context.Context, tenantID string, id 
 		Timestamp:    timestamppb.New(e.Timestamp),
 		Metadata:     meta,
 		ErrorMessage: e.ErrorMessage,
+	}
+	if omitMessage {
+		return event, nil, nil
 	}
 
 	m, err := u.repo.GetMessage(ctx, tenantID, e.MessageID)

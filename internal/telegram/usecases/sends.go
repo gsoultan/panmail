@@ -15,6 +15,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/gsoultan/panmail/internal/responses"
 	"github.com/gsoultan/panmail/internal/telegram/entities"
 	"github.com/gsoultan/panmail/internal/telegram/repositories"
 )
@@ -61,6 +62,16 @@ type Sends struct {
 	worker *Worker
 	now    func() time.Time
 	newID  func() string
+	// responses reads what the providers answered; nil reads none.
+	responses responses.Reader
+}
+
+// SetResponses gives the usecase where to read what the providers answered.
+func (u *Sends) SetResponses(r responses.Reader) { u.responses = r }
+
+// Responses are what the provider answered to a send, by delivery id.
+func (u *Sends) Responses(ctx context.Context, tenantID, messageID string) []responses.Response {
+	return responses.ForDetails(ctx, u.responses, tenantID, messageID)
 }
 
 // NewSends builds the usecase. worker may be nil; the queue is then sent

@@ -81,7 +81,7 @@ func fastStream(t *testing.T, lifetime time.Duration) {
 // as the auth middleware would.
 func serve(t *testing.T, live *fakeLive, role string) panmailv1connect.EventServiceClient {
 	t.Helper()
-	path, handler := panmailv1connect.NewEventServiceHandler(NewEventService(live))
+	path, handler := panmailv1connect.NewEventServiceHandler(NewEventService(live, nil))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := middlewares.WithPrincipal(r.Context(), &middlewares.Principal{
@@ -256,7 +256,7 @@ func TestStreamDashboardStopsWhenTheClientLeaves(t *testing.T) {
 
 func TestStreamDashboardWithoutALiveSourceIsUnimplemented(t *testing.T) {
 	fastStream(t, time.Minute)
-	svc := NewEventService(struct{ usecases.ProcessEventUsecase }{})
+	svc := NewEventService(struct{ usecases.ProcessEventUsecase }{}, nil)
 	err := svc.StreamDashboard(t.Context(), connect.NewRequest(&panmailv1.StreamDashboardRequest{}), nil)
 	var ce *connect.Error
 	if !errors.As(err, &ce) || ce.Code() != connect.CodeUnimplemented {

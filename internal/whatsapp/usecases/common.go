@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -93,6 +94,9 @@ func qontakText(err error) string {
 	}
 	var ce *channels.APIError
 	if errors.As(err, &ce) {
+		if n, err := strconv.Atoi(ce.Code); err == nil && n != 0 {
+			return clip(channels.FailureReason(n, ce.Message))
+		}
 		msg := ce.Message
 		if msg == "" {
 			msg = fmt.Sprintf("HTTP %d", ce.StatusCode)

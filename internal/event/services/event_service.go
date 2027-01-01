@@ -9,16 +9,21 @@ import (
 	"github.com/gsoultan/panmail/api/panmail/v1/panmailv1connect"
 	"github.com/gsoultan/panmail/internal/auth/middlewares"
 	"github.com/gsoultan/panmail/internal/event/usecases"
+	"github.com/gsoultan/panmail/internal/responses"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 type eventService struct {
 	processEventUsecase usecases.ProcessEventUsecase
+	responses           responses.Reader
 }
 
-func NewEventService(processEventUsecase usecases.ProcessEventUsecase) panmailv1connect.EventServiceHandler {
+// NewEventService builds the service. answers gives what the mail providers
+// answered; nil gives none.
+func NewEventService(processEventUsecase usecases.ProcessEventUsecase, answers responses.Reader) panmailv1connect.EventServiceHandler {
 	return &eventService{
 		processEventUsecase: processEventUsecase,
+		responses:           answers,
 	}
 }
 
@@ -108,14 +113,20 @@ func (s *eventService) GetTimeSeriesMetrics(ctx context.Context, req *connect.Re
 
 func (s *eventService) GetEvent(ctx context.Context, req *connect.Request[panmailv1.GetEventRequest]) (*connect.Response[panmailv1.GetEventResponse], error) {
 	tenantID := middlewares.GetTenantID(ctx)
-	event, message, err := s.processEventUsecase.GetEvent(ctx, tenantID, req.Msg.Id)
+	event, message, err := s.processEventUsecase.GetEvent(ctx, tenantID, req.Msg.Id, req.Msg.OmitMessage)
 	if err != nil {
 		return nil, err
 	}
 
+	var answers []*panmailv1.ProviderResponse
+	if event != nil {
+		rs := responses.ForDetails(ctx, s.responses, tenantID, event.MessageId)
+		answers = responses.Of(rs, responses.EmailSubject(event.Recipient))
+	}
 	return connect.NewResponse(&panmailv1.GetEventResponse{
-		Event:   event,
-		Message: message,
+		Event:     event,
+		Message:   message,
+		Responses: answers,
 	}), nil
 }
 

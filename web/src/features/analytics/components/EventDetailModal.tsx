@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Modal, Stack, Group, Text, Badge, Divider, Box, Paper, ScrollArea, Tabs, ThemeIcon, Table, Button, Grid, Alert, SegmentedControl, Timeline } from '@mantine/core';
-import { IconUser, IconCalendar, IconPaperclip, IconBrowser, IconInfoCircle, IconDownload, IconAlertCircle, IconHistory } from '@tabler/icons-react';
+import { IconUser, IconCalendar, IconPaperclip, IconBrowser, IconInfoCircle, IconDownload, IconAlertCircle, IconHistory, IconServer } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
+import { ProviderResponses } from '../../../lib/ProviderResponses';
 import { analyticsService } from '../services/analytics';
 import { EmailEventType } from '../../../api/panmail/v1/event_pb';
 
@@ -154,6 +155,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({ eventId, ope
                   Attachments {message?.attachments && message.attachments.length > 0 && `(${message.attachments.length})`}
                 </Tabs.Tab>
                 <Tabs.Tab value="metadata" leftSection={<IconInfoCircle size={14} />}>Metadata</Tabs.Tab>
+                <Tabs.Tab value="response" leftSection={<IconServer size={14} />}>Provider response</Tabs.Tab>
               </Tabs.List>
 
               <Tabs.Panel value="timeline" pt="md">
@@ -276,6 +278,15 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({ eventId, ope
                     </pre>
                   </ScrollArea.Autosize>
                 </Paper>
+              </Tabs.Panel>
+
+              <Tabs.Panel value="response" pt="md">
+                <ProviderResponses
+                  key={event.id}
+                  withResult
+                  heading={false}
+                  groups={[{ id: event.id, label: event.recipient, responses: data?.responses ?? [] }]}
+                />
               </Tabs.Panel>
             </Tabs>
           </>

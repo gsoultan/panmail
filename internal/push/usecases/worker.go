@@ -17,6 +17,7 @@ import (
 	"github.com/gsoultan/panmail/internal/push/repositories"
 	"github.com/gsoultan/panmail/internal/push/stats"
 	"github.com/gsoultan/panmail/internal/ratelimit"
+	"github.com/gsoultan/panmail/internal/responses"
 )
 
 const (
@@ -85,7 +86,13 @@ type Worker struct {
 
 	// Only the loop goroutine touches these.
 	lastFlush, lastProbe, lastRebuild, lastPrune time.Time
+
+	// responses keeps what the provider answers; nil keeps nothing.
+	responses responses.Saver
 }
+
+// SetResponses gives the worker where to keep what the provider answers.
+func (w *Worker) SetResponses(s responses.Saver) { w.responses = s }
 
 // NewWorker builds the worker. notifier and subscribed may be nil, which
 // raises no webhooks.
@@ -418,6 +425,13 @@ func (w *Worker) deliver(ctx context.Context, lease *delivery.Lease, d *entities
 	ctx = context.WithoutCancel(ctx)
 
 	now = w.now()
+	if w.responses != nil && r.HTTPStatus != 0 {
+		w.responses.Save(ctx, responses.Response{
+			TenantID: d.TenantID, MessageID: d.MessageID, Subject: d.ID,
+			Kind: responses.KindSend, Channel: responses.ChannelPush, Source: "FCM",
+			HTTPStatus: r.HTTPStatus, Body: r.Body, At: now.UTC(),
+		})
+	}
 	d.Attempts++
 	d.HTTPStatus = r.HTTPStatus
 	d.ErrorCode = r.Verdict.Code

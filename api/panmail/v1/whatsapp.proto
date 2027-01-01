@@ -3,6 +3,7 @@ syntax = "proto3";
 package panmail.v1;
 
 import "google/protobuf/timestamp.proto";
+import "panmail/v1/common.proto";
 
 option go_package = "github.com/gsoultan/panmail/api/panmail/v1;panmailv1";
 
@@ -397,6 +398,9 @@ message WhatsAppDelivery {
   string error_message = 14;
   google.protobuf.Timestamp created_at = 15;
   google.protobuf.Timestamp updated_at = 16;
+  // What the provider answered about this delivery, on GetWhatsAppMessage only.
+  // At most one of each kind: the newest.
+  repeated ProviderResponse responses = 17;
 }
 
 message WhatsAppMessage {
@@ -418,6 +422,9 @@ message WhatsAppMessage {
   google.protobuf.Timestamp created_at = 15;
   // The first deliveries, on GetWhatsAppMessage and SendWhatsApp.
   repeated WhatsAppDelivery deliveries = 16;
+  // What the provider answered to a bulk send as a whole, on
+  // GetWhatsAppMessage only.
+  repeated ProviderResponse responses = 17;
 }
 
 message GetWhatsAppMessageRequest {

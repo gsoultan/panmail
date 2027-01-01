@@ -856,8 +856,11 @@ func (x *DashboardUpdate) GetPerformance() *PerformanceUpdate {
 }
 
 type GetEventRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Leave the stored email out of the answer. It comes with its attachments,
+	// which a caller after the event or its responses has no use for.
+	OmitMessage   bool `protobuf:"varint,2,opt,name=omit_message,json=omitMessage,proto3" json:"omit_message,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -899,10 +902,20 @@ func (x *GetEventRequest) GetId() string {
 	return ""
 }
 
+func (x *GetEventRequest) GetOmitMessage() bool {
+	if x != nil {
+		return x.OmitMessage
+	}
+	return false
+}
+
 type GetEventResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Event         *EmailEvent            `protobuf:"bytes,1,opt,name=event,proto3" json:"event,omitempty"`
-	Message       *EmailMessage          `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Event   *EmailEvent            `protobuf:"bytes,1,opt,name=event,proto3" json:"event,omitempty"`
+	Message *EmailMessage          `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
+	// What the mail provider answered about this recipient's copy. At most one
+	// of each kind: the newest.
+	Responses     []*ProviderResponse `protobuf:"bytes,3,rep,name=responses,proto3" json:"responses,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -947,6 +960,13 @@ func (x *GetEventResponse) GetEvent() *EmailEvent {
 func (x *GetEventResponse) GetMessage() *EmailMessage {
 	if x != nil {
 		return x.Message
+	}
+	return nil
+}
+
+func (x *GetEventResponse) GetResponses() []*ProviderResponse {
+	if x != nil {
+		return x.Responses
 	}
 	return nil
 }
@@ -1452,7 +1472,7 @@ var File_panmail_v1_event_service_proto protoreflect.FileDescriptor
 const file_panmail_v1_event_service_proto_rawDesc = "" +
 	"\n" +
 	"\x1epanmail/v1/event_service.proto\x12\n" +
-	"panmail.v1\x1a\x16panmail/v1/event.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"Q\n" +
+	"panmail.v1\x1a\x17panmail/v1/common.proto\x1a\x16panmail/v1/event.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"Q\n" +
 	"\x13ListArchivesRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
@@ -1524,12 +1544,14 @@ const file_panmail_v1_event_service_proto_rawDesc = "" +
 	"\x13history_interval_ms\x18\v \x01(\x03R\x11historyIntervalMs\"}\n" +
 	"\x0fDashboardUpdate\x12)\n" +
 	"\x10activity_version\x18\x01 \x01(\x04R\x0factivityVersion\x12?\n" +
-	"\vperformance\x18\x02 \x01(\v2\x1d.panmail.v1.PerformanceUpdateR\vperformance\"!\n" +
+	"\vperformance\x18\x02 \x01(\v2\x1d.panmail.v1.PerformanceUpdateR\vperformance\"D\n" +
 	"\x0fGetEventRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"t\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
+	"\fomit_message\x18\x02 \x01(\bR\vomitMessage\"\xb0\x01\n" +
 	"\x10GetEventResponse\x12,\n" +
 	"\x05event\x18\x01 \x01(\v2\x16.panmail.v1.EmailEventR\x05event\x122\n" +
-	"\amessage\x18\x02 \x01(\v2\x18.panmail.v1.EmailMessageR\amessage\"\x85\x01\n" +
+	"\amessage\x18\x02 \x01(\v2\x18.panmail.v1.EmailMessageR\amessage\x12:\n" +
+	"\tresponses\x18\x03 \x03(\v2\x1c.panmail.v1.ProviderResponseR\tresponses\"\x85\x01\n" +
 	"\x11GetMetricsRequest\x129\n" +
 	"\n" +
 	"start_time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\tstartTime\x125\n" +
@@ -1639,7 +1661,8 @@ var file_panmail_v1_event_service_proto_goTypes = []any{
 	(*timestamppb.Timestamp)(nil),         // 25: google.protobuf.Timestamp
 	(*EmailEvent)(nil),                    // 26: panmail.v1.EmailEvent
 	(*EmailMessage)(nil),                  // 27: panmail.v1.EmailMessage
-	(EmailEventType)(0),                   // 28: panmail.v1.EmailEventType
+	(*ProviderResponse)(nil),              // 28: panmail.v1.ProviderResponse
+	(EmailEventType)(0),                   // 29: panmail.v1.EmailEventType
 }
 var file_panmail_v1_event_service_proto_depIdxs = []int32{
 	25, // 0: panmail.v1.ArchiveInfo.created_at:type_name -> google.protobuf.Timestamp
@@ -1652,40 +1675,41 @@ var file_panmail_v1_event_service_proto_depIdxs = []int32{
 	10, // 7: panmail.v1.DashboardUpdate.performance:type_name -> panmail.v1.PerformanceUpdate
 	26, // 8: panmail.v1.GetEventResponse.event:type_name -> panmail.v1.EmailEvent
 	27, // 9: panmail.v1.GetEventResponse.message:type_name -> panmail.v1.EmailMessage
-	25, // 10: panmail.v1.GetMetricsRequest.start_time:type_name -> google.protobuf.Timestamp
-	25, // 11: panmail.v1.GetMetricsRequest.end_time:type_name -> google.protobuf.Timestamp
-	22, // 12: panmail.v1.GetMetricsResponse.metrics:type_name -> panmail.v1.GetMetricsResponse.MetricsEntry
-	15, // 13: panmail.v1.GetMetricsResponse.extended_metrics:type_name -> panmail.v1.MetricInfo
-	25, // 14: panmail.v1.GetTimeSeriesMetricsRequest.start_time:type_name -> google.protobuf.Timestamp
-	25, // 15: panmail.v1.GetTimeSeriesMetricsRequest.end_time:type_name -> google.protobuf.Timestamp
-	23, // 16: panmail.v1.TimeSeriesData.metrics:type_name -> panmail.v1.TimeSeriesData.MetricsEntry
-	24, // 17: panmail.v1.GetTimeSeriesMetricsResponse.data:type_name -> panmail.v1.GetTimeSeriesMetricsResponse.DataEntry
-	28, // 18: panmail.v1.ListEventsRequest.event_type:type_name -> panmail.v1.EmailEventType
-	25, // 19: panmail.v1.ListEventsRequest.start_time:type_name -> google.protobuf.Timestamp
-	25, // 20: panmail.v1.ListEventsRequest.end_time:type_name -> google.protobuf.Timestamp
-	26, // 21: panmail.v1.ListEventsResponse.events:type_name -> panmail.v1.EmailEvent
-	18, // 22: panmail.v1.GetTimeSeriesMetricsResponse.DataEntry.value:type_name -> panmail.v1.TimeSeriesData
-	20, // 23: panmail.v1.EventService.ListEvents:input_type -> panmail.v1.ListEventsRequest
-	14, // 24: panmail.v1.EventService.GetMetrics:input_type -> panmail.v1.GetMetricsRequest
-	17, // 25: panmail.v1.EventService.GetTimeSeriesMetrics:input_type -> panmail.v1.GetTimeSeriesMetricsRequest
-	12, // 26: panmail.v1.EventService.GetEvent:input_type -> panmail.v1.GetEventRequest
-	5,  // 27: panmail.v1.EventService.GetPerformanceMetrics:input_type -> panmail.v1.GetPerformanceMetricsRequest
-	8,  // 28: panmail.v1.EventService.StreamDashboard:input_type -> panmail.v1.StreamDashboardRequest
-	0,  // 29: panmail.v1.EventService.ListArchives:input_type -> panmail.v1.ListArchivesRequest
-	3,  // 30: panmail.v1.EventService.DownloadArchive:input_type -> panmail.v1.DownloadArchiveRequest
-	21, // 31: panmail.v1.EventService.ListEvents:output_type -> panmail.v1.ListEventsResponse
-	16, // 32: panmail.v1.EventService.GetMetrics:output_type -> panmail.v1.GetMetricsResponse
-	19, // 33: panmail.v1.EventService.GetTimeSeriesMetrics:output_type -> panmail.v1.GetTimeSeriesMetricsResponse
-	13, // 34: panmail.v1.EventService.GetEvent:output_type -> panmail.v1.GetEventResponse
-	7,  // 35: panmail.v1.EventService.GetPerformanceMetrics:output_type -> panmail.v1.GetPerformanceMetricsResponse
-	11, // 36: panmail.v1.EventService.StreamDashboard:output_type -> panmail.v1.DashboardUpdate
-	2,  // 37: panmail.v1.EventService.ListArchives:output_type -> panmail.v1.ListArchivesResponse
-	4,  // 38: panmail.v1.EventService.DownloadArchive:output_type -> panmail.v1.DownloadArchiveResponse
-	31, // [31:39] is the sub-list for method output_type
-	23, // [23:31] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	28, // 10: panmail.v1.GetEventResponse.responses:type_name -> panmail.v1.ProviderResponse
+	25, // 11: panmail.v1.GetMetricsRequest.start_time:type_name -> google.protobuf.Timestamp
+	25, // 12: panmail.v1.GetMetricsRequest.end_time:type_name -> google.protobuf.Timestamp
+	22, // 13: panmail.v1.GetMetricsResponse.metrics:type_name -> panmail.v1.GetMetricsResponse.MetricsEntry
+	15, // 14: panmail.v1.GetMetricsResponse.extended_metrics:type_name -> panmail.v1.MetricInfo
+	25, // 15: panmail.v1.GetTimeSeriesMetricsRequest.start_time:type_name -> google.protobuf.Timestamp
+	25, // 16: panmail.v1.GetTimeSeriesMetricsRequest.end_time:type_name -> google.protobuf.Timestamp
+	23, // 17: panmail.v1.TimeSeriesData.metrics:type_name -> panmail.v1.TimeSeriesData.MetricsEntry
+	24, // 18: panmail.v1.GetTimeSeriesMetricsResponse.data:type_name -> panmail.v1.GetTimeSeriesMetricsResponse.DataEntry
+	29, // 19: panmail.v1.ListEventsRequest.event_type:type_name -> panmail.v1.EmailEventType
+	25, // 20: panmail.v1.ListEventsRequest.start_time:type_name -> google.protobuf.Timestamp
+	25, // 21: panmail.v1.ListEventsRequest.end_time:type_name -> google.protobuf.Timestamp
+	26, // 22: panmail.v1.ListEventsResponse.events:type_name -> panmail.v1.EmailEvent
+	18, // 23: panmail.v1.GetTimeSeriesMetricsResponse.DataEntry.value:type_name -> panmail.v1.TimeSeriesData
+	20, // 24: panmail.v1.EventService.ListEvents:input_type -> panmail.v1.ListEventsRequest
+	14, // 25: panmail.v1.EventService.GetMetrics:input_type -> panmail.v1.GetMetricsRequest
+	17, // 26: panmail.v1.EventService.GetTimeSeriesMetrics:input_type -> panmail.v1.GetTimeSeriesMetricsRequest
+	12, // 27: panmail.v1.EventService.GetEvent:input_type -> panmail.v1.GetEventRequest
+	5,  // 28: panmail.v1.EventService.GetPerformanceMetrics:input_type -> panmail.v1.GetPerformanceMetricsRequest
+	8,  // 29: panmail.v1.EventService.StreamDashboard:input_type -> panmail.v1.StreamDashboardRequest
+	0,  // 30: panmail.v1.EventService.ListArchives:input_type -> panmail.v1.ListArchivesRequest
+	3,  // 31: panmail.v1.EventService.DownloadArchive:input_type -> panmail.v1.DownloadArchiveRequest
+	21, // 32: panmail.v1.EventService.ListEvents:output_type -> panmail.v1.ListEventsResponse
+	16, // 33: panmail.v1.EventService.GetMetrics:output_type -> panmail.v1.GetMetricsResponse
+	19, // 34: panmail.v1.EventService.GetTimeSeriesMetrics:output_type -> panmail.v1.GetTimeSeriesMetricsResponse
+	13, // 35: panmail.v1.EventService.GetEvent:output_type -> panmail.v1.GetEventResponse
+	7,  // 36: panmail.v1.EventService.GetPerformanceMetrics:output_type -> panmail.v1.GetPerformanceMetricsResponse
+	11, // 37: panmail.v1.EventService.StreamDashboard:output_type -> panmail.v1.DashboardUpdate
+	2,  // 38: panmail.v1.EventService.ListArchives:output_type -> panmail.v1.ListArchivesResponse
+	4,  // 39: panmail.v1.EventService.DownloadArchive:output_type -> panmail.v1.DownloadArchiveResponse
+	32, // [32:40] is the sub-list for method output_type
+	24, // [24:32] is the sub-list for method input_type
+	24, // [24:24] is the sub-list for extension type_name
+	24, // [24:24] is the sub-list for extension extendee
+	0,  // [0:24] is the sub-list for field type_name
 }
 
 func init() { file_panmail_v1_event_service_proto_init() }
@@ -1693,6 +1717,7 @@ func file_panmail_v1_event_service_proto_init() {
 	if File_panmail_v1_event_service_proto != nil {
 		return
 	}
+	file_panmail_v1_common_proto_init()
 	file_panmail_v1_event_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{

@@ -2,15 +2,17 @@
 // @generated from file panmail/v1/common.proto (package panmail.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file panmail/v1/common.proto.
  */
 export const file_panmail_v1_common: GenFile = /*@__PURE__*/
-  fileDesc("ChdwYW5tYWlsL3YxL2NvbW1vbi5wcm90bxIKcGFubWFpbC52MSJZCgpBdHRhY2htZW50EhAKCGZpbGVuYW1lGAEgASgJEhQKDGNvbnRlbnRfdHlwZRgCIAEoCRIPCgdjb250ZW50GAMgASgMEhIKCmNvbnRlbnRfaWQYBCABKAlCnAEKDmNvbS5wYW5tYWlsLnYxQgtDb21tb25Qcm90b1ABWjRnaXRodWIuY29tL2dzb3VsdGFuL3Bhbm1haWwvYXBpL3Bhbm1haWwvdjE7cGFubWFpbHYxogIDUFhYqgIKUGFubWFpbC5WMcoCClBhbm1haWxcVjHiAhZQYW5tYWlsXFYxXEdQQk1ldGFkYXRh6gILUGFubWFpbDo6VjFiBnByb3RvMw");
+  fileDesc("ChdwYW5tYWlsL3YxL2NvbW1vbi5wcm90bxIKcGFubWFpbC52MSJZCgpBdHRhY2htZW50EhAKCGZpbGVuYW1lGAEgASgJEhQKDGNvbnRlbnRfdHlwZRgCIAEoCRIPCgdjb250ZW50GAMgASgMEhIKCmNvbnRlbnRfaWQYBCABKAkiqgEKEFByb3ZpZGVyUmVzcG9uc2USLgoEa2luZBgBIAEoDjIgLnBhbm1haWwudjEuUHJvdmlkZXJSZXNwb25zZUtpbmQSDgoGc291cmNlGAIgASgJEgsKA3ZpYRgDIAEoCRITCgtodHRwX3N0YXR1cxgEIAEoBRIMCgRib2R5GAUgASgJEiYKAmF0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCqEAQoUUHJvdmlkZXJSZXNwb25zZUtpbmQSJgoiUFJPVklERVJfUkVTUE9OU0VfS0lORF9VTlNQRUNJRklFRBAAEh8KG1BST1ZJREVSX1JFU1BPTlNFX0tJTkRfU0VORBABEiMKH1BST1ZJREVSX1JFU1BPTlNFX0tJTkRfREVMSVZFUlkQAkKcAQoOY29tLnBhbm1haWwudjFCC0NvbW1vblByb3RvUAFaNGdpdGh1Yi5jb20vZ3NvdWx0YW4vcGFubWFpbC9hcGkvcGFubWFpbC92MTtwYW5tYWlsdjGiAgNQWFiqAgpQYW5tYWlsLlYxygIKUGFubWFpbFxWMeICFlBhbm1haWxcVjFcR1BCTWV0YWRhdGHqAgtQYW5tYWlsOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message panmail.v1.Attachment
@@ -48,4 +50,95 @@ export type Attachment = Message<"panmail.v1.Attachment"> & {
  */
 export const AttachmentSchema: GenMessage<Attachment> = /*@__PURE__*/
   messageDesc(file_panmail_v1_common, 0);
+
+/**
+ * ProviderResponse is the last thing a provider answered about a send, as it
+ * came, to read when a send did not go as expected. Its shape is the
+ * provider's own and can change without notice: read a send's outcome from
+ * the fields made for it, not from here.
+ *
+ * @generated from message panmail.v1.ProviderResponse
+ */
+export type ProviderResponse = Message<"panmail.v1.ProviderResponse"> & {
+  /**
+   * @generated from field: panmail.v1.ProviderResponseKind kind = 1;
+   */
+  kind: ProviderResponseKind;
+
+  /**
+   * Who answered: "Qontak", "Meta", "Twilio", "Telegram", "FCM", "SMTP",
+   * "SendGrid", "Postmark", "Mailgun", "SES".
+   *
+   * @generated from field: string source = 2;
+   */
+  source: string;
+
+  /**
+   * How a delivery result came: "webhook" or "broadcast log". Empty for the
+   * answer to a send.
+   *
+   * @generated from field: string via = 3;
+   */
+  via: string;
+
+  /**
+   * The HTTP status, or the SMTP reply code. 0 for a webhook.
+   *
+   * @generated from field: int32 http_status = 4;
+   */
+  httpStatus: number;
+
+  /**
+   * JSON as the provider sent it, or plain text from one that answers in
+   * text, such as an SMTP server. Tokens and secrets read "[hidden]", and a
+   * body over 16 KiB is cut. Can be empty: SendGrid accepts a message
+   * without a word.
+   *
+   * @generated from field: string body = 5;
+   */
+  body: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp at = 6;
+   */
+  at?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message panmail.v1.ProviderResponse.
+ * Use `create(ProviderResponseSchema)` to create a new message.
+ */
+export const ProviderResponseSchema: GenMessage<ProviderResponse> = /*@__PURE__*/
+  messageDesc(file_panmail_v1_common, 1);
+
+/**
+ * @generated from enum panmail.v1.ProviderResponseKind
+ */
+export enum ProviderResponseKind {
+  /**
+   * @generated from enum value: PROVIDER_RESPONSE_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * The provider's answer to the send.
+   *
+   * @generated from enum value: PROVIDER_RESPONSE_KIND_SEND = 1;
+   */
+  SEND = 1,
+
+  /**
+   * What the provider later said became of the message. WhatsApp and email
+   * only.
+   *
+   * @generated from enum value: PROVIDER_RESPONSE_KIND_DELIVERY = 2;
+   */
+  DELIVERY = 2,
+}
+
+/**
+ * Describes the enum panmail.v1.ProviderResponseKind.
+ */
+export const ProviderResponseKindSchema: GenEnum<ProviderResponseKind> = /*@__PURE__*/
+  enumDesc(file_panmail_v1_common, 0);
 

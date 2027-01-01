@@ -3,6 +3,7 @@ syntax = "proto3";
 package panmail.v1;
 
 import "google/protobuf/timestamp.proto";
+import "panmail/v1/common.proto";
 
 option go_package = "github.com/gsoultan/panmail/api/panmail/v1;panmailv1";
 
@@ -273,6 +274,9 @@ message PushDelivery {
   bool skipped_known_invalid = 15;
   google.protobuf.Timestamp created_at = 16;
   google.protobuf.Timestamp updated_at = 17;
+  // What the provider answered about this delivery, on GetPushMessage only.
+  // At most one of each kind: the newest.
+  repeated ProviderResponse responses = 18;
 }
 
 message GetPushMessageRequest {

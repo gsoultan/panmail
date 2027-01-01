@@ -17,6 +17,7 @@ import (
 	panmailv1 "github.com/gsoultan/panmail/api/panmail/v1"
 	"github.com/gsoultan/panmail/api/panmail/v1/panmailv1connect"
 	authmiddlewares "github.com/gsoultan/panmail/internal/auth/middlewares"
+	"github.com/gsoultan/panmail/internal/responses"
 	"github.com/gsoultan/panmail/internal/telegram/entities"
 	"github.com/gsoultan/panmail/internal/telegram/usecases"
 )
@@ -320,7 +321,12 @@ func (s *telegramService) GetTelegramMessage(ctx context.Context, req *connect.R
 	if err != nil {
 		return nil, mapError(err)
 	}
-	return connect.NewResponse(&panmailv1.GetTelegramMessageResponse{Message: messageToProto(m, ds)}), nil
+	out := messageToProto(m, ds)
+	rs := s.sends.Responses(ctx, tenant(ctx), m.ID)
+	for _, d := range out.Deliveries {
+		d.Responses = responses.Of(rs, d.Id)
+	}
+	return connect.NewResponse(&panmailv1.GetTelegramMessageResponse{Message: out}), nil
 }
 
 func (s *telegramService) ListTelegramMessages(ctx context.Context, req *connect.Request[panmailv1.ListTelegramMessagesRequest]) (*connect.Response[panmailv1.ListTelegramMessagesResponse], error) {

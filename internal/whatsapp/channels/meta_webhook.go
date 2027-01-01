@@ -76,19 +76,22 @@ type metaMessagesValue struct {
 			} `json:"list_reply"`
 		} `json:"interactive"`
 	} `json:"messages"`
-	Statuses []struct {
-		ID          string `json:"id"`
-		Status      string `json:"status"`
-		RecipientID string `json:"recipient_id"`
-		Errors      []struct {
-			Code    int    `json:"code"`
-			Title   string `json:"title"`
-			Message string `json:"message"`
-			Details *struct {
-				Details string `json:"details"`
-			} `json:"error_data"`
-		} `json:"errors"`
-	} `json:"statuses"`
+	Statuses []json.RawMessage `json:"statuses"`
+}
+
+// metaStatus is one of the statuses, read apart so that its own JSON is kept.
+type metaStatus struct {
+	ID          string `json:"id"`
+	Status      string `json:"status"`
+	RecipientID string `json:"recipient_id"`
+	Errors      []struct {
+		Code    int    `json:"code"`
+		Title   string `json:"title"`
+		Message string `json:"message"`
+		Details *struct {
+			Details string `json:"details"`
+		} `json:"error_data"`
+	} `json:"errors"`
 }
 
 // metaInMedia is a media message as Meta reports it: an id to fetch with
@@ -205,11 +208,12 @@ func metaMessages(in *Inbound, v metaMessagesValue) {
 		}
 		in.Messages = append(in.Messages, im)
 	}
-	for _, s := range v.Statuses {
-		if s.ID == "" {
+	for _, raw := range v.Statuses {
+		var s metaStatus
+		if json.Unmarshal(raw, &s) != nil || s.ID == "" {
 			continue
 		}
-		su := StatusUpdate{SenderID: sender, ID: s.ID, Recipient: digits(s.RecipientID), Status: s.Status}
+		su := StatusUpdate{SenderID: sender, ID: s.ID, Recipient: digits(s.RecipientID), Status: s.Status, Raw: string(raw)}
 		if len(s.Errors) > 0 {
 			e := s.Errors[0]
 			msg := e.Message

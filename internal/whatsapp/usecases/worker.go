@@ -19,6 +19,7 @@ import (
 	panmailv1 "github.com/gsoultan/panmail/api/panmail/v1"
 	"github.com/gsoultan/panmail/internal/delivery"
 	"github.com/gsoultan/panmail/internal/ratelimit"
+	"github.com/gsoultan/panmail/internal/responses"
 	"github.com/gsoultan/panmail/internal/whatsapp/channels"
 	"github.com/gsoultan/panmail/internal/whatsapp/entities"
 	"github.com/gsoultan/panmail/internal/whatsapp/repositories"
@@ -97,6 +98,24 @@ type Worker struct {
 	// publicURL is this gateway's public base URL, for status callbacks of
 	// an API that takes one per message (Twilio). Nil sends none.
 	publicURL func() string
+	// responses keeps what the providers answer; nil keeps nothing.
+	responses responses.Saver
+}
+
+// SetResponses gives the worker where to keep what the providers answer.
+func (w *Worker) SetResponses(s responses.Saver) { w.responses = s }
+
+// keepAnswer keeps the answer to a send: a delivery's, or with "" for the
+// delivery a whole broadcast's.
+func (w *Worker) keepAnswer(ctx context.Context, p *entities.Provider, m *entities.Message, deliveryID string, got responses.Captured) {
+	if w.responses == nil || !got.Any() {
+		return
+	}
+	w.responses.Save(ctx, responses.Response{
+		TenantID: m.TenantID, MessageID: m.ID, Subject: deliveryID,
+		Kind: responses.KindSend, Channel: responses.ChannelWhatsApp, Source: p.Kind.Label(),
+		HTTPStatus: got.Status, Body: got.Body, At: w.now().UTC(),
+	})
 }
 
 // SetPublicURL gives the worker the gateway's public base URL, read at each
@@ -343,7 +362,8 @@ func (w *Worker) deliver(ctx context.Context, d *entities.Delivery, m *entities.
 		return
 	}
 	ex := messageExtras(m)
-	b, err := drv.SendTemplate(ctx, p.ChannelIntegrationID, channels.TemplateSend{
+	var got responses.Captured
+	b, err := drv.SendTemplate(responses.WithCapture(ctx, &got), p.ChannelIntegrationID, channels.TemplateSend{
 		ToNumber: d.ToNumber, ToName: cmp.Or(d.ToName, d.ToNumber),
 		TemplateID: m.TemplateID, TemplateName: m.TemplateName, Language: m.Language,
 		Values: bodyValues(d.Params), Header: ex.Header, Buttons: ex.Buttons,
@@ -353,6 +373,7 @@ func (w *Worker) deliver(ctx context.Context, d *entities.Delivery, m *entities.
 	// begun: a dropped answer leaves the delivery marked in flight.
 	cancelled := ctx.Err() != nil
 	ctx = context.WithoutCancel(ctx)
+	w.keepAnswer(ctx, p, m, d.ID, got)
 	if cancelled && err != nil {
 		if classify(err).retry {
 			// Never left: put it back, unmarked, for the next pass.
@@ -580,8 +601,10 @@ func (w *Worker) upload(ctx context.Context, c *qontak.Client, p *entities.Provi
 		w.failBulk(ctx, m, clip(err.Error()))
 		return
 	}
-	list, err := c.CreateContactList(ctx, bulkName(m), bytes.NewReader(csv))
+	var got responses.Captured
+	list, err := c.CreateContactList(responses.WithCapture(ctx, &got), bulkName(m), bytes.NewReader(csv))
 	if err != nil {
+		w.keepAnswer(ctx, p, m, "", got)
 		v := classify(err)
 		if v.credential {
 			w.markUnhealthy(ctx, p, v.text)
@@ -642,10 +665,12 @@ func (w *Worker) importing(ctx context.Context, c *qontak.Client, p *entities.Pr
 		}
 		return
 	}
-	b, err := c.SendBulk(ctx, bb)
+	var got responses.Captured
+	b, err := c.SendBulk(responses.WithCapture(ctx, &got), bb)
 	// Qontak answered, or the call failed: either is written even if
 	// shutdown has begun.
 	ctx = context.WithoutCancel(ctx)
+	w.keepAnswer(ctx, p, m, "", got)
 	if err != nil {
 		v := classify(err)
 		if v.credential {
