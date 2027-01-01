@@ -12,7 +12,7 @@ require (
 	github.com/emersion/go-sasl v0.0.0-20241020182733-b788ff22d5a6
 	github.com/emersion/go-smtp v0.25.1
 	github.com/google/uuid v1.6.0
-	github.com/gsoultan/gsmail v0.12.2-0.20270101102550-9eb80dbad47d
+	github.com/gsoultan/gsmail v0.12.2-0.20270101110945-30bb534bd723
 	github.com/gsoultan/panmail-sdk v0.1.6
 	github.com/gsoultan/qontak-sdk v0.1.1-0.20261231081150-c998f95eaf6e
 	github.com/gsoultan/storm/v2 v2.1.7
