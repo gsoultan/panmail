@@ -1,0 +1,24 @@
+[package]
+name = "panmail"
+description = "The panmail gateway, v3."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "panmail"
+path = "src/main.rs"
+
+[dependencies]
+panmail-config.workspace = true
+panmail-migrate.workspace = true
+panmail-secrets.workspace = true
+kinetio.workspace = true
+kinetio-http.workspace = true
+dbio-postgres.workspace = true
+
+[lints]
+workspace = true

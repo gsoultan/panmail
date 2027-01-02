@@ -1,0 +1,20 @@
+[package]
+name = "panmail-config"
+description = "panmail's configuration file (db_config.yaml), read exactly as v2 reads it."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+panmail-secrets.workspace = true
+serde.workspace = true
+serde_norway.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

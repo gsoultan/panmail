@@ -1,0 +1,53 @@
+# panmail v3: the gateway in Rust. See README.md.
+#
+# This workspace lives beside the Go code (v2) and shares its protos, its web
+# UI and its SQL migrations. Nothing here is built by the Go toolchain, and
+# nothing in the Go build reads anything here.
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "3.0.0-alpha.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+repository = "https://github.com/gsoultan/panmail"
+publish = false
+
+[workspace.dependencies]
+panmail-secrets = { path = "crates/panmail-secrets" }
+panmail-config = { path = "crates/panmail-config" }
+panmail-migrate = { path = "crates/panmail-migrate" }
+
+# The runtime, HTTP and the database driver.
+kinetio = { version = "0.3.6", default-features = false }
+kinetio-http = "0.2.7"
+dbio-postgres = { version = "0.2.2", features = ["tls"] }
+# Cryptography: the one stack every one of the libraries above already uses.
+aws-lc-rs = { version = "1.20", default-features = false, features = ["aws-lc-sys"] }
+base64 = "0.23"
+# The v2 configuration file is YAML. serde_yaml is deprecated; serde_norway is
+# its maintained fork.
+serde = { version = "1", features = ["derive"] }
+serde_norway = "0.9"
+serde_json = "1"
+
+# The same no-panic rules kinetio, kinetio-http, mailo, dbio and TalusDB follow.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+unreachable = "deny"
+todo = "deny"
+unimplemented = "deny"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "unwind"

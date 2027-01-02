@@ -1,0 +1,19 @@
+[package]
+name = "panmail-migrate"
+description = "Applies panmail's SQL migrations (the same files v2 runs, from internal/migrate/sql) to PostgreSQL."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+[dependencies]
+dbio-postgres.workspace = true
+
+[dev-dependencies]
+kinetio = { workspace = true, features = ["macros"] }
+
+[lints]
+workspace = true

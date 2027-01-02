@@ -1,0 +1,47 @@
+{
+  "primary": "1f1e1d1c1b1a191817161514131211100f0e0d0c0b0a09080706050403020100",
+  "retired": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  ],
+  "key_ids": [
+    "69c55c90",
+    "e0e77a50"
+  ],
+  "cases": [
+    {
+      "name": "v2 ascii",
+      "stored": "enc:v2:69c55c90:pK2qf7PkFff3lIAepJF430AqidNx9/m8i2UaMOOUJ20962x0BuHvNsE",
+      "plaintext": "smtp-password"
+    },
+    {
+      "name": "v2 unicode",
+      "stored": "enc:v2:69c55c90:n/4alFeotSK+t+sAC61cOZICGZpgnoulK7Vg+SK7DP0Ou5sVmr7zcc7EBG1+Mb2Jktsu4ZIKLHQ",
+      "plaintext": "пароль — 密码 🔑"
+    },
+    {
+      "name": "v2 long",
+      "stored": "enc:v2:69c55c90:8jn7EIBYXOxjbWE8hVNh5NOeWaTKyu0JPBS2JtMUXNr3f/Mz3USpJaUwHFb9AGreb/ZR9QhaRyWV4S5EXukrbp+wP4Q5+VHKprj9geHrsgGzqAMqbpGitjd7S0TL8m3q0DAdbhr0oJQd7eXiq3ueODWOFbqAo32RQP68O+4+4GdftCYcsjOpwR4PfQOctgiqjNphLiqXbFefAgr916dHg0sOap5GBA1jGNbf5bQF7TiTz6/CAphlDEtbNuALVl128JbQ8FlUoxMb9d8xQ69Rq+iV+VCx83aCrGD7fXnaHBAEHXg0BZBT6ST4VvydbsN1ENOPDvwSrsJhK87ctEjVDKVT/8ytz3LJCyzVUj6NN1mUfMFUOWgEUHtBQKz8pPZU2lht54kdBkTjQhc01t+JyCTXM4jrxqtlOOttHfAXbR4U4kfTMNLjB2GdUxgixj3/h9bcBOpqwQqnwT6YU6to4Q/GLivAwA/e7VcnKg2Lu6IOc6hrkT+V8QlpVcLHtMpXcMp8hgcgDT8P2J65OQo4eDGvgHpC2uoTXNmKOYPk11hMCt8v3bp5UdvgcbRDIw/BbbA9Kam5bQbxP0E0fZFeNrP6wwLd0M42znF1RFydXymNka71t8KX1Lqg/eCavh+N5ES8jSW7PnAreBhGl1v7vdEa4wHrYEb/zKaLFvjEsIilflx4Kdph7F0JxMtNegiIqYbRXAPtxWAYf4Tjkx0gmbfQShClHhYV7wu/xUxOL852fdUCBpCHcEtDFq0QZelwTpAmifEPdZAsIkI0YcQhGv0Qv0pAqJcD0Se4ilo6zHv4oSdJ2KKn5YRlEta7ay4iyjoQFLhdR0S13/qq998BNt6HA3gM4Yr0tAb6DhoOmzE2W5xkE5AwimyzN0ORW5dg0m7MOgtZ/EwT+gZ0MDSrLoxn46573Vj4OsrQ4wSkyY+mdPUASWfV7RegGtNO4iOdfdPiz1b60QEvXjJp9KmhMeHKa89VV99OJY1JYVJZhleynnKky6+U6vCgBKD/2i9F0VJVnwZDx7k598sEkv0LzftwK4pJQEKpAKOD8SUVpjptj1qfm/cSJJ/0QZdPdmny+HLRTJ+9QX3IOSgNCNGDom4xJsVxcmhaotwBTwksDFpdiLhKTFAp0odY0brJDCRGv81dhrenWUvcxQR1aeZEwRR1oBebJyx6qnVbdekq/eTNJsUX5ChuKFfaKa2rmanLQ94HbYfLn8CJHHh20FtLG2/PxFJOqUUJtLmUc83z56G23ohUr1qNGw5FPkieGE0FCfcAbZBlwKV+x9IzrZIsjYgUL0St+vkPj0VePhl+266fn6UfS0AQlGFmQz63PfOcK8dOUa2DAA6Nh59vfwWkz5spQ6+6tbT2koib46GUKxv42mSKPREJGvHyxww",
+      "plaintext": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    },
+    {
+      "name": "v2 retired key",
+      "stored": "enc:v2:e0e77a50:eeBvX4YKXhZiYkwYxzwfhO7Z2eF8HirAxBld+2lVUFMoPptBIEQ4JQoUwbwUbRAljnUSlxBG/dmn",
+      "plaintext": "written before the key change"
+    },
+    {
+      "name": "v1 primary key",
+      "stored": "enc:v1:AQIDBAUGBwgJCgsMnRpKU7agBCBCj8z+OQ17vqKMOJV+M5//GA8gPg",
+      "plaintext": "legacy value"
+    },
+    {
+      "name": "v1 retired key",
+      "stored": "enc:v1:AQIDBAUGBwgJCgsMzl0bKlvEdst4By3VuJRQ4glz8cGCAiu6bPbDSNAcTEEM4V1zgTy91Cvv2peKPQ",
+      "plaintext": "legacy value under the old key"
+    },
+    {
+      "name": "plain text passes through",
+      "stored": "not encrypted",
+      "plaintext": "not encrypted"
+    }
+  ]
+}
